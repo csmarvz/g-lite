@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.18")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.18")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.1.18-beta")]
+[assembly: System.Reflection.AssemblyVersion("0.1.19")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.19")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1.19-beta")]
 [assembly: System.Reflection.AssemblyTitle("G-Lite")]
 [assembly: System.Reflection.AssemblyProduct("G-Lite")]
 [assembly: System.Reflection.AssemblyCompany("g-lite.org")]

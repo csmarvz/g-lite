@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.19-beta] - 2026-12-11
+
 ### Added
 
 - PRO X 2 LIGHTSPEED (USB 0AF7): a headset screen, through its dongle, with sidetone (and Test sidetone, as on the PRO X Wireless), the equalizer (five bands from −12 to +12 dB, and G HUB's presets Flat, Bass Boost, Team Chat, Shooter and MOBA) and Turn off after, and its battery in the device list (charging on its cable), by @Fofonew (#41). Changes apply at once and the headset keeps them; the equalizer is written once a band is let go. Its report lists the dongle's and the headset's features and settings. Built from [HeadsetControl](https://github.com/Sapd/HeadsetControl) and [Solaar](https://github.com/pwr-Solaar/Solaar)'s notes, and Solaar's dump of a real one. Tried on a real one (@Fofonew's): the screen shows what the headset holds, and the sidetone, the equalizer and Turn off after work (the headset keeps them after a power cycle, and reading the battery every minute doesn't keep it awake).
