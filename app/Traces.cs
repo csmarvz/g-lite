@@ -1940,6 +1940,41 @@ static class Traces
         }
     }
 
+    // A macro made on a G Pro Wireless whose wheel click holds G HUB's (a tap of A in sector 6): Macro… on the left side buttons, the
+    // same keys typed on both, saved once to sector 7, the first free one, before the profile that points to it.
+    static string ProWirelessMacro()
+    {
+        var device = FakeMouse.ProWireless();
+        var found = new FoundDevice
+        {
+            Key = "trace|gpromacro", Name = "G Pro Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
+            WirelessId = 0x4079, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 }
+        };
+        MousePage page = null;
+        using (var script = Begin(() => page = (MousePage)DeviceTable.For(found).Make(found, device)))
+        {
+            script.Pick("View", "Bindings");
+            foreach (var button in new[] { "Left side, back", "Left side, front" })
+            {
+                script.Pick(button, "Macro…");
+                script.Do("type A, Shift + S and D, then Enter", () =>
+                {
+                    page.Recorded(Keys.A);
+                    page.Recorded(Keys.Shift | Keys.S);
+                    page.Recorded(Keys.D);
+                    page.Recorded(Keys.Enter);
+                });
+            }
+            script.Press("Save to P1");
+            script.Do("check both buttons point to one macro in sector 7", () =>
+            {
+                if (!device.Sectors[1].Skip(0x2C).Take(8).SequenceEqual(FakeHidpp.Hex("0007000000070000")))
+                    throw new InvalidOperationException("the buttons hold " + BitConverter.ToString(device.Sectors[1].Skip(0x2C).Take(8).ToArray()));
+            });
+            return script.Text;
+        }
+    }
+
     // A G Pro Wireless G HUB left in host mode: while G HUB runs, the screen says so and its Stop G HUB stops it, then the mouse is
     // switched back to its onboard profiles; G HUB taking it again before a save leaves the profile unwritten and the edit kept,
     // saved once Settings stopped G HUB; once G HUB is gone, opening the screen switches it back.
@@ -2422,6 +2457,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("superstrike", Superstrike);
         yield return new KeyValuePair<string, Func<string>>("g502core", ProteusCore);
         yield return new KeyValuePair<string, Func<string>>("gproslots", ProWirelessSlots);
+        yield return new KeyValuePair<string, Func<string>>("gpromacro", ProWirelessMacro);
         yield return new KeyValuePair<string, Func<string>>("gprohost", ProWirelessHost);
         yield return new KeyValuePair<string, Func<string>>("g600", G600);
         yield return new KeyValuePair<string, Func<string>>("g300", G300);

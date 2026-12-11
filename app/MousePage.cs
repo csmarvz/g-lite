@@ -367,7 +367,7 @@ class MousePage : DevicePage
         int buttonsTop = 0;
         buttonsBox = Rows.Section(sheet, "Buttons", ref buttonsTop, new RoundedBox(), 0, out buttonsHeading);
         // The hint (the button to press while finding one) on the title's line, at its right.
-        buttonRows = new ButtonRows(buttonsBox, mouse.Actions, Value(sheet, 220, 0, Rows.Width - 200));
+        buttonRows = new ButtonRows(buttonsBox, mouse.Actions, Value(sheet, 220, 0, Rows.Width - 200), true);
         buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(slot, binding); };
         pressedTimer.Tick += (s, e) => { pressedTimer.Stop(); buttonRows.Pressed = -1; SyncButtons(); };
 
@@ -868,7 +868,16 @@ class MousePage : DevicePage
             if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); return; }
             var now = mouse.ReadProfile(hidpp, deviceState);
             if (!Intact(deviceState, now)) throw new RefusedException("The profile on the mouse is damaged, not touching it");
-            Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
+            // New macros go to their sectors before the profile that points to them; one backup holds the profile and those sectors.
+            bool backedUp = false;
+            if (want.Buttons != null)
+                MouseProtocol.PlaceMacros(hidpp, deviceState, now, want.Buttons, sectors =>
+                {
+                    sectors[deviceState.Key] = now;
+                    Backups.Save(BackupId, sectors, DeviceLabel);
+                    backedUp = true;
+                });
+            if (!backedUp) Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
             mouse.Save(hidpp, deviceState, now, want);
         }, () =>
         {
@@ -1030,7 +1039,8 @@ class MousePage : DevicePage
             ? 0
             : Math.Min(state.ButtonCount, current.Buttons.Length);
         buttonRows.Show(Bindings.Names(found, count), current.Buttons, state != null && state.Savable,
-            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count));
+            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count), state == null ? null : state.Macros,
+            state != null && state.SavesMacros);
     }
 
     protected override bool Keepable

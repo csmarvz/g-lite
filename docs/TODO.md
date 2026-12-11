@@ -53,7 +53,7 @@ Facts in [research/g602.md](research/g602.md). No report, no G602 here.
 
 - Game mode on the G915 X (#33): its numpad, G keys and media keys can be picked since 0.1.14, from the control list in its second report ([G915X.md](G915X.md), "Game mode"). To try: G5, a numpad key and a media key, each alone, in Game mode; whether G1 to G9 are in that order; Up alone (its id's place in the list looks like Down's). The G915 X TKL's and G512 X 75's lists are still unknown.
 - G-shift ([g-shift.md](g-shift.md)): the second layer of bindings, used while the device's G-shift button or key is held. A second set of rows in the Bindings view (or a switch between the two), G-shift as an action, saved like the buttons. Mouse formats 1 to 5 and the G815 and G915 keep it at 0x60 (16 × 4 bytes), mouse formats 6 to 8 at 0x70 (12), the G600 in bytes 94–153; fn 0 byte 9 says whether a device has one. Kept as read today. A G502 profile to try it on in [G502-plan.md](G502-plan.md), step 2; the G815's layer in [G815-G915.md](G815-G915.md).
-- Macros: record them and save them to a button or a G key. Today a macro a device already holds shows as Macro and is kept, and none can be made. Plan in [macros-plan.md](macros-plan.md).
+- Macros: record them and save them to a button or a G key. A macro a device holds shows as `Macro: …` (what it presses); on mice of formats 1 to 5, Macro… records keys as taps and Save to mouse writes them to free sectors (tried on the G Pro Wireless). Next: a Macros view per device (a button next to Report and Backups) with the editor, and Macros… in the Bindings dropdown (step 3), then a G502 HERO through a reporter. Plan in [macros-plan.md](macros-plan.md).
 
 ## G Pro Wireless settings
 

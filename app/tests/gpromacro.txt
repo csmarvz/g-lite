@@ -1,0 +1,340 @@
+open
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=38 DPI shift=400 Report rate=1k Effect=Static <Color FFFFFF> Brightness=50 Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Speed=0 (off)
+pick View Bindings
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Macro: A Left side, front=Forward Left side, back=Back DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+pick Left side, back Macro…
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click (off) Right button=Right click (off) Wheel click=Macro: A (off) Left side, front=Forward (off) DPI, underneath=DPI cycle (off) Right side, front=Forward (off) Right side, back=Back (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+type A, Shift + S and D, then Enter
+  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Macro: A Left side, front=Forward Left side, back=Macro: A, Shift + S, D DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert] [Save to P1]
+pick Left side, front Macro…
+  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click (off) Right button=Right click (off) Wheel click=Macro: A (off) Left side, back=Macro: A, Shift + S, D (off) DPI, underneath=DPI cycle (off) Right side, front=Forward (off) Right side, back=Back (off) Onboard profile=P1 [Revert] [Save to P1]
+type A, Shift + S and D, then Enter
+  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Macro: A Left side, front=Macro: A, Shift + S, D Left side, back=Macro: A, Shift + S, D DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert] [Save to P1]
+press Save to P1
+  8100 fn2
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 00 00 20
+  8100 fn5  00 00 00 30
+  8100 fn5  00 00 00 40
+  8100 fn5  00 00 00 50
+  8100 fn5  00 00 00 60
+  8100 fn5  00 00 00 70
+  8100 fn5  00 00 00 80
+  8100 fn5  00 00 00 90
+  8100 fn5  00 00 00 A0
+  8100 fn5  00 00 00 B0
+  8100 fn5  00 00 00 C0
+  8100 fn5  00 00 00 D0
+  8100 fn5  00 00 00 E0
+  8100 fn5  00 00 00 EF
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04 00 10
+  8100 fn5  00 04 00 20
+  8100 fn5  00 04 00 30
+  8100 fn5  00 04 00 40
+  8100 fn5  00 04 00 50
+  8100 fn5  00 04 00 60
+  8100 fn5  00 04 00 70
+  8100 fn5  00 04 00 80
+  8100 fn5  00 04 00 90
+  8100 fn5  00 04 00 A0
+  8100 fn5  00 04 00 B0
+  8100 fn5  00 04 00 C0
+  8100 fn5  00 04 00 D0
+  8100 fn5  00 04 00 E0
+  8100 fn5  00 04 00 EF
+  8100 fn5  00 05
+  8100 fn5  00 05 00 10
+  8100 fn5  00 05 00 20
+  8100 fn5  00 05 00 30
+  8100 fn5  00 05 00 40
+  8100 fn5  00 05 00 50
+  8100 fn5  00 05 00 60
+  8100 fn5  00 05 00 70
+  8100 fn5  00 05 00 80
+  8100 fn5  00 05 00 90
+  8100 fn5  00 05 00 A0
+  8100 fn5  00 05 00 B0
+  8100 fn5  00 05 00 C0
+  8100 fn5  00 05 00 D0
+  8100 fn5  00 05 00 E0
+  8100 fn5  00 05 00 EF
+  8100 fn5  00 07
+  8100 fn5  00 07 00 10
+  8100 fn5  00 07 00 20
+  8100 fn5  00 07 00 30
+  8100 fn5  00 07 00 40
+  8100 fn5  00 07 00 50
+  8100 fn5  00 07 00 60
+  8100 fn5  00 07 00 70
+  8100 fn5  00 07 00 80
+  8100 fn5  00 07 00 90
+  8100 fn5  00 07 00 A0
+  8100 fn5  00 07 00 B0
+  8100 fn5  00 07 00 C0
+  8100 fn5  00 07 00 D0
+  8100 fn5  00 07 00 E0
+  8100 fn5  00 07 00 EF
+  8100 fn6  00 07 00 00 00 FF
+  8100 fn7  43 00 04 40 00 32 44 00 04 40 00 32 43 02 16 40
+  8100 fn7  00 32 44 02 16 40 00 32 43 00 07 40 00 32 44
+  8100 fn7  07 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF E4 67
+  8100 fn8
+  8100 fn5  00 07
+  8100 fn5  00 07 00 10
+  8100 fn5  00 07 00 20
+  8100 fn5  00 07 00 30
+  8100 fn5  00 07 00 40
+  8100 fn5  00 07 00 50
+  8100 fn5  00 07 00 60
+  8100 fn5  00 07 00 70
+  8100 fn5  00 07 00 80
+  8100 fn5  00 07 00 90
+  8100 fn5  00 07 00 A0
+  8100 fn5  00 07 00 B0
+  8100 fn5  00 07 00 C0
+  8100 fn5  00 07 00 D0
+  8100 fn5  00 07 00 E0
+  8100 fn5  00 07 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  01 02 00 90 01 20 03 D0 07 80 0C 00 19 FF FF FF
+  8100 fn7  FF 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  80 01 00 01 80 01 00 02 00 06 00 00 00 07
+  8100 fn7  00 07 00 00 90 05 00 00 80 01 00 08 80 01 00 10
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  44 00 65 00 66 00 61 00 75 00 6C 00 74
+  8100 fn7
+  8100 fn7
+  8100 fn7  01 7F 7F 7F 00 00 00 00 00 00 00 01 7F 7F 7F
+  8100 fn7  00 00 00 00 00 00 FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF 70 5E
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  00 07
+  8100 fn5  00 07 00 10
+  8100 fn5  00 07 00 20
+  8100 fn5  00 07 00 30
+  8100 fn5  00 07 00 40
+  8100 fn5  00 07 00 50
+  8100 fn5  00 07 00 60
+  8100 fn5  00 07 00 70
+  8100 fn5  00 07 00 80
+  8100 fn5  00 07 00 90
+  8100 fn5  00 07 00 A0
+  8100 fn5  00 07 00 B0
+  8100 fn5  00 07 00 C0
+  8100 fn5  00 07 00 D0
+  8100 fn5  00 07 00 E0
+  8100 fn5  00 07 00 EF
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Macro: A Left side, front=Macro: A, Shift + S, D Left side, back=Macro: A, Shift + S, D DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+check both buttons point to one macro in sector 7
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Macro: A Left side, front=Macro: A, Shift + S, D Left side, back=Macro: A, Shift + S, D DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert (off)] [Save to P1 (off)]

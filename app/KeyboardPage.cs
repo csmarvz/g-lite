@@ -168,6 +168,8 @@ class KeyboardPage : DevicePage
     readonly GameModeSection game;
     // The G keys' bindings as edited, and as the running profile has them. They reach the keyboard on Save only.
     byte[][] gKeys, storedGKeys;
+    // The macros the G keys point to, named (Macros.Read).
+    Dictionary<string, string> gKeyMacros;
     // The sector gKeys were read from, so Save never writes one slot's G keys into another; and the G keys' own edit count, apart
     // from the lighting's edits.
     int gKeysSector, gKeyEdits;
@@ -1319,7 +1321,7 @@ class KeyboardPage : DevicePage
             buttonRows.Show(kind.GKeys, gKeys, !broken && !screening,
                 screening ? "Turn off the " + EffectName + " effect to change the G keys."
                     : kind.GKeysExperimental ? "Experimental: changes take effect once saved to the keyboard."
-                    : "Changes take effect once saved to the keyboard.");
+                    : "Changes take effect once saved to the keyboard.", null, gKeyMacros);
         }
         if (game != null) game.Show();
     }
@@ -1980,6 +1982,7 @@ class KeyboardPage : DevicePage
         bool hostRead = false, switched = false;
         List<LogitechSoftware> takenByRead = null;
         byte[][] keysRead = null;
+        Dictionary<string, string> macrosRead = null;
         Dictionary<int, bool?> powerOnRead = null;
         RunOnDevice(hidpp =>
         {
@@ -2029,7 +2032,10 @@ class KeyboardPage : DevicePage
                     var profile = G915Lighting.ReadProfile(hidpp, out sector, out buttons);
                     if (lighting == null) saved = G915Lighting.Decode(profile, G915Lighting.Keys(clusters), kind.Intensity);
                     if (kind.GKeys != null && (!kind.GKeysExperimental || buttons == kind.GKeys.Length + 3))
+                    {
                         keysRead = G915Lighting.ReadButtons(profile, kind.GKeys.Length);
+                        macrosRead = Macros.Read(hidpp, keysRead, profile.Length);
+                    }
                 }
                 catch (Exception) { }
             if (lighting != null && startedAt == previewSequence && !screening)
@@ -2057,6 +2063,7 @@ class KeyboardPage : DevicePage
             // Edits made during the read are kept, unless the keys are another slot's now.
             bool sameSlot = keysRead != null && runningRead == gKeysSector;
             storedGKeys = keysRead;
+            gKeyMacros = macrosRead;
             if (keyEditsAtStart == gKeyEdits || gKeys == null || !sameSlot)
             {
                 if (buttonRows != null) buttonRows.Recording = -1;

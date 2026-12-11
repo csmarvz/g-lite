@@ -294,18 +294,30 @@ class ButtonRows
     byte[][] bindings;
     // The slot each row shows (Bindings.Order); every slot in turn when null.
     int[] order;
+    // The macros the bindings point to, named (Macros.Read); null when none were read.
+    Dictionary<string, string> macros;
     bool editable;
+    // Macro… is offered (the mouse screen) and can be saved on this device.
+    readonly bool offersMacros;
+    bool canMacro;
+    // While Macro… records: the keys typed so far, each a modifiers byte and a usage.
+    bool recordingMacro;
+    readonly List<byte[]> macroKeys = new List<byte[]>();
+    // As many taps as fit a 255-byte sector with its CRC (Macros.TapLength each, the first without its delay, and FF).
+    const int MaxMacroKeys = 20;
     string idleHint = "";
     // Recording is a row, Pressed a slot (the button spy's bit).
     public int Recording = -1, Pressed = -1;
     public event Action<int, byte[]> Assigned;
 
-    public ButtonRows(Control parent, ButtonAction[] actions, Label hint)
+    public ButtonRows(Control parent, ButtonAction[] actions, Label hint, bool macros = false)
     {
         this.parent = parent;
         this.actions = actions;
         Hint = hint;
-        var actionNames = actions.Select(action => action.Name).Concat(new[] { "Keystroke…" }).ToList();
+        offersMacros = macros;
+        var actionNames = actions.Select(action => action.Name).Concat(new[] { "Keystroke…" })
+            .Concat(macros ? new[] { "Macro…" } : new string[0]).ToList();
         for (int i = 0; i < Max; i++)
         {
             int row = i, y = i * Ui.RowHeight;
@@ -321,11 +333,14 @@ class ButtonRows
     }
 
     // Null bindings show no rows. hintText is the hint while nothing is being recorded. Names and bindings are by slot.
-    public void Show(string[] buttonNames, byte[][] buttonBindings, bool canEdit, string hintText, int[] slotOrder = null)
+    public void Show(string[] buttonNames, byte[][] buttonBindings, bool canEdit, string hintText, int[] slotOrder = null,
+        Dictionary<string, string> macroNames = null, bool savesMacros = false)
     {
+        canMacro = savesMacros;
         names = buttonNames;
         bindings = buttonBindings;
         order = slotOrder;
+        macros = macroNames;
         editable = canEdit;
         idleHint = hintText;
         Sync();
@@ -348,14 +363,17 @@ class ButtonRows
             rowDropdowns[i].AccessibleName = names[slot];
             int actionIndex = Bindings.Find(actions, bindings[slot]);
             rowDropdowns[i].Index = actionIndex;
-            if (actionIndex < 0) rowDropdowns[i].Text = Bindings.Describe(bindings[slot]);
+            if (actionIndex < 0) rowDropdowns[i].Text = Macros.Describe(bindings[slot], macros);
             rowDropdowns[i].Enabled = editable && Recording < 0;
+            rowDropdowns[i].Off = offersMacros && !canMacro ? new[] { actions.Length + 1 } : new int[0];
         }
         parent.Invalidate(true);
         bool recording = Recording >= 0 && Recording < count;
         keyField.Visible = recording;
         if (recording) keyField.Top = rowDropdowns[Recording].Top;
-        Hint.Text = Recording >= 0 ? "Press the keys, or Esc to cancel." : idleHint;
+        Hint.Text = Recording < 0 ? idleHint
+            : recordingMacro ? "Type the keys, one after the other, then Enter to finish, or Esc to cancel."
+            : "Press the keys, or Esc to cancel.";
     }
 
     int Slot(int row)
@@ -370,6 +388,8 @@ class ButtonRows
         if (bindings == null) return;
         if (actionIndex >= actions.Length)
         {
+            recordingMacro = actionIndex > actions.Length;
+            macroKeys.Clear();
             Recording = row;
             Sync();
             keyField.Box.Text = "";
@@ -384,9 +404,23 @@ class ButtonRows
         if (Recording < 0 || bindings == null) return;
         var key = keys & Keys.KeyCode;
         if (key == Keys.Escape) { Recording = -1; Sync(); return; }
+        if (recordingMacro && key == Keys.Enter)
+        {
+            int macroRow = Recording;
+            Recording = -1;
+            if (macroKeys.Count == 0) { Sync(); return; }
+            if (Assigned != null) Assigned(Slot(macroRow), Macros.Taps(macroKeys));
+            return;
+        }
         int usage = Bindings.Usage(key);
         if (usage == 0) return;
         int modifiers = ((keys & Keys.Control) != 0 ? 1 : 0) | ((keys & Keys.Shift) != 0 ? 2 : 0) | ((keys & Keys.Alt) != 0 ? 4 : 0);
+        if (recordingMacro)
+        {
+            if (macroKeys.Count < MaxMacroKeys) macroKeys.Add(new[] { (byte)modifiers, (byte)usage });
+            keyField.Box.Text = string.Join(", ", macroKeys.Select(typed => Bindings.Describe(Bindings.Key(typed[0], typed[1]))));
+            return;
+        }
         int row = Recording;
         Recording = -1;
         if (Assigned != null) Assigned(Slot(row), Bindings.Key(modifiers, usage));

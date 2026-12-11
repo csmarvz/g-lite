@@ -92,7 +92,9 @@ class MouseSettings
     {
         var light = Light ?? new MouseLight();
         var fields = new List<string> { string.Join(",", Dpi, light.Effect, light.Color.ToString("X6"), light.Period, light.Bright, Rate) };
-        fields.Add(Buttons == null ? "" : string.Concat(Buttons.Select(binding => BitConverter.ToString(binding).Replace("-", ""))));
+        // A macro not saved yet has no pointer to keep: the buttons are left out.
+        fields.Add(Buttons == null || Buttons.Any(Macros.IsNew)
+            ? "" : string.Concat(Buttons.Select(binding => BitConverter.ToString(binding).Replace("-", ""))));
         fields.Add(light.Leds == null ? "" : MouseLight.LedsText(light.Leds));
         fields.Add(StageDpis == null ? "" : string.Join(" ", StageDpis));
         fields.Add(StageDpis == null ? "" : Stage.ToString());

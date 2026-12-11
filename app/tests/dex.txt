@@ -27,4 +27,4 @@ open
   8100 fnB
   = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k [Revert (off)] [Save to mouse (off)]
 pick View Bindings
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Button 4=Forward Button 5=Back [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click (no Macro…) Right button=Right click (no Macro…) Wheel click=Middle click (no Macro…) Button 4=Forward (no Macro…) Button 5=Back (no Macro…) [Revert (off)] [Save to mouse (off)]

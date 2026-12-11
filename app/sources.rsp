@@ -33,6 +33,7 @@ KeyboardLighting.cs
 GameMode.cs
 Backups.cs
 Buttons.cs
+Macros.cs
 Mouse.cs
 MouseProtocol.cs
 G9x.cs

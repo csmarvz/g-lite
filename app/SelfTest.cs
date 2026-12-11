@@ -708,6 +708,54 @@ static class SelfTest
             && Bindings.Describe(Hex("80020062")) == "Keypad 0" && Bindings.Usage(System.Windows.Forms.Keys.NumPad6) == 0x5E
             && Bindings.Usage(System.Windows.Forms.Keys.Subtract) == 0x56 && Bindings.Usage(System.Windows.Forms.Keys.NumPad0) == 0x62,
             "keypad keys are named and recorded (a G604's G HUB profile binds them, docs/reports/g604-4085.txt)");
+        // Macro sectors of 255 bytes, FF after the steps given (their CRC isn't read).
+        Func<string, byte[]> macroSector = steps => Hex(steps).Concat(Enumerable.Repeat((byte)0xFF, 255)).Take(255).ToArray();
+        var macroSectors = new Dictionary<int, byte[]>
+        {
+            // The G Pro Wireless's, as G HUB saved a tap of A on the wheel click (docs/reports/gprowireless-4079-20261211-1604.txt).
+            { 6, macroSector("430004400032440004FF430004400032440004FF") },
+            // The G815's asd (docs/G815-G915.md), its last key after a jump to sector 5.
+            { 4, macroSector("430004400032440004400032430016400032440016400032600005000A") },
+            { 5, macroSector("FFFFFFFFFFFFFFFFFFFF430007400032440007FF") },
+            // PeriHub's steps (docs/macros-plan.md): a key held until released, a click repeated while held, Shift with Mute and the
+            // wheel, a repeat; then broken ones: no end before the CRC, a jump to itself, an unknown step.
+            { 7, macroSector("43000401440004FF" + "024100014000324200" + "01FF" + "43020045" + "00E2" + "2002FF" + "0343001CFF") },
+            { 8, Enumerable.Repeat((byte)0x43, 255).ToArray() },
+            { 9, Hex("43000460000900000000").Concat(Enumerable.Repeat((byte)0x00, 245)).ToArray() },
+            { 10, macroSector("430004800000FF") },
+        };
+        Func<int, int, string> macroText = (sector, offset) =>
+        {
+            var steps = Macros.Steps(at => macroSectors[at], sector, offset);
+            return steps == null ? null : Macros.Describe(steps);
+        };
+        Check(macroText(6, 0) == "A" && macroText(6, 0x0A) == "A" && macroText(4, 0) == "A, S, D"
+            && macroText(7, 0) == "A, held until released" && macroText(7, 8) == "Left click (repeats while held)"
+            && macroText(7, 0x13) == "Shift, Mute, Scroll up ×2" && macroText(7, 0x1C) == "Y (repeats until the profile changes)"
+            && macroText(8, 0) == null && macroText(9, 0) == null && macroText(10, 0) == null
+            && Macros.Describe(Hex("00060000"), new Dictionary<string, string> { { "00060000", "Macro: A" } }) == "Macro: A"
+            && Macros.Describe(Hex("00060000"), null) == "Macro",
+            "macros (format 1) are followed through jumps and named by what they press, and broken ones read as null");
+        // A tap of A as G HUB saved it on a G Pro Wireless, then a save of a new macro there: sector 6 holds G HUB's, so the first free
+        // one is 7; the same macro on two buttons written once; the backup taken before the write.
+        var tapA = Macros.Taps(new[] { new byte[] { 0x00, 0x04 } });
+        var proWireless = FakeMouse.ProWireless();
+        var proState = MouseProtocol.Read(proWireless);
+        var proButtons = Bindings.Copy(proState.Buttons);
+        var asd = Macros.Taps(new[] { new byte[] { 0x00, 0x04 }, new byte[] { 0x02, 0x16 }, new byte[] { 0x00, 0x07 } });
+        proButtons[3] = asd;
+        proButtons[4] = (byte[])asd.Clone();
+        var free = MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]);
+        Dictionary<string, byte[]> macroBackup = null;
+        MouseProtocol.PlaceMacros(proWireless, proState, proWireless.Sectors[1], proButtons, sectors => macroBackup = sectors);
+        Check(tapA.Skip(1).SequenceEqual(Hex("430004400032440004FF")) && proState.SavesMacros
+            && Macros.Describe(asd, null) == "Macro: A, Shift + S, D"
+            && proButtons[3].SequenceEqual(Hex("00070000")) && proButtons[4].SequenceEqual(Hex("00070000"))
+            && proWireless.Sectors[7].Take(asd.Length - 1).SequenceEqual(asd.Skip(1)) && MouseProtocol.Valid(proWireless.Sectors[7])
+            && macroBackup != null && macroBackup.Keys.Single() == "0007" && macroBackup["0007"].All(value => value == 0xFF)
+            && free.First() == 7 && free.Count == 9
+            && Macros.Place(new[] { asd, tapA }, new[] { 9 }, 255)[9].Skip(34).Take(10).SequenceEqual(tapA.Skip(1)),
+            "a new macro is G HUB's taps, placed once in the first free sector with its CRC, after a backup, at an even offset after another");
         var g604 = new FoundDevice { WirelessId = 0x4085 };
         var g604Names = Bindings.Names(g604, 16);
         Check(g604Names[3] == "G4" && g604Names[8] == "G9" && g604Names[14] == "Wheel up"

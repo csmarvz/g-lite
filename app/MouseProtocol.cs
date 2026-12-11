@@ -98,6 +98,12 @@ static class MouseProtocol
         public int[] Leds = new int[0];
         public bool HasLight { get { return Zones.Count > 0 || LedLogo >= 0 || Clusters.Count > 0; } }
         public byte[][] Buttons;
+        // The macros Buttons point to, named (Macros.Read); empty when none or not macro format 1.
+        public Dictionary<string, string> Macros = new Dictionary<string, string>();
+        // 0x8100 fn 0 bytes 2 and 6: the macro format and the sector count.
+        public int MacroFormat, SectorCount;
+        // New macros are saved on formats 1 to 5, whose layers are at 0x20 and 0x60 (MouseProtocol.PlaceMacros).
+        public bool SavesMacros { get { return MacroFormat == 1 && ClassicFormat(Format) && Savable && !Fresh && SectorCount > 2; } }
         public byte[] Current, Profile;
         // The SUPERSTRIKE's left and right click (0x1B0C), as fn 2 reads them: actuation, rapid trigger and haptics, each a level
         // shifted left by 2 (docs/superstrike.md); null without the feature. AnalogLimits: fn 0's top levels, in that order.
@@ -656,6 +662,52 @@ static class MouseProtocol
                 "ok");
     }
 
+    // The user sectors no profile in the directory, nor the running one, uses, nor any macro a button of theirs points to, in either
+    // layer (0x20 and 0x60), through its jumps. now: the running profile as just read.
+    public static List<int> FreeSectors(Hidpp hidpp, State state, byte[] now)
+    {
+        var sectors = new Dictionary<int, byte[]> { { state.Sector, now } };
+        Func<int, byte[]> readSector = sector =>
+        {
+            byte[] data;
+            if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, state.SectorSize);
+            return data;
+        };
+        var directory = readSector(0x0000);
+        var used = new HashSet<int> { 0x0000, state.Sector };
+        for (int i = 0; i + 1 < directory.Length - 2; i += 4)
+        {
+            int sector = ReadUInt16BigEndian(directory, i);
+            if (sector == 0xFFFF) break;
+            used.Add(sector);
+        }
+        foreach (var profile in used.Where(sector => sector > 0 && sector < 0x100).ToList())
+        {
+            var data = readSector(profile);
+            for (int at = ButtonsAt; at < 0x60 + 16 * ButtonLength && at + ButtonLength <= data.Length; at += ButtonLength)
+            {
+                var binding = data.Skip(at).Take(ButtonLength).ToArray();
+                if (global::Macros.IsMacro(binding)) used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
+            }
+        }
+        return Enumerable.Range(1, Math.Min(state.SectorCount, 0x100) - 1).Where(sector => !used.Contains(sector)).ToList();
+    }
+
+    // Writes the new macros in want's buttons to free sectors, each backed up first by backup, and puts pointers to them in their
+    // place, before the profile that points to them is written: a save stopped halfway leaves every profile pointing to intact macros.
+    public static void PlaceMacros(Hidpp hidpp, State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        if (!buttons.Any(global::Macros.IsNew)) return;
+        if (!state.SavesMacros) throw new RefusedException("This mouse can't save macros");
+        var sectors = global::Macros.Place(buttons, FreeSectors(hidpp, state, now), state.SectorSize);
+        backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadSector(hidpp, pair.Key, state.SectorSize)));
+        foreach (var pair in sectors)
+        {
+            WriteChecksum(pair.Value);
+            WriteSector(hidpp, pair.Key, pair.Value);
+        }
+    }
+
     public static void Store(Hidpp hidpp, State state, byte[] profile)
     {
         if (!state.Writable || state.Fresh || profile.Length != state.SectorSize)
@@ -917,6 +969,8 @@ static class MouseProtocol
                 state.ButtonCount = Math.Min(16, (int)info[5]);
                 state.Format = info[1];
                 state.FactoryProfiles = info[4];
+                state.MacroFormat = info[2];
+                state.SectorCount = info[6];
                 // Formats 1 to 5 keep the rate as an interval in ms, so a faster rate couldn't be saved.
                 if (State.ClassicFormat(state.Format)) state.Rates = state.Rates.Where(hz => hz <= 1000).ToArray();
                 state.SectorSize = ReadUInt16BigEndian(info, 7);
@@ -946,6 +1000,7 @@ static class MouseProtocol
                         {
                             state.Stages = WideStages(state.Profile, state.Dpis);
                             state.Buttons = ButtonsOf(state.Profile, WideButtonsAt, state.ButtonCount);
+                            if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, state.Buttons, state.SectorSize);
                             state.ShiftStage = ShiftStageOf(info, state.Profile[WideShiftStageAt], state.Stages.Length);
                             if (state.Format == 8) state.ProfileAnalogButtons = AnalogButtonsOf(state.Profile);
                             if (state.Clusters.Count > 0)
@@ -959,6 +1014,7 @@ static class MouseProtocol
                     {
                         state.Stages = StagesOf(state.Profile);
                         state.Buttons = ButtonsOf(state.Profile, ButtonsAt, state.ButtonCount);
+                        if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, state.Buttons, state.SectorSize);
                         if (State.ClassicFormat(state.Format) && state.ProfileOk)
                             state.ShiftStage = ShiftStageOf(info, state.Profile[ShiftStageAt], state.Stages.Length);
                         if (State.ClassicFormat(state.Format) && state.ProfileOk && UsesTimeouts(hidpp, profilesFeature, state))
