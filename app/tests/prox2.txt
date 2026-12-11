@@ -1,0 +1,63 @@
+open
+  0604 fn0
+  0108 fn0
+  0636 fn0
+  0636 fn1
+  = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=55 [Test] Turn off after=10 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert (off)] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+press Sidetone
+  = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=55 [Test] Turn off after=10 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert (off)] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+drag Sidetone
+  0604 fn1  01 28
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=40 [Test] Turn off after=10 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+let go of Sidetone
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=40 [Test] Turn off after=10 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+slide Sidetone 30
+  0604 fn1  01 1E
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=10 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+pick Turn off after 30 min
+  0108 fn1  1E
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+pick Equalizer preset Shooter
+  0636 fn2  00 05 00 50 FF 02 00 F0 FF 02 02 EE 04 02 08 98
+  0636 fn2  80 05 00 50 FF 02 00 F0 FF 02 02 EE 04 02 08 98
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Shooter 80 Hz=11 240 Hz=11 [Revert] 750 Hz=16 2.2 kHz=15 6.6 kHz=14
+press 750 Hz
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Shooter 80 Hz=11 240 Hz=11 [Revert] 750 Hz=16 2.2 kHz=15 6.6 kHz=14
+drag 750 Hz
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert] 750 Hz=18 2.2 kHz=15 6.6 kHz=14
+drag 750 Hz
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+let go of 750 Hz
+  0636 fn2  00 05 00 50 FF 02 00 F0 FF 02 02 EE 08 02 08 98
+  0636 fn2  80 05 00 50 FF 02 00 F0 FF 02 02 EE 08 02 08 98
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+check the headset's settings
+  = status "Applied to the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+menu More preset actions > Save as new preset…
+  menu: Save as new preset… | Rename… (off) | Delete (off)
+  = status "Applied to the headset" [Report] [Save] [Cancel] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+type Quiet
+  = status "Applied to the headset" [Report] [Save] [Cancel] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+press Save
+  = status "Saved the preset Quiet" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+pick Equalizer preset Flat
+  0636 fn2  00 05 00 50 00 02 00 F0 00 02 02 EE 00 02 08 98
+  0636 fn2  80 05 00 50 00 02 00 F0 00 02 02 EE 00 02 08 98
+  = status "Applied to the headset" [Report] G-Lite preset=Quiet • [Update] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+press Sidetone
+  = status "Applied to the headset" [Report] G-Lite preset=Quiet • [Update] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+drag Sidetone
+  0604 fn1  01 0A
+  = status "Applied to the headset" [Report] G-Lite preset=Quiet • [Update] […] Sidetone=10 [Test] Turn off after=30 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+let go of Sidetone
+  = status "Applied to the headset" [Report] G-Lite preset=Quiet • [Update] […] Sidetone=10 [Test] Turn off after=30 min Equalizer preset=Flat 80 Hz=12 240 Hz=12 [Revert] 750 Hz=12 2.2 kHz=12 6.6 kHz=12
+press Revert changes
+  0604 fn1  01 1E
+  0636 fn2  00 05 00 50 FF 02 00 F0 FF 02 02 EE 08 02 08 98
+  0636 fn2  80 05 00 50 FF 02 00 F0 FF 02 02 EE 08 02 08 98
+  = status "Applied to the headset" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+check the preset was sent again
+  = status "Applied to the headset" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+the headset turns off and the screen is read again
+  0604 fn0
+  = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14

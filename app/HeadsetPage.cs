@@ -62,6 +62,79 @@ class HeadsetPicture : DrawnControl
     }
 }
 
+// The Sound section's Test sidetone row (HeadsetPage, ProX2Page): the headset's microphone opened for 30 s, since a headset may play
+// its sidetone only while an app uses the microphone, as the PRO X Wireless does.
+class SidetoneTest : IDisposable
+{
+    public readonly int Row;
+    readonly RowText text;
+    readonly FlatButton button;
+    readonly Timer testing = new Timer { Interval = 100 };
+    readonly string headsetName;
+    readonly Action<string, bool> showStatus;
+    readonly Action stopped;
+    MicrophoneCapture microphone;
+    DateTime testEnd;
+
+    // whenStopped: called once the test ends, to show the screen's status again.
+    public SidetoneTest(RowLayout rows, RoundedBox box, string microphoneName, Action<string, bool> show, Action whenStopped)
+    {
+        headsetName = microphoneName;
+        showStatus = show;
+        stopped = whenStopped;
+        Row = rows.Row(box);
+        text = Rows.Row(box, Row, "Test sidetone", "For 30 s");
+        button = Rows.Button(box, Row, "Test", "Test sidetone");
+        button.Click += (s, e) => { if (microphone == null) Start(); else Stop(); };
+        testing.Tick += (s, e) =>
+        {
+            if (microphone == null) return;
+            if (DateTime.UtcNow > testEnd) { Stop(); return; }
+            microphone.RequeueBuffers();
+        };
+    }
+
+    public bool Running { get { return microphone != null; } }
+
+    public void Enable(bool on)
+    {
+        text.Enable(on);
+        button.Enabled = on;
+    }
+
+    void Start()
+    {
+        int microphoneIndex = MicrophoneCapture.Find(headsetName);
+        if (microphoneIndex < 0) { showStatus("Couldn't find the headset's microphone in Windows", true); return; }
+        try { microphone = new MicrophoneCapture(microphoneIndex); }
+        catch (Exception ex) { showStatus(ex.Message, true); return; }
+        testEnd = DateTime.UtcNow.AddSeconds(30);
+        testing.Start();
+        button.Text = "Stop";
+        button.Style = ButtonStyle.Primary;
+        button.Invalidate();
+        showStatus("Talk now. You hear yourself at the sidetone level. The test stops after 30 s.", false);
+    }
+
+    public void Stop()
+    {
+        if (microphone == null) return;
+        testing.Stop();
+        microphone.Dispose();
+        microphone = null;
+        button.Text = "Test";
+        button.Style = ButtonStyle.Normal;
+        button.Invalidate();
+        stopped();
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        testing.Dispose();
+    }
+}
+
 class HeadsetPage : DevicePage
 {
     HeadsetSettings current = new HeadsetSettings(), stored, sent;
@@ -69,24 +142,23 @@ class HeadsetPage : DevicePage
     bool loading, dirty;
     int sequence;
     int[] offMinutes = HeadsetProtocol.OffMinutes;
-    readonly Timer debounce = new Timer { Interval = 120 }, testing = new Timer { Interval = 100 };
+    readonly Timer debounce = new Timer { Interval = 120 };
 
     internal override bool Busy { get { return debounce.Enabled; } }
-    MicrophoneCapture microphone;
-    DateTime testEnd;
 
     readonly HeadsetPicture picture;
     readonly Slider sidetone;
     readonly Label sideValue;
-    readonly FlatButton testButton, flatButton;
+    readonly SidetoneTest sidetoneTest;
+    readonly FlatButton flatButton;
     readonly Dropdown offBox, effects;
     // Sound, Lighting, Power and the equalizer (experimental), in design units; rows the headset doesn't have go once it's read.
     // Lighting and the equalizer show only once read; the equalizer has a row for each band up to MaxBands, those past the headset's
     // count left out.
     readonly RowLayout rows;
     readonly RoundedBox sound, lighting, power, equalizer;
-    readonly int sideRow, testRow, colorRow, startupRow;
-    readonly RowText sideText, testText, offText, effectText, colorText, brightText, speedText;
+    readonly int sideRow, colorRow, startupRow;
+    readonly RowText sideText, offText, effectText, colorText, brightText, speedText;
     readonly ColorRow colors;
     readonly Slider bright, speed;
     readonly Label brightValue, speedValue;
@@ -121,16 +193,7 @@ class HeadsetPage : DevicePage
         sideText = Rows.Row(sound, sideRow, "Sidetone", "");
         sidetone = Rows.Slider(sound, sideRow, "Sidetone", out sideValue);
         sidetone.Changed += (s, e) => { current.Sidetone = sidetone.Value; Changed(false); };
-        testRow = rows.Row(sound);
-        testText = Rows.Row(sound, testRow, "Test sidetone", "For 30 s");
-        testButton = Rows.Button(sound, testRow, "Test", "Test sidetone");
-        testButton.Click += (s, e) => { if (microphone == null) StartTest(); else StopTest(); };
-        testing.Tick += (s, e) =>
-        {
-            if (microphone == null) return;
-            if (DateTime.UtcNow > testEnd) { StopTest(); return; }
-            microphone.RequeueBuffers();
-        };
+        sidetoneTest = new SidetoneTest(rows, sound, found.ShortName, (text, warn) => ShowStatus(text, warn), ClearStatus);
 
         lighting = rows.Section("Lighting", out heading);
         int effectRow = rows.Row(lighting);
@@ -258,41 +321,17 @@ class HeadsetPage : DevicePage
         return hertz >= 1000 ? (hertz / 1000.0).ToString("0.#", CultureInfo.InvariantCulture) + " kHz" : hertz + " Hz";
     }
 
-    static string RangeText(int hertz)
+    internal static string RangeText(int hertz)
     {
         return hertz < 50 ? "Deep bass" : hertz < 200 ? "Bass" : hertz < 400 ? "Low mids" : hertz < 1500 ? "Mids"
             : hertz < 3000 ? "Upper mids" : hertz < 6000 ? "Presence" : hertz < 12000 ? "Treble" : "Air";
     }
 
-    void StartTest()
-    {
-        int microphoneIndex = MicrophoneCapture.Find(found.ShortName);
-        if (microphoneIndex < 0) { ShowStatus("Couldn't find the headset's microphone in Windows", true); return; }
-        try { microphone = new MicrophoneCapture(microphoneIndex); }
-        catch (Exception ex) { ShowStatus(ex.Message, true); return; }
-        testEnd = DateTime.UtcNow.AddSeconds(30);
-        testing.Start();
-        testButton.Text = "Stop";
-        testButton.Style = ButtonStyle.Primary;
-        testButton.Invalidate();
-        ShowStatus("Talk now. You hear yourself at the sidetone level. The test stops after 30 s.");
-    }
-
-    void StopTest()
-    {
-        testing.Stop();
-        if (microphone != null) { microphone.Dispose(); microphone = null; }
-        testButton.Text = "Test";
-        testButton.Style = ButtonStyle.Normal;
-        testButton.Invalidate();
-        ClearStatus();
-    }
-
-    public override void Hidden() { if (microphone != null) StopTest(); }
+    public override void Hidden() { sidetoneTest.Stop(); }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && microphone != null) StopTest();
+        if (disposing) sidetoneTest.Dispose();
         base.Dispose(disposing);
     }
 
@@ -354,7 +393,7 @@ class HeadsetPage : DevicePage
         int bandCount = hasBands ? Math.Min(MaxBands, state.Frequencies.Length) : 0;
         // Before the headset is read every row shows but the equalizer's, whose bands it says.
         rows.ShowRow(sound, sideRow, !ready || hasSide);
-        rows.ShowRow(sound, testRow, !ready || hasSide);
+        rows.ShowRow(sound, sidetoneTest.Row, !ready || hasSide);
         bool hasLights = ready && state.Zones != null;
         rows.ShowSection(lighting, hasLights);
         bool hasStartup = hasLights && state.PowerOn != null && state.PowerOn.ContainsKey(StartupEffect.Effect);
@@ -369,8 +408,7 @@ class HeadsetPage : DevicePage
         sidetone.Value = current.Sidetone;
         sideValue.Text = hasSide ? current.Sidetone + "%" : "";
         sidetone.Invalidate();
-        testText.Enable(hasSide);
-        testButton.Enabled = hasSide;
+        sidetoneTest.Enable(hasSide);
         offMinutes = current.AutoOffMinutes >= 0 && !HeadsetProtocol.OffMinutes.Contains(current.AutoOffMinutes)
             ? HeadsetProtocol.OffMinutes.Concat(new[] { current.AutoOffMinutes }).OrderBy(minutes => minutes).ToArray()
             : HeadsetProtocol.OffMinutes;
@@ -445,7 +483,7 @@ class HeadsetPage : DevicePage
 
     protected override void ClearStatus()
     {
-        if (microphone != null) return;
+        if (sidetoneTest != null && sidetoneTest.Running) return;
         if (state != null && !state.HasSidetone && !state.HasOff && state.Millivolts == 0)
         {
             ShowStatus("The headset didn't answer. Is it on?", true, Load, "Try again");

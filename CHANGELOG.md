@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- PRO X 2 LIGHTSPEED (USB 0AF7): a headset screen, through its dongle, with sidetone (and Test sidetone, as on the PRO X Wireless), the equalizer (five bands from −12 to +12 dB, and G HUB's presets Flat, Bass Boost, Team Chat, Shooter and MOBA) and Turn off after, and its battery in the device list (charging on its cable), from @Fofonew's report (#41). Changes apply at once and the headset keeps them; the equalizer is written once a band is let go. Its report lists the dongle's and the headset's features and settings. Built from [HeadsetControl](https://github.com/Sapd/HeadsetControl) and [Solaar](https://github.com/pwr-Solaar/Solaar)'s notes, and Solaar's dump of a real one. Tried on a real one (@Fofonew's): the screen shows what the headset holds, and the sidetone, the equalizer and Turn off after work (the headset keeps them after a power cycle, and reading the battery every minute doesn't keep it awake).
+
 ### Changed
 
+- Device reports: the A50 X's and the PRO X 2's show the battery the device list shows, rather than a dash.
 - GLite.exe's details: g-lite.org as its company (Task Manager's Startup apps shows it as the publisher, instead of com.csmarvz), a copyright line, and GLite.exe as its original file name.
 
 ## [0.1.18-beta] - 2026-12-11

@@ -8,7 +8,9 @@ KeyboardPage.cs
 MousePage.cs
 MouseShapes.cs
 HeadsetPage.cs
+CenturionPage.cs
 A50XPage.cs
+ProX2Page.cs
 ZoneLighting.cs
 StartupEffect.cs
 ZonesPage.cs
@@ -40,7 +42,10 @@ G600.cs
 G300.cs
 HeadsetProtocol.cs
 A50X.cs
+Centurion.cs
 A50XBaseStation.cs
+ProX2.cs
+ProX2Dongle.cs
 Report.cs
 Log.cs
 KeyLayout.cs

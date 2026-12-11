@@ -2388,6 +2388,48 @@ static class Traces
         }
     }
 
+    // The PRO X 2 LIGHTSPEED through its dongle's bridge (docs/research/prox2.md): sidetone dragged and set, Turn off after, an equalizer
+    // preset and a band dragged and sent once let go (into slot 0, then 80), a preset saved and loaded again after changes, then the
+    // headset turned off and the screen read again.
+    static string ProX2()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|prox2", Name = "PRO X 2 LIGHTSPEED", Kind = "headset", Link = "LIGHTSPEED", Index = 0xFF, Models = "USB 0AF7",
+            PlainHid = true, HasVendorCollection = true, Path = @"\\?\hid#vid_046d&pid_0af7&mi_03&col03"
+        };
+        var headset = new FakeProX2();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, headset)))
+        {
+            script.Drag("Sidetone", 55, 40);
+            script.Slide("Sidetone", 30);
+            script.Pick("Turn off after", "30 min");
+            script.Pick("Equalizer preset", "Shooter");
+            script.Drag("750 Hz", 16, 18, 20);
+            script.Do("check the headset's settings", () =>
+            {
+                // Shooter's 750 Hz is +4 dB; dragged to +8.
+                if (headset.Sidetone != 30 || headset.SleepMinutes != 30 || !headset.Gains.SequenceEqual(new[] { -1, -1, 8, 3, 2 })
+                    || !headset.SavedGains.SequenceEqual(headset.Gains))
+                    throw new InvalidOperationException(string.Format("sidetone {0}, sleep {1}, gains {2}, saved {3}", headset.Sidetone,
+                        headset.SleepMinutes, string.Join(" ", headset.Gains), string.Join(" ", headset.SavedGains)));
+            });
+            script.Menu("More preset actions", "Save as new preset…");
+            script.Type("Quiet");
+            script.Press("Save");
+            script.Pick("Equalizer preset", "Flat");
+            script.Drag("Sidetone", 30, 10);
+            script.Press("Revert changes");
+            script.Do("check the preset was sent again", () =>
+            {
+                if (headset.Sidetone != 30 || headset.Gains[2] != 8)
+                    throw new InvalidOperationException("sidetone " + headset.Sidetone + ", gains " + string.Join(" ", headset.Gains));
+            });
+            script.Do("the headset turns off and the screen is read again", () => { headset.Off = true; ((DevicePage)script.Page).Load(); });
+            return script.Text;
+        }
+    }
+
     static IEnumerable<KeyValuePair<string, Func<string>>> All()
     {
         yield return new KeyValuePair<string, Func<string>>("g515", G515);
@@ -2438,6 +2480,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("headset", Headset);
         yield return new KeyValuePair<string, Func<string>>("g733", G733);
         yield return new KeyValuePair<string, Func<string>>("a50x", A50X);
+        yield return new KeyValuePair<string, Func<string>>("prox2", ProX2);
         yield return new KeyValuePair<string, Func<string>>("yetiorb", YetiOrb);
         yield return new KeyValuePair<string, Func<string>>("yetigx", YetiGX);
         yield return new KeyValuePair<string, Func<string>>("mxmaster", MxMaster);

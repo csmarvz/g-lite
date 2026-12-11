@@ -539,6 +539,52 @@ static class SelfTest
         var silent = A50XProtocol.Read(new FakeA50X { SilentRoot = true });
         Check(silent.Set.Volume == 15 && silent.Set.Sidetone == 3 && silent.Set.Mix == 6 && silent.Set.Light == 50
             && silent.Equalizers[A50XProtocol.Headphones] != null && silent.Set.SleepMinutes == -1, "an A50 X read without root");
+        // The PRO X 2 LIGHTSPEED's frames (docs/research/prox2.md): HeadsetControl's `51 04 00 02 11 99`, and a call through the bridge,
+        // `<bridge> <1 << 4 | swid> <length BE16> 00 <feature index> <fn/swid> <parameters>`.
+        var direct = ProX2Dongle.Frame(0, new byte[] { 0x02, 0x11, 0x99 });
+        var sidetoneCall = ProX2Dongle.BridgeFrames(3, 1, 7, 1, new byte[] { 0x01, 0x1E });
+        Check(direct.Length == 64 && direct.Take(6).SequenceEqual(new byte[] { 0x51, 0x04, 0x00, 0x02, 0x11, 0x99 }) && direct.Skip(6).All(value => value == 0)
+            && sidetoneCall.Count == 1 && sidetoneCall[0].Take(12).SequenceEqual(new byte[] { 0x51, 0x0A, 0x00, 0x03, 0x11, 0x00, 0x05, 0x00, 0x07, 0x11, 0x01, 0x1E }),
+            "PRO X 2 frames, direct and through the bridge");
+        // An equalizer write: 3 + 253 bytes, in five frames flagged 01 03 05 07 08, 56 bytes then 60 a frame.
+        var bassBoost = ProX2Protocol.EqualizerPayload(0x00, FakeProX2.Frequencies, ProX2Protocol.Presets[1], new byte[] { 2, 2, 2, 2, 2 });
+        var equalizerFrames = ProX2Dongle.BridgeFrames(3, 2, 9, 2, bassBoost);
+        Check(equalizerFrames.Count == 5 && equalizerFrames.Select(frame => frame[2]).SequenceEqual(new byte[] { 0x01, 0x03, 0x05, 0x07, 0x08 })
+            && equalizerFrames[0].Take(10).SequenceEqual(new byte[] { 0x51, 0x3D, 0x01, 0x03, 0x12, 0x01, 0x00, 0x00, 0x09, 0x22 })
+            && equalizerFrames[1][1] == 0x3D && equalizerFrames[4][1] == 0x15
+            && equalizerFrames.SelectMany((frame, i) => frame.Skip(i == 0 ? 10 : 3).Take(frame[1] - (i == 0 ? 8 : 1))).SequenceEqual(bassBoost),
+            "a PRO X 2 equalizer write in parts");
+        // HeadsetControl's test (-100 / 2^30 as b1 gives FFFF FF00), and its bands at Q 2, as a real one reads; the coefficients as
+        // docs/research/prox2.md computes them (worked out apart from this code): the first band and the rescale of each section.
+        var negative = ProX2Protocol.Quantized(new[] { 0, -100.0 / (1L << 30), 0, 0, 0 });
+        Func<string, byte[]> fromHex = text => text.Split(' ').Select(part => Convert.ToByte(part, 16)).ToArray();
+        Check(negative.Length == 10 && negative[2] == 0xFFFF && negative[3] == 0xFF00 && bassBoost.Length == 253
+            && bassBoost.Take(6).SequenceEqual(new byte[] { 0x00, 0x05, 0x00, 0x50, 0x04, 0x02 })
+            && bassBoost.Skip(22).Take(11).SequenceEqual(fromHex("05 5A E3 00 03 0E 00 02 00 00 00"))
+            && bassBoost.Skip(33).Take(26).SequenceEqual(fromHex("01 00 35 00 05 00 80 6B 00 08 DB 94 00 DF CB 6A 00 3A 45 80 00 CA 78 7F 00 00"))
+            && bassBoost.Skip(139).Take(4).SequenceEqual(fromHex("C4 04 00 C0"))
+            && bassBoost.Skip(143).Take(26).SequenceEqual(fromHex("02 00 35 00 05 00 61 6B 00 C9 B8 95 00 BE 47 69 00 95 DB 80 00 32 69 7E 00 BE"))
+            && bassBoost.Skip(249).Take(4).SequenceEqual(fromHex("C9 04 00 0A")), "PRO X 2 equalizer coefficients");
+        var flat = ProX2Protocol.EqualizerPayload(0x80, FakeProX2.Frequencies, new int[5], new byte[] { 2, 2, 2, 2, 2 });
+        Check(flat[0] == 0x80 && flat.Skip(39).Take(4).SequenceEqual(fromHex("90 6B 00 22")) && flat.Skip(139).Take(4).SequenceEqual(fromHex("C2 04 00 8F")),
+            "a flat PRO X 2 equalizer: b0 over 1.19, and 1.19 itself");
+        // Read through the fake (Solaar's dump: sidetone 55, sleep 10, five flat bands), an equalizer written to slots 0 and 80.
+        var proX2Headset = new FakeProX2();
+        var proX2State = ProX2Protocol.Read(proX2Headset);
+        ProX2Protocol.SetEqualizer(proX2Headset, proX2State, ProX2Protocol.Presets[2]);
+        Check(proX2State.Set.Sidetone == 55 && proX2State.Set.SleepMinutes == 10 && proX2State.SidetoneVersion == 0
+            && proX2State.Sleep.Length == 1 && proX2State.Frequencies.SequenceEqual(FakeProX2.Frequencies) && proX2State.Set.Gains.All(gain => gain == 0)
+            && proX2Headset.Gains.SequenceEqual(ProX2Protocol.Presets[2]) && proX2Headset.SavedGains.SequenceEqual(ProX2Protocol.Presets[2])
+            && proX2Headset.LastEqualizer.Length == 253 && proX2Headset.HeadsetConnected(), "a PRO X 2 read and its equalizer written");
+        var proX2Preset = ProX2Settings.FromText(new ProX2Settings { Sidetone = 30, SleepMinutes = 0, Gains = new[] { -1, -1, 4, 3, 2 } }.ToText());
+        Check(proX2Preset.Sidetone == 30 && proX2Preset.SleepMinutes == 0 && proX2Preset.Gains.SequenceEqual(new[] { -1, -1, 4, 3, 2 })
+            && ProX2Settings.FromText("30,0|1 2 3 4 13").Gains == null && ProX2Settings.FromText("20,15").Gains == null
+            && ProX2Settings.FromText("3,4,0,0,2") == null, "PRO X 2 presets");
+        var offHeadset = new FakeProX2 { Off = true };
+        bool timedOut = false;
+        try { ProX2Protocol.Read(offHeadset); }
+        catch (TimeoutException) { timedOut = true; }
+        Check(!offHeadset.HeadsetConnected() && timedOut, "a PRO X 2 that's off says so");
         Check(new FoundDevice { Name = "G Pro Wireless Gaming Mouse" }.SettingsKey == "gprowireless", "profile names for a device");
         var layout = KeyLayout.Load("g515-tkl.json");
         Check(layout.Name == "G515 LIGHTSPEED TKL" && layout.Rows.Length == 9 && layout.Rows[8].EndsWith("→"), "keyboard model loads");

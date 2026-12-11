@@ -5,7 +5,7 @@ using System.Text;
 
 // What the A50 X's base station holds (docs/research/a50x.md); -1 for what it didn't answer. Volume and the game/voice mix are the
 // headset's wheel and buttons, so presets keep only the rest.
-class A50XSettings
+class A50XSettings : ICenturionSettings<A50XSettings>
 {
     public int Volume = -1, Mix = -1, Sidetone = -1, NoiseGate = -1, Light = -1, SleepMinutes = -1, Tones = -1;
     // Each equalizer's band gains (A50XProtocol.Microphone and Headphones), in steps of 0.05 dB from 0 (-6 dB) to 240 (+6 dB); null
@@ -21,9 +21,7 @@ class A50XSettings
 
     public bool SameBands(A50XSettings other, int instance)
     {
-        var mine = Bands[instance];
-        var theirs = other == null ? null : other.Bands[instance];
-        return mine == null ? theirs == null : theirs != null && mine.SequenceEqual(theirs);
+        return Centurion.SameGains(Bands[instance], other == null ? null : other.Bands[instance]);
     }
 
     // The equalizers after a |, headphones then microphone, each empty without it.
@@ -46,19 +44,10 @@ class A50XSettings
         var settings = new A50XSettings { Sidetone = values[0], NoiseGate = values[1], Light = values[2], SleepMinutes = values[3], Tones = values[4] };
         if (sections.Length == 3)
         {
-            settings.Bands[A50XProtocol.Headphones] = Gains(sections[1]);
-            settings.Bands[A50XProtocol.Microphone] = Gains(sections[2]);
+            settings.Bands[A50XProtocol.Headphones] = Centurion.GainsFrom(sections[1], 0, A50XProtocol.MostGain, A50XProtocol.BandCount);
+            settings.Bands[A50XProtocol.Microphone] = Centurion.GainsFrom(sections[2], 0, A50XProtocol.MostGain, A50XProtocol.BandCount);
         }
         return settings;
-    }
-
-    static int[] Gains(string text)
-    {
-        var parts = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-        var gains = new int[parts.Length];
-        for (int i = 0; i < parts.Length; i++)
-            if (!int.TryParse(parts[i], out gains[i]) || gains[i] < 0 || gains[i] > A50XProtocol.MostGain) return null;
-        return gains.Length == A50XProtocol.BandCount ? gains : null;
     }
 }
 
@@ -113,14 +102,6 @@ static class A50XProtocol
 
     public static readonly string[] ToneNames = { "None", "All", "Minimal" };
 
-    // Reads go unlogged: the log's list of reads is by HID++ feature id. A feature the base station lacks or won't read stays -1.
-    static byte[] Read(Hidpp hidpp, int feature, int fn, params byte[] parameters)
-    {
-        try { return hidpp.CallUnlogged(hidpp.FeatureIndex(feature), fn, parameters); }
-        catch (NotSupportedException) { return null; }
-        catch (HidppError) { return null; }
-    }
-
     public static A50XState Read(Hidpp hidpp)
     {
         var state = new A50XState();
@@ -128,26 +109,26 @@ static class A50XProtocol
         foreach (var feature in new[] { Battery, Volume, Sidetone, Mix, Sleep, Tones, NoiseGate, Equalizer, Dock })
             try { state.Features[hidpp.FeatureIndex(feature)] = feature; }
             catch (NotSupportedException) { }
-        var reply = Read(hidpp, Volume, 0);
+        var reply = Centurion.Read(hidpp, Volume, 0);
         if (reply != null) set.Volume = Math.Min(MostVolume, (int)reply[2]);
-        reply = Read(hidpp, Sidetone, 0);
+        reply = Centurion.Read(hidpp, Sidetone, 0);
         if (reply != null)
         {
-            var info = Read(hidpp, Sidetone, 2);
+            var info = Centurion.Read(hidpp, Sidetone, 2);
             if (info != null && info[2] > 1) state.MostSidetone = info[2] - 1;
             set.Sidetone = Math.Min(state.MostSidetone, (int)reply[3]);
         }
         // 0 all voice, 6 even, 12 all game (AstroBar, a50x-balance-lock); LibreHub's fn 2 `12` would be 18 as hex, so it isn't used.
-        reply = Read(hidpp, Mix, 0);
+        reply = Centurion.Read(hidpp, Mix, 0);
         if (reply != null) set.Mix = Math.Min(MostMix, (int)reply[0]);
-        reply = Read(hidpp, Sleep, 0);
+        reply = Centurion.Read(hidpp, Sleep, 0);
         if (reply != null) set.SleepMinutes = reply[1];
-        reply = Read(hidpp, Light, 0);
+        reply = Centurion.Read(hidpp, Light, 0);
         if (reply != null) set.Light = Math.Min(100, (int)reply[0]);
-        reply = Read(hidpp, Tones, 0);
+        reply = Centurion.Read(hidpp, Tones, 0);
         if (reply != null && reply[0] < ToneNames.Length) set.Tones = reply[0];
-        reply = Read(hidpp, NoiseGate, 1);
-        var gates = Read(hidpp, NoiseGate, 3);
+        reply = Centurion.Read(hidpp, NoiseGate, 1);
+        var gates = Centurion.Read(hidpp, NoiseGate, 3);
         if (reply != null && gates != null && gates[0] > 0)
         {
             state.Gates = gates.Skip(1).Take(Math.Min((int)gates[0], 8)).Select(gate => (int)gate).ToArray();
@@ -161,9 +142,9 @@ static class A50XProtocol
     // presets (fn 5 `<instance> <slot>`, the bands without the 00).
     static void ReadEqualizer(Hidpp hidpp, A50XState state, int instance)
     {
-        var active = Read(hidpp, Equalizer, 3, (byte)instance);
+        var active = Centurion.Read(hidpp, Equalizer, 3, (byte)instance);
         if (active == null) return;
-        var reply = Read(hidpp, Equalizer, 1, (byte)instance, active[0]);
+        var reply = Centurion.Read(hidpp, Equalizer, 1, (byte)instance, active[0]);
         if (reply == null || reply.Length < 1 + 5 * BandCount) return;
         var equalizer = new A50XEqualizer();
         var gains = Gains(reply, 1);
@@ -175,7 +156,7 @@ static class A50XProtocol
         if (equalizer.Frequencies.Any(hertz => hertz == 0)) return;
         for (int slot = 0; slot < CustomSlot; slot++)
         {
-            var preset = Read(hidpp, Equalizer, 5, (byte)instance, (byte)slot);
+            var preset = Centurion.Read(hidpp, Equalizer, 5, (byte)instance, (byte)slot);
             if (preset == null || preset.Length < 5 * BandCount) break;
             equalizer.Presets.Add(Gains(preset, 0));
         }
@@ -259,44 +240,38 @@ static class A50XProtocol
         text.AppendLine();
         text.AppendLine("Centurion features");
         // A base station whose root doesn't answer has no list (A50XBaseStation.KnownIndexes).
-        var countReply = Read(hidpp, 0x0001, 0);
+        var countReply = Centurion.Read(hidpp, 0x0001, 0);
         int count = countReply == null ? -1 : countReply[0];
         if (count < 0) text.AppendLine("none: root or FeatureSet didn't answer");
         for (int start = 0; start <= count; start += 14)
         {
-            var reply = Read(hidpp, 0x0001, 1, (byte)start);
+            var reply = Centurion.Read(hidpp, 0x0001, 1, (byte)start);
             if (reply == null) break;
             for (int i = 0; i < Math.Min(14, (int)reply[0]); i++)
                 text.AppendLine(string.Format("{0:X2} {1:X2}{2:X2} type {3:X2} v{4}", start + i, reply[1 + 4 * i], reply[2 + 4 * i],
                     reply[3 + 4 * i], reply[4 + 4 * i]));
         }
-        foreach (var getter in Getters)
-            for (int i = 1; i < getter.Length; i++)
-            {
-                var reply = Read(hidpp, getter[0], getter[i]);
-                text.AppendLine(string.Format("{0:X4} fn{1}={2}", getter[0], getter[i],
-                    reply == null ? "none" : BitConverter.ToString(reply, 0, 16).Replace("-", " ")));
-            }
+        Centurion.Getters(text, hidpp, Getters);
         // Each equalizer instance's description, active slot and that slot's bands (0x020D, read only).
         for (int instance = 0; instance < 2; instance++)
         {
-            var active = Read(hidpp, 0x020D, 3, (byte)instance);
+            var active = Centurion.Read(hidpp, 0x020D, 3, (byte)instance);
             text.AppendLine(string.Format("020D instance {0} active={1}", instance,
-                active == null ? "none" : BitConverter.ToString(active, 0, 16).Replace("-", " ")));
+                active == null ? "none" : Centurion.Hex(active, 16)));
             if (active == null) continue;
-            var bands = Read(hidpp, 0x020D, 1, (byte)instance, active[0]);
+            var bands = Centurion.Read(hidpp, 0x020D, 1, (byte)instance, active[0]);
             text.AppendLine(string.Format("020D instance {0} slot {1}={2}", instance, active[0],
-                bands == null ? "none" : BitConverter.ToString(bands, 0, 51).Replace("-", " ")));
+                bands == null ? "none" : Centurion.Hex(bands, 51)));
         }
         for (int instance = 0; instance < 2; instance++)
             for (int slot = 0; slot < CustomSlot; slot++)
             {
-                var preset = Read(hidpp, Equalizer, 5, (byte)instance, (byte)slot);
+                var preset = Centurion.Read(hidpp, Equalizer, 5, (byte)instance, (byte)slot);
                 text.AppendLine(string.Format("020D fn5 {0} {1}={2}", instance, slot,
-                    preset == null ? "none" : BitConverter.ToString(preset, 0, 50).Replace("-", " ")));
+                    preset == null ? "none" : Centurion.Hex(preset, 50)));
             }
-        var info = Read(hidpp, 0x020D, 0);
-        text.AppendLine("020D fn0=" + (info == null ? "none" : BitConverter.ToString(info, 0, 37).Replace("-", " ")));
+        var info = Centurion.Read(hidpp, 0x020D, 0);
+        text.AppendLine("020D fn0=" + (info == null ? "none" : Centurion.Hex(info, 37)));
         return text.ToString();
     }
 

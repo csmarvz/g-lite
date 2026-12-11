@@ -1,19 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 
 // The A50 X's base station: Centurion over its vendor collection's report 02 (docs/research/a50x.md), HID++ 2.0 in shape with its
 // own framing, `02 0C <length> 00 <feature index> <fn << 4 | swid> <parameters>` in 64 bytes, the length counting from the 00. An error
-// is `02 0C 05 00 FF <feature index> <fn/swid> <code>`. Calls, the log and feature lookup are Hidpp's.
-class A50XBaseStation : Hidpp
+// is `02 0C 05 00 FF <feature index> <fn/swid> <code>`.
+class A50XBaseStation : CenturionDevice
 {
-    public const int ReportLength = 64;
-    FileStream stream;
-    readonly byte[] buffer = new byte[ReportLength];
-    Task<int> pending;
-    int calls = new Random().Next(15);
     // Only on the A50 Gen 5 (0B1C), and only while root never answered: an A50 X whose root missed one answer would otherwise
     // write features at another firmware's indexes (LibreHub's 0x14 is 0x0806, which G HUB never touches).
     protected bool FallsBack;
@@ -21,9 +14,6 @@ class A50XBaseStation : Hidpp
     // The Gen 5 base stations whose root didn't answer, so the scan and the battery timer don't wait for it each time.
     static readonly HashSet<string> SilentRoots = new HashSet<string>();
     readonly string path;
-    // The scan and the battery timer's connection (Devices.CenturionBattery) tags its calls 15, others 1 to 14: both can be open on
-    // the base station at once, and each handle sees every reply.
-    readonly bool probe;
 
     // Where the features are on an A50 Gen 5 whose root doesn't answer a lookup: HeadsetControl's commands, which are these indexes
     // (AstroBar's A50 X has them too); the dock at 0x12 from HeadsetControlA50Gui (docs/research/a50x.md). Untried.
@@ -33,20 +23,14 @@ class A50XBaseStation : Hidpp
         { 0x0801, 0x14 }
     };
 
-    protected A50XBaseStation() : base(false) { }
+    protected A50XBaseStation() { }
 
-    public A50XBaseStation(string path, bool probe = false) : base(false)
+    public A50XBaseStation(string path, bool probe = false) : base(path, probe, "the base station")
     {
-        this.probe = probe;
-        var handle = Devices.Open(path);
-        if (handle.IsInvalid) throw new IOException("Can't open the base station (error " + System.Runtime.InteropServices.Marshal.GetLastWin32Error() + ")");
-        stream = new FileStream(handle, FileAccess.ReadWrite, 1, true);
         this.path = path;
         FallsBack = path.IndexOf("PID_0B1C", StringComparison.OrdinalIgnoreCase) >= 0;
         lock (SilentRoots) rootSilent = FallsBack && probe && SilentRoots.Contains(path);
     }
-
-    public override void Dispose() { if (stream != null) stream.Dispose(); }
 
     public static byte[] Frame(byte featureIndex, byte functionAndSoftware, byte[] parameters)
     {
@@ -57,8 +41,7 @@ class A50XBaseStation : Hidpp
         return frame;
     }
 
-    // Software ids 1 to 15: 0 marks the base station's own events.
-    byte Tag(int fn) { return (byte)(fn << 4 | (probe ? 15 : 1 + (System.Threading.Interlocked.Increment(ref calls) & 0x7FFFFFFF) % 14)); }
+    byte Tag(int fn) { return (byte)(fn << 4 | NextSoftwareId()); }
 
     protected override void Write(byte featureIndex, int fn, byte[] parameters) { WriteFrame(Frame(featureIndex, Tag(fn), parameters)); }
 
@@ -83,9 +66,7 @@ class A50XBaseStation : Hidpp
             if (reply[4] == 0xFF && reply[5] == featureIndex && reply[6] == tag)
             {
                 if (lookup) rootAnswered = true;
-                // Root answers error 05 for a feature the device lacks, where HID++ answers index 0.
-                if (lookup && reply[7] == 0x05) return new byte[ReportLength - 6];
-                throw new HidppError(reply[7], string.Format("Centurion error 0x{0:x2} (feature {1}, fn {2})", reply[7], featureIndex, fn));
+                return Refused(lookup, reply[7], featureIndex, fn, ReportLength - 6);
             }
             // The declared length isn't always right (AstroBar), so the whole report is returned. On the A50 Gen 5 a read of fn 0
             // also takes the feature's event, the same layout, as it answers its battery with one (HeadsetControl); not on the A50 X,
@@ -104,16 +85,5 @@ class A50XBaseStation : Hidpp
         var reply = new byte[ReportLength - 6];
         if (KnownIndexes.TryGetValue(parameters[0] << 8 | parameters[1], out index)) reply[0] = index;
         return reply;
-    }
-
-    protected virtual void WriteFrame(byte[] frame) { stream.Write(frame, 0, frame.Length); }
-
-    protected virtual byte[] ReadFrame(DateTime deadline)
-    {
-        if (pending == null) pending = stream.ReadAsync(buffer, 0, buffer.Length);
-        var milliseconds = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
-        if (milliseconds <= 0 || !pending.Wait(milliseconds)) return null;
-        pending = null;
-        return (byte[])buffer.Clone();
     }
 }

@@ -5,19 +5,9 @@ using System.Windows.Forms;
 
 // The A50 X, through its base station (A50XProtocol over A50XBaseStation): every change is sent at once, and the base station keeps it.
 // Its events (Heard) keep the screen as the headset's wheel and buttons set it.
-class A50XPage : DevicePage
+class A50XPage : CenturionPage<A50XSettings, A50XState>
 {
-    A50XSettings current = new A50XSettings(), stored, sent;
-    A50XState state;
-    bool loading, dirty;
-    int sequence;
     int[] sleepMinutes = A50XProtocol.SleepMinutes;
-    readonly Timer debounce = new Timer { Interval = 120 };
-
-    internal override bool Busy { get { return debounce.Enabled; } }
-
-    readonly HeadsetPicture picture;
-    readonly RowLayout rows;
     readonly RoundedBox headset, microphone, baseStation, power;
     readonly int volumeRow, mixRow, sideRow, tonesRow, lightRow;
     readonly RowText volumeText, mixText, sideText, tonesText, gateText, lightText, sleepText;
@@ -31,17 +21,11 @@ class A50XPage : DevicePage
     readonly Slider[][] bandSliders = new Slider[2][];
     readonly Label[][] bandValues = new Label[2][];
     static readonly string[] EqualizerNames = { "Microphone", "Headphones" };
-    const int PictureHeight = 168, HalfDecibel = 10, MostHalfDecibels = 12;
+    const int HalfDecibel = 10, MostHalfDecibels = 12;
 
     public A50XPage(FoundDevice found, Hidpp fake)
-        : base(found, fake, found.ShortName, "headset", "profile." + found.SettingsKey + ".")
+        : base(found, fake, "The base station didn't answer. Is it plugged in?", "Reading the base station…")
     {
-        debounce.Tick += (s, e) => { debounce.Stop(); Send(); };
-
-        picture = Ui.Add(this, new HeadsetPicture(), 20, BodyTop, Rows.Width, PictureHeight);
-        var sheet = UseBody(BodyTop + PictureHeight + PictureGap).Sheet;
-        rows = new RowLayout(sheet);
-
         Label heading;
         headset = rows.Section("Headset", out heading);
         volumeRow = rows.Row(headset);
@@ -118,19 +102,12 @@ class A50XPage : DevicePage
         for (int i = 0; i < A50XProtocol.BandCount; i++)
         {
             int band = i;
-            int row = rows.Row(box);
-            bandTexts[instance][i] = Rows.Row(box, row, "", "");
-            var slider = bandSliders[instance][i] = Rows.Slider(box, row, name + " band " + (i + 1), out bandValues[instance][i]);
-            slider.Max = 2 * MostHalfDecibels;
-            slider.Step = 1;
-            // A drag is sent once let go: each write goes into the base station's memory. The keys and the wheel send at once.
-            slider.Changed += (s, e) =>
+            bandSliders[instance][i] = AddBand(box, name + " band " + (i + 1), 2 * MostHalfDecibels, value =>
             {
-                if (loading || state == null || current.Bands[instance] == null) return;
-                current.Bands[instance][band] = A50XProtocol.FlatGain + (slider.Value - MostHalfDecibels) * HalfDecibel;
-                if (slider.Dragging) Moved(); else Changed(false);
-            };
-            slider.Released += (s, e) => { if (state != null) { debounce.Stop(); Send(); } };
+                if (current.Bands[instance] == null) return false;
+                current.Bands[instance][band] = A50XProtocol.FlatGain + (value - MostHalfDecibels) * HalfDecibel;
+                return true;
+            }, out bandTexts[instance][i], out bandValues[instance][i]);
         }
     }
 
@@ -142,19 +119,22 @@ class A50XPage : DevicePage
         return (decibels > 0 ? "+" : "") + decibels.ToString("0.##", CultureInfo.InvariantCulture) + " dB";
     }
 
-    protected override bool SendsAgain { get { return true; } }
+    protected override A50XState ReadDevice(Hidpp hidpp) { return A50XProtocol.Read(hidpp); }
 
-    protected override void Dispose(bool disposing)
+    protected override A50XSettings SettingsOf(A50XState read) { return read.Set; }
+
+    protected override void WriteDevice(Hidpp hidpp, A50XState deviceState, A50XSettings want, A50XSettings last)
     {
-        if (disposing) debounce.Dispose();
-        base.Dispose(disposing);
+        A50XProtocol.Write(hidpp, deviceState, want, last);
     }
 
-    public override void Restyle() { RefreshControls(); }
+    protected override void KeepHeld(A50XSettings want)
+    {
+        for (int instance = 0; instance < 2; instance++)
+            if (Holding(instance)) want.Bands[instance] = sent.Bands[instance] == null ? null : (int[])sent.Bands[instance].Clone();
+    }
 
-    protected override bool Unsaved { get { return dirty; } }
-
-    protected override string Current() { return current.ToText(); }
+    protected override bool Unanswered { get { return current.Volume < 0 && current.Sidetone < 0 && current.Light < 0; } }
 
     // A preset sets only what the base station answered for.
     protected override void ApplyPreset(string text)
@@ -173,24 +153,13 @@ class A50XPage : DevicePage
         Changed(true);
     }
 
-    protected override void Revert()
-    {
-        if (stored == null) return;
-        current = stored.Clone();
-        Changed(true);
-        dirty = false;
-        ClearStatus();
-    }
-
-    static string SleepText(int minutes) { return minutes == 0 ? "Never" : minutes + " min"; }
-
     static string MixText(int value)
     {
         int middle = A50XProtocol.MostMix / 2;
         return value == middle ? "Even" : value > middle ? "Game +" + (value - middle) : "Voice +" + (middle - value);
     }
 
-    void RefreshControls()
+    protected override void RefreshControls()
     {
         loading = true;
         bool ready = state != null;
@@ -241,14 +210,7 @@ class A50XPage : DevicePage
         if (hasLight && !light.Dragging) light.Value = current.Light;
         lightValue.Text = hasLight ? current.Light + "%" : "";
         light.Invalidate();
-        sleepMinutes = hasSleep && !A50XProtocol.SleepMinutes.Contains(current.SleepMinutes)
-            ? A50XProtocol.SleepMinutes.Concat(new[] { current.SleepMinutes }).OrderBy(minutes => minutes).ToArray()
-            : A50XProtocol.SleepMinutes;
-        sleep.Items.Clear();
-        sleep.Items.AddRange(sleepMinutes.Select(SleepText).ToArray());
-        sleep.Index = hasSleep ? Array.IndexOf(sleepMinutes, current.SleepMinutes) : -1;
-        sleep.Enabled = hasSleep;
-        sleep.Invalidate();
+        sleepMinutes = FillSleep(sleep, A50XProtocol.SleepMinutes, current.SleepMinutes, hasSleep);
         sleepText.Enable(hasSleep);
         loading = false;
     }
@@ -258,13 +220,7 @@ class A50XPage : DevicePage
         var equalizer = state == null ? null : state.Equalizers[instance];
         var gains = current.Bands[instance];
         if (equalizer == null || gains == null) return;
-        int picked = equalizer.Presets.FindIndex(preset => preset.SequenceEqual(gains));
-        var presets = equalizerPresets[instance];
-        presets.Items.Clear();
-        presets.Items.AddRange(A50XProtocol.PresetNames[instance].Take(equalizer.Presets.Count).ToArray());
-        if (picked < 0) presets.Items.Add("Custom");
-        presets.Index = picked < 0 ? presets.Items.Count - 1 : picked;
-        presets.Invalidate();
+        FillPresets(equalizerPresets[instance], A50XProtocol.PresetNames[instance].Take(equalizer.Presets.Count), equalizer.Presets, gains);
         for (int i = 0; i < A50XProtocol.BandCount; i++)
         {
             var slider = bandSliders[instance][i];
@@ -276,15 +232,6 @@ class A50XPage : DevicePage
             bandValues[instance][i].Text = GainText(gains[i]);
             slider.Invalidate();
         }
-    }
-
-    // A band dragged: shown, sent once let go. The sequence stays, so a send already queued still goes.
-    void Moved()
-    {
-        dirty = true;
-        Edited();
-        RefreshControls();
-        ClearStatus();
     }
 
     // What the base station says changed: the wheel, the mix buttons, G HUB, or G-Lite's own writes. While a change is still being
@@ -301,7 +248,7 @@ class A50XPage : DevicePage
             if (report[6] == 0x00) SendSidetoneAgain();
             return -1;
         }
-        if (debounce.Enabled || !Queue.IsCompleted || volume.Dragging || mix.Dragging || sidetone.Dragging || light.Dragging
+        if (Busy || !Queue.IsCompleted || volume.Dragging || mix.Dragging || sidetone.Dragging || light.Dragging
             || Holding(0) || Holding(1)) return -1;
         if (A50XProtocol.Heard(state, report, current, sent) == 0) return -1;
         // The wheel and the buttons aren't G-Lite's changes: Revert keeps them.
@@ -317,70 +264,5 @@ class A50XPage : DevicePage
         if (current.Sidetone < 0) return;
         int step = current.Sidetone;
         RunOnDevice(hidpp => A50XProtocol.SetSidetone(hidpp, step), null, message => { });
-    }
-
-    void Changed(bool now)
-    {
-        if (loading || state == null) return;
-        dirty = true;
-        sequence++;
-        Edited();
-        RefreshControls();
-        ClearStatus();
-        // While a slider moves, sent at most every 120 ms.
-        if (now) { debounce.Stop(); Send(); }
-        else if (!debounce.Enabled) debounce.Start();
-    }
-
-    protected override void ClearStatus()
-    {
-        if (state != null && current.Volume < 0 && current.Sidetone < 0 && current.Light < 0)
-        {
-            ShowStatus("The base station didn't answer. Is it plugged in?", true, Load, "Try again");
-            return;
-        }
-        ShowStatus(state == null ? "" : dirty ? "Applied to the headset" : "Matches the headset");
-    }
-
-    void Send()
-    {
-        var want = current.Clone();
-        var deviceState = state;
-        // A band still held is sent once let go.
-        for (int instance = 0; instance < 2; instance++)
-            if (Holding(instance) && sent != null) want.Bands[instance] = sent.Bands[instance] == null ? null : (int[])sent.Bands[instance].Clone();
-        int startedAt = ++sequence;
-        RunOnDevice(hidpp =>
-        {
-            if (startedAt != sequence) return;
-            A50XProtocol.Write(hidpp, deviceState, want, sent);
-            sent = want;
-        }, () => { if (startedAt == sequence) ClearStatus(); }, message =>
-        {
-            // What was refused shows as it was last sent.
-            ShowError(message);
-            if (sent != null && startedAt == sequence) { current = sent.Clone(); RefreshControls(); }
-        });
-    }
-
-    public override void Load()
-    {
-        debounce.Stop();
-        ShowStatus("Reading the base station…");
-        A50XState read = null;
-        int startedAt = sequence;
-        RunOnDevice(hidpp => read = A50XProtocol.Read(hidpp), () =>
-        {
-            state = read;
-            stored = read.Set.Clone();
-            if (startedAt == sequence)
-            {
-                current = read.Set.Clone();
-                sent = read.Set.Clone();
-                dirty = false;
-            }
-            RefreshControls();
-            Loaded();
-        });
     }
 }

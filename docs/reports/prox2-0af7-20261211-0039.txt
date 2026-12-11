@@ -1,0 +1,66 @@
+G-Lite device report
+G-Lite 0.1.17-beta, Windows 11 build 26200
+2026-12-11 00:39 UTC
+
+Device    PRO X 2 LIGHTSPEED
+Kind      headset
+Link      LIGHTSPEED, USB 046D:0AF7
+Model     USB 0AF7
+Firmware  –
+Battery   –
+Screen    ProX2Page
+Software  no Logitech software running
+
+collection MI_03&COL01
+usage=000C:0001 input=2 output=0 feature=0
+input buttons id=02 page=000C usage=00B6
+input buttons id=02 page=000C usage=00B5
+input buttons id=02 page=000C usage=00CD
+input buttons id=02 page=000C usage=00E2
+input buttons id=02 page=000C usage=00EA
+input buttons id=02 page=000C usage=00E9
+input buttons id=02 page=000C usage=0000
+input now=02 00
+
+collection MI_03&COL02
+usage=FF13:0001 input=62 output=62 feature=0
+input value id=07 page=FF13 usage=0000 bits=8 count=61 logical=0..255
+output value id=06 page=FF13 usage=0000 bits=8 count=61 logical=0..255
+
+collection MI_03&COL03
+usage=FFA0:0001 input=64 output=64 feature=0
+input value id=51 page=FFA0 usage=0002 bits=8 count=63 logical=0..255
+output buttons id=51 page=FFA0 usage=0001
+
+Dongle features
+00 0000  05 00 00 00 02
+01 0001  04 00 01 00 01
+02 0100  03 01 00 00 05
+03 0003  02 00 03 00 01
+04 010A  01 01 0A 00 05
+0100 fn0=1A FF 05 08 00 00 00 00 00 00 00 00 00 00 00 00
+0100 fn1 00=01 02 00 02 00 00 00 00 00 00 00 00 00 00 00 00
+bridge fn0=03 7A 00 01 01 00 00 00 00 00 00 00 00 00 00 00
+
+Headset features
+00 0000  0A 00 00 00 02
+01 0001  09 00 01 00 01
+02 0101  08 01 01 00 01
+03 0100  07 01 00 00 05
+04 0104  06 01 04 00 02
+05 010A  05 01 0A 00 05
+06 0108  04 01 08 00 01
+07 0604  03 06 04 00 01
+08 0602  02 06 02 00 01
+09 0636  01 06 36 00 01
+0100 fn0=1A FF 05 08 00 00 00 00 00 00 00 00 00 00 00 00
+0104 fn0=3B 3B 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0108 fn0=0A 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0604 fn0=01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0604 fn2=none
+0602 fn0=01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0636 fn0=80 18 F4 0C 05 00 00 00 00 00 00 00 00 00 00 00
+0100 fn1 00=01 02 00 02 00 00 00 00 00 00 00 00 00 00 00 00
+0636 fn1 00=80 05 00 50 FF 02 00 F0 FF 02 02 EE 04 02 08 98 03 02 19 C8 02 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0604 version 1
+0108 version 1
