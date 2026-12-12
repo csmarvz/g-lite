@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Mice: DPI stage, DPI and DPI shift share one row. Click the stage in use again to type its DPI (the up and down keys change it by a step) or set it with the slider that opens below. Right-click a stage to assign DPI shift to it; a diamond marks the one that has it. A mouse without stages G-Lite can edit keeps its DPI slider, and the G300 and G600 their DPI shift slider.
+- Mice: the DPI stages, their DPI and DPI Shift share one row, **DPI**. Click the stage in use again to type its DPI (the up and down keys change it by a step) or set it with the slider that opens below. Right-click a stage to assign DPI Shift to it; a diamond marks the one that has it. A mouse without stages G-Lite can edit keeps its DPI slider, and the G300 and G600 their DPI Shift slider.
 
 ## [0.1.19-beta] - 2026-12-11
 

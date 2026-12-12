@@ -16,7 +16,7 @@ The stage a DPI shift button (`90 07`, Sniper on a G502) switches to while held,
 
 **Data.** `State.ShiftStage`, read from byte 2 or 3, and `MouseSettings.ShiftStage`, written by `Build` and `BuildWide`. Presets carry it like the default stage.
 
-**View.** Since 2026-12-13, no row of its own: a diamond before its DPI marks the shift stage in the DPI stage row, and a right click on a stage offers Assign DPI shift (the row's hint says so). Shown on every mouse that supports it, whatever its buttons do: formats 1 to 8 unless fn 0 byte 9 says no (none does so far). The status line says the change waits for the save.
+**View.** Since 2026-12-13, no row of its own: a diamond before its DPI marks the shift stage in the DPI row, and a right click on a stage offers Assign DPI Shift (the row's hint says so). Shown on every mouse that supports it, whatever its buttons do: formats 1 to 8 unless fn 0 byte 9 says no (none does so far). The status line says the change waits for the save.
 
 On the G600 and G300, which keep a DPI and not a stage, there is a DPI shift row, a slider like DPI's, its lowest position Off: the G600 200 to 8200 in steps of 50 (0 Off), saved like the G300's; the G300 250 to 2500 in steps of 250 (Off sets 0x40 and keeps the DPI nibble, as PeriHub does), written by Save to mouse with the rest of its report.
 

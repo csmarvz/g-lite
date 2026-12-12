@@ -193,7 +193,7 @@ class MousePage : DevicePage
         Label heading;
         sensitivity = layout.Section("Sensitivity", out heading);
         stageRow = layout.Row(sensitivity);
-        stageText = Rows.Row(sensitivity, stageRow, "DPI stage", "");
+        stageText = Rows.Row(sensitivity, stageRow, "DPI", "");
         stages = Rows.Picker(sensitivity, stageRow, "DPI stage", new string[0], PickerWidth);
         // A stage keeps its edit when another is picked (MouseSettings.StageDpis), until it's saved or reverted.
         stages.Picked += index =>
@@ -237,8 +237,8 @@ class MousePage : DevicePage
         // DPI shift: a stage on HID++ mice, marked in the stages (ShowStageMenu); a DPI on the G300 and G600 (State.ShiftDpi), its
         // lowest position Off. Not live: the mouse runs it from its profile.
         shiftDpiRow = layout.Row(sensitivity);
-        shiftDpiText = Rows.Row(sensitivity, shiftDpiRow, "DPI shift", "");
-        shiftDpi = Rows.Slider(sensitivity, shiftDpiRow, "DPI shift", out shiftDpiValue);
+        shiftDpiText = Rows.Row(sensitivity, shiftDpiRow, "DPI Shift", "");
+        shiftDpi = Rows.Slider(sensitivity, shiftDpiRow, "DPI Shift", out shiftDpiValue);
         shiftDpi.Step = 1;
         shiftDpi.ZeroWhenOff = false;
         shiftDpi.Changed += (s, e) =>
@@ -736,7 +736,7 @@ class MousePage : DevicePage
         var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
         menu.BackColor = Theme.Card;
         menu.ForeColor = Theme.Text;
-        menu.Items.Add(new ToolStripMenuItem("Assign DPI shift", null, (s, e) =>
+        menu.Items.Add(new ToolStripMenuItem("Assign DPI Shift", null, (s, e) =>
         {
             if (!CanShift || index >= state.Stages.Length) return;
             current.ShiftStage = index;
@@ -756,8 +756,8 @@ class MousePage : DevicePage
         bool editable = live && state.Savable;
         string hint = editable ? "Must be saved to take effect" : "";
         stages.Marked = hasStage ? current.ShiftStage : -1;
-        stages.AccessibleDescription = hasStage ? "DPI shift: " + stageDpis[current.ShiftStage] : "";
-        stageText.Hint.Text = ready && CanShift && stageDpis.Length > 0 ? "Right-click to assign DPI shift" : "";
+        stages.AccessibleDescription = hasStage ? "DPI Shift: " + stageDpis[current.ShiftStage] : "";
+        stageText.Hint.Text = ready && CanShift && stageDpis.Length > 0 ? "Right-click to assign DPI Shift" : "";
         if (!hasDpi) return;
         shiftDpi.Max = state.ShiftDpis.Length;
         shiftDpi.Value = current.ShiftDpi == 0 ? 0 : Nearest(state.ShiftDpis, current.ShiftDpi) + 1;
@@ -883,7 +883,7 @@ class MousePage : DevicePage
         bool shift = stored != null && (current.ShiftStage != stored.ShiftStage || current.ShiftDpi != stored.ShiftDpi);
         var waiting = new List<string>();
         if (dpiWaits) waiting.Add("DPI");
-        if (shift) waiting.Add("DPI shift");
+        if (shift) waiting.Add("DPI Shift");
         if (lightingWaits) waiting.Add("lighting");
         if (timing) waiting.Add("sleep timing");
         if (buttons) waiting.Add("buttons");

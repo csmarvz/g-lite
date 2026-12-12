@@ -737,7 +737,7 @@ static class SelfTest
             && KeyLayout.Load("g213.json").KeyIds().All(zone => zone >= 1 && zone <= 5)
             && KeyLayout.Load("g213.json").Iso().KeyIds().All(zone => zone >= 1 && zone <= 5),
             "0x8070 Wave is encoded with its direction and kept in text, and every G213 key has a zone");
-        int dpiShift = Array.FindIndex(Bindings.MouseActions, action => action.Name == "DPI shift"),
+        int dpiShift = Array.FindIndex(Bindings.MouseActions, action => action.Name == "DPI Shift"),
             disabled =Array.FindIndex(Bindings.MouseActions, action => action.Name == "Disabled");
         var mouseActions = Bindings.MouseActions;
         Check(Bindings.Find(mouseActions, Hex("9007FFFF")) == dpiShift && Bindings.Find(mouseActions, Hex("9007FF00")) == dpiShift
@@ -1411,9 +1411,9 @@ static class SelfTest
         var g9xOffered = new G9xMouse(G9xModel.G9x).Actions.Select(action => action.Name).ToArray();
         var g300Offered = new G300Mouse().Actions.Select(action => action.Name).ToArray();
         Check(g9xOffered.Contains("DPI cycle") && g9xOffered.Contains("Cycle profile") && g9xOffered.Contains("Task Manager")
-            && !g9xOffered.Contains("DPI shift") && !g9xOffered.Contains("G-shift") && !g9xOffered.Contains("Battery level")
+            && !g9xOffered.Contains("DPI Shift") && !g9xOffered.Contains("G-shift") && !g9xOffered.Contains("Battery level")
             && !g9xOffered.Contains("Play or pause")
-            && g300Offered.Contains("DPI shift") && !g300Offered.Contains("Scroll left") && !g300Offered.Contains("Mute")
+            && g300Offered.Contains("DPI Shift") && !g300Offered.Contains("Scroll left") && !g300Offered.Contains("Mute")
             && new HidppMouse().Actions.Length == Bindings.MouseActions.Length,
             "the Bindings view offers only what the mouse's profile can hold: fewer on the G9x and G300");
         Check(FoundDevice.FirmwareText(new byte[] { 0x00, 0x55, 0x31, 0x00, 0x12, 0x01, 0x00, 0x05 }) == "U1 12.01, build 0005"

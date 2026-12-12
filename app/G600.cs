@@ -147,7 +147,7 @@ class G600Mouse : IMouse
         }
         if (want.Light != null && !want.Light.Same(read.Light)) WriteLight(built, want.Light, read.Light);
         if (want.ShiftDpi >= 0 && want.ShiftDpi != old[ShiftAt] * DpiUnit)
-            built[ShiftAt] = want.ShiftDpi == 0 ? (byte)0 : DpiByte(want.ShiftDpi, "The DPI shift");
+            built[ShiftAt] = want.ShiftDpi == 0 ? (byte)0 : DpiByte(want.ShiftDpi, "The DPI Shift");
         if (want.Buttons != null)
             for (int i = 0; i < Math.Min(ButtonCount, want.Buttons.Length); i++)
             {
