@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Battery icons in the tray: a device's battery as a number, as many icons as you add in Settings, each with its device, its colour while charging and its own thresholds (at or below a level, a colour of your choice). G-Lite's logo stays, or hides while a battery icon shows. Any device whose battery G-Lite reads can have one.
+
 ## [0.1.19-beta] - 2026-12-11
 
 ### Added
