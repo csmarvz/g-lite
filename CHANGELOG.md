@@ -4,7 +4,7 @@
 
 ### Added
 
-- Battery icons in the tray: a device's battery as a number, as many icons as you add in Settings, each with its device, its colour while charging and its own thresholds (at or below a level, a colour of your choice). G-Lite's logo stays, or hides while a battery icon shows. Any device whose battery G-Lite reads can have one.
+- Battery icons in the tray, by @Fofonew (#42): turn on **Battery icons** in Settings, under Tray, and add one for each device you want. Each has its colour while charging and three thresholds, a colour at or below a level; any of them can be off. Three styles: a number, a number on a square, or a battery. Pointing at one shows its device, and a click opens G-Lite on it. G-Lite's logo stays, or hides while a battery icon shows. Any device whose battery G-Lite reads as a percentage can have one.
 
 ## [0.1.19-beta] - 2026-12-11
 

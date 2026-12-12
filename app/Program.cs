@@ -23,7 +23,6 @@ class MainWindow : Form
     // ButtonsGap: between the device list and the sidebar's buttons at the bottom (the update's row first when it shows).
     const int ButtonsGap = 10, SettingsHeader = 52, WindowWidth = 868, WindowHeight = 730, SidebarWidth = 212, SidebarInnerWidth = SidebarWidth - 20, ListTop = 32;
 
-    public NotifyIcon Tray;
     public TrayIcons TrayIcons;
     public ContextMenuStrip TrayMenu;
     readonly FakeHidpp fake;
@@ -54,7 +53,6 @@ class MainWindow : Form
     readonly Label checkText, accentHint;
     readonly SegmentedPicker themePicker, accentPicker;
     readonly Toggle runToggle, checkToggle, autoToggle, logToggle;
-    readonly TraySection traySection;
     KeyboardView view;
     readonly bool demo;
     string available;
@@ -224,11 +222,11 @@ class MainWindow : Form
         Rows.Row(logsBox, rowHeight, "Logs", "");
         var showLogs = Rows.Place(logsBox, rowHeight, new FlatButton { Icon = "lines", Text = "Show logs" }, 180, 32);
         showLogs.Click += (s, e) => ShowLogs();
-        // Last, since its height changes as battery icons and thresholds are added.
-        traySection = Ui.Add(settings.Sheet, new TraySection(), 0, sectionTop, Rows.Width + 40, 0);
+        // Last, since its height changes as battery icons are added and removed.
+        var traySection = Ui.Add(settings.Sheet, new TraySection(() => found), 0, sectionTop, Rows.Width + 40, 0);
         traySection.Changed += () => { if (TrayIcons != null) TrayIcons.Reload(); RefreshTray(); };
         traySection.Resized += () => settings.Fit(traySection.Bottom);
-        traySection.Fill(found);
+        traySection.Build();
 
         foreach (var page in new Control[] { empty, settingsPage, logsPage, updatePage }) { Ui.Stretch(page); Watch(page); }
         // The pages' top left corner is rounded into the sidebar and the title bar, which share a colour, its arc in the border's
@@ -322,7 +320,6 @@ class MainWindow : Form
         checkToggle.Checked = Updater.CheckForUpdates;
         autoToggle.Checked = Updater.Auto;
         logToggle.Checked = Log.On;
-        traySection.Fill(found);
         ShowThemeHint();
         foreach (var page in pages.Values) page.Visible = false;
         empty.Visible = false;
@@ -968,6 +965,13 @@ class MainWindow : Form
         ShowPanel();
     }
 
+    // Whether the window is open on a device's screen.
+    public bool Showing(string key)
+    {
+        Control page;
+        return Visible && WindowState != FormWindowState.Minimized && pages.TryGetValue(key, out page) && page.Visible;
+    }
+
     public void OpenSettings()
     {
         ShowPanel();
@@ -992,8 +996,8 @@ class MainWindow : Form
     void ToTray()
     {
         HidePanel();
-        if (Tray == null || Settings.Get("tray-tip-shown") == "1") return;
-        Tray.ShowBalloonTip(3000, "G-Lite", "G-Lite is still running in the tray.", ToolTipIcon.None);
+        if (TrayIcons == null || Settings.Get("tray-tip-shown") == "1") return;
+        TrayIcons.InTray.ShowBalloonTip(3000, "G-Lite", "G-Lite is still running in the tray.", ToolTipIcon.None);
         Settings.Set("tray-tip-shown", "1");
     }
 
@@ -1069,11 +1073,14 @@ class MainWindow : Form
             tip.Rows = () =>
             {
                 var rows = new List<string[]>();
+                Func<FoundDevice, string[]> deviceRow = device =>
+                    new[] { device.ShortName, state(device), device.Level != -1 ? device.Level.ToString() : "" };
+                var pointedDevice = icons.DeviceOf(tip.Tray);
+                if (pointedDevice != null) { rows.Add(deviceRow(pointedDevice)); return rows; }
                 if (demo) rows.Add(new[] { "G-Lite", "demo" });
                 rows.Add(new[] { "CPU", measure().ToString("0.0") + "%" });
                 rows.Add(new[] { "RAM", (WindowHelpers.PrivateMemory() >> 20) + " MB" });
-                rows.AddRange(panel.Listed.Select(device =>
-                    new[] { device.ShortName, state(device), device.Level != -1 ? device.Level.ToString() : "" }));
+                rows.AddRange(panel.Listed.Select(deviceRow));
                 if (panel.Available != null) rows.Add(new[] { "Update", panel.Available });
                 return rows;
             };
@@ -1099,10 +1106,18 @@ class MainWindow : Form
                         item.Padding = new Padding((int)(6 * scale), (int)(3 * scale), (int)(6 * scale), (int)(3 * scale));
             };
             fill();
-            // A battery icon does what the logo does: the popup and the menu open at the icon pointed at.
+            // A battery icon does what the logo does, at that icon, but for its own device: the popup has only that one, and a click
+            // opens its screen.
             icons = new TrayIcons(tray, pointed =>
             {
-                pointed.MouseMove += (s, e) => { if (menu.Visible) return; tip.Tray = pointed; tip.PointerMoved(); panel.ReadBatteries(); };
+                pointed.MouseMove += (s, e) =>
+                {
+                    if (menu.Visible) return;
+                    // From one icon to the next, it opens again over that one.
+                    if (tip.Tray != pointed) { tip.Dismiss(); tip.Tray = pointed; }
+                    tip.PointerMoved();
+                    panel.ReadBatteries();
+                };
                 pointed.MouseDown += (s, e) => tip.Dismiss();
                 pointed.MouseUp += (s, e) =>
                 {
@@ -1115,15 +1130,15 @@ class MainWindow : Form
                 };
                 pointed.MouseClick += (s, e) =>
                 {
-                    if (e.Button == MouseButtons.Left)
-                    {
-                        if (panel.Visible && panel.WindowState != FormWindowState.Minimized) panel.HidePanel(); else panel.ShowPanel();
-                    }
+                    if (e.Button != MouseButtons.Left) return;
+                    var device = icons.DeviceOf(pointed);
+                    if (device != null ? panel.Showing(device.Key) : panel.Visible && panel.WindowState != FormWindowState.Minimized) panel.HidePanel();
+                    else if (device != null) panel.Open(device.Key);
+                    else panel.ShowPanel();
                 };
             });
             panel.CreateControl();
             panel.Handle.ToString();
-            panel.Tray = tray;
             panel.TrayIcons = icons;
             panel.TrayMenu = menu;
             panel.RefreshIcons();
