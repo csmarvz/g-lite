@@ -96,8 +96,16 @@ class Script : IDisposable
         return picker.Items[picker.Index];
     }
 
+    // A stage's DPI slider shows once the picked stage is picked again.
+    void OpenSlider(string name)
+    {
+        if (name == "DPI" && !All<Slider>().Any(slider => slider.Visible && slider.AccessibleName == name))
+            Pick("DPI stage", Picked("DPI stage"));
+    }
+
     public void Slide(string name, int value)
     {
+        OpenSlider(name);
         Do("slide " + name + " " + value, () =>
         {
             var slider = Find<Slider>(name);
@@ -110,6 +118,7 @@ class Script : IDisposable
     // thumb grabs it, shifting the values by the grab, and they land on the nearest pixel: the state recorded says where.
     public void Drag(string name, params int[] values)
     {
+        OpenSlider(name);
         var slider = Find<Slider>(name);
         var mouse = new Func<string, int, Action>((handler, value) => () =>
         {
