@@ -51,6 +51,8 @@ class MacrosView : Control
     readonly StatusLine statusLine;
     readonly BindPanel bindPanel;
     readonly FlatButton cancelDeleteButton, confirmDeleteButton;
+    // A Sequence's part the steps added go to: WHEN RELEASED when true.
+    bool toRelease;
     // A Repeats until the profile changes macro (03) being edited, shown as Hold.
     bool forever;
     // The button picked in Bind's list, -1 none.
@@ -63,7 +65,7 @@ class MacrosView : Control
     static readonly string[] KindHints =
     {
         "Plays the steps once per press.",
-        "Plays the first steps when the button goes down, the others when it comes up: a key held as long as the button is.",
+        "Plays the first steps when the button goes down, the others when it comes up. Click a part to add steps to it.",
         "Plays the steps over and over while the button is held, and stops when it's let go.",
     };
 
@@ -139,6 +141,7 @@ class MacrosView : Control
         steps.Removed += Remove;
         steps.DelayChanged += (step, milliseconds) => { step[1] = (byte)(milliseconds >> 8); step[2] = (byte)milliseconds; Store(); ShowSteps(); };
         steps.Captured += Captured;
+        steps.PartPicked += released => PickPart(released);
         steps.KeyChanged += ChangeKey;
         steps.CaptureEnded += () => ShowCapture();
 
@@ -326,6 +329,7 @@ class MacrosView : Control
     void Load(string name, byte[] macroBody)
     {
         body = macroBody;
+        toRelease = false;
         var parsed = Macros.Parse(macroBody) ?? new List<byte[]>();
         kind = Macros.KindOf(parsed);
         int waitAt = parsed.FindIndex(step => step[0] == 0x01);
@@ -412,34 +416,17 @@ class MacrosView : Control
     {
         if (picked == kind) return;
         forever = false;
-        // A Sequence's key releases go to its second part, and come back when it's no longer one.
-        if (picked == Macros.Kind.Sequence && release.Count == 0)
+        toRelease = false;
+        // A Sequence's second part joins the first when it's no longer one.
+        if (kind == Macros.Kind.Sequence)
         {
-            release = press.Where(step => step[0] == 0x44 || step[0] == 0x42 || step[0] == 0x46).ToList();
-            press = press.Where(step => !release.Contains(step)).ToList();
-            if (!standard) press = Untrailed(press);
-        }
-        else if (kind == Macros.Kind.Sequence)
-        {
+            if (!standard && press.Count > 0 && release.Count > 0) press.Add(DelayStep(standardDelay));
             press.AddRange(release);
             release.Clear();
         }
         kind = picked;
         Store();
         ShowSteps();
-    }
-
-    // Delays left at a part's start or end, or two in a row, after steps moved out of it.
-    static List<byte[]> Untrailed(List<byte[]> section)
-    {
-        var kept = new List<byte[]>();
-        foreach (var step in section)
-        {
-            if (step[0] == 0x40 && (kept.Count == 0 || kept[kept.Count - 1][0] == 0x40)) continue;
-            kept.Add(step);
-        }
-        while (kept.Count > 0 && kept[kept.Count - 1][0] == 0x40) kept.RemoveAt(kept.Count - 1);
-        return kept;
     }
 
     void SetStandard(bool on)
@@ -498,21 +485,29 @@ class MacrosView : Control
             : KindHints[(int)kind];
     }
 
-    // A key or click: its down and up steps, down true or false while recording, null for a tap (+ Key, + Click). Recorded delays are
-    // the time since the last key or click, the standard one before the first (-1). A Sequence's ups go to its second part.
+    List<byte[]> Target { get { return kind == Macros.Kind.Sequence && toRelease ? release : press; } }
+
+    // A Sequence's part picked (a click on its title or in it): the steps added go there, its title in the accent.
+    void PickPart(bool released)
+    {
+        if (kind != Macros.Kind.Sequence || toRelease == released) return;
+        toRelease = released;
+        ShowSteps();
+    }
+
+    Color PartColor(bool released) { return kind == Macros.Kind.Sequence && toRelease == released ? Theme.Accent : Theme.Dim; }
+
+    // A key or click: its down and up steps, down true or false while recording, null for a tap (+ Key, + Click), into the part
+    // picked. Recorded delays are the time since the last key or click, the standard one before the first (-1).
     void Captured(byte[] downStep, byte[] upStep, bool? down, int milliseconds)
     {
-        var target = down == false && kind == Macros.Kind.Sequence ? release : press;
+        var target = Target;
         if (down == null)
         {
-            if (!standard && press.Count > 0) press.Add(DelayStep(standardDelay));
-            press.Add(downStep);
-            if (kind == Macros.Kind.Sequence) release.Add(upStep);
-            else
-            {
-                if (!standard) press.Add(DelayStep(standardDelay));
-                press.Add(upStep);
-            }
+            if (!standard && target.Count > 0) target.Add(DelayStep(standardDelay));
+            target.Add(downStep);
+            if (!standard) target.Add(DelayStep(standardDelay));
+            target.Add(upStep);
         }
         else
         {
@@ -590,7 +585,7 @@ class MacrosView : Control
     {
         if (standard) SetStandard(false);
         standardToggle.Checked = false;
-        press.Add(DelayStep(standardDelay));
+        Target.Add(DelayStep(standardDelay));
         Store();
         ShowSteps();
     }
@@ -647,9 +642,11 @@ class MacrosView : Control
     {
         delayField.Enabled = standard;
         delayButton.Enabled = true;
-        stepsTitle.Text = kind == Macros.Kind.Sequence ? "WHEN PRESSED"
+        stepsTitle.Text = kind == Macros.Kind.Sequence ? "SEQUENCE"
             : forever && kind == Macros.Kind.RepeatWhileHeld ? "REPEAT UNTIL THE PROFILE CHANGES"
             : kind == Macros.Kind.RepeatWhileHeld ? "REPEAT WHILE HELD" : "STEPS";
+        steps.PressColor = PartColor(false);
+        steps.ReleaseColor = PartColor(true);
         steps.Show(press, kind == Macros.Kind.Sequence ? release : null);
         ShowHint();
         ShowSize();
@@ -791,10 +788,15 @@ class StepList : DrawnControl
         {
             // A recording stopped with keys or buttons still down (Stop clicked while holding one, the window losing the focus) gets
             // their ups, so the macro doesn't leave them held.
+            // Taken out first: an up that makes the macro too long stops the capture again, from inside this setter.
             if (capturing == CaptureMode.Record && value != CaptureMode.Record)
             {
-                foreach (var key in held.ToList()) Send(key, false);
-                foreach (var bit in heldButtons.ToList()) Record(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit }, false);
+                var keys = held.ToList();
+                var buttons = heldButtons.ToList();
+                held.Clear();
+                heldButtons.Clear();
+                foreach (var key in keys) Send(key, false);
+                foreach (var bit in buttons) Record(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit }, false);
             }
             capturing = value;
             if (value != CaptureMode.Replace) replacing = null;
@@ -809,7 +811,11 @@ class StepList : DrawnControl
     }
     public bool ShowDownUp;
     // Each row: the steps it stands for (a key's down, delay and up merged unless ShowDownUp), and its part's title before it.
-    class Row { public List<byte[]> Steps = new List<byte[]>(); public string Title; }
+    class Row { public List<byte[]> Steps = new List<byte[]>(); public string Title; public bool Released; }
+    // A Sequence's titles' colours, WHEN PRESSED's and WHEN RELEASED's: the accent on the part steps are added to.
+    public Color PressColor = Theme.Dim, ReleaseColor = Theme.Dim;
+    // A click in a part (its title, its rows or the room after them), not while recording: true for WHEN RELEASED.
+    public event Action<bool> PartPicked;
     readonly List<Row> rows = new List<Row>();
     int scroll;
     readonly TextBox delayBox = new TextBox { BorderStyle = BorderStyle.None, Visible = false };
@@ -818,7 +824,7 @@ class StepList : DrawnControl
     Row replacing;
     // Under the pointer: a row, and whether its × or its text, which can be edited.
     Row hovered;
-    enum Part { None, Remove, Edit }
+    enum Part { None, Remove, Edit, Title }
     Part hoveredPart;
     readonly HashSet<Keys> held = new HashSet<Keys>();
     readonly HashSet<int> heldButtons = new HashSet<int>();
@@ -853,13 +859,13 @@ class StepList : DrawnControl
     {
         rows.Clear();
         hovered = null;
-        AddRows(press, null);
-        if (release != null) AddRows(release, "WHEN RELEASED");
+        AddRows(press, release != null ? "WHEN PRESSED" : null, false);
+        if (release != null) AddRows(release, "WHEN RELEASED", true);
         scroll = Math.Max(0, Math.Min(scroll, ContentHeight - Height));
         Invalidate();
     }
 
-    void AddRows(List<byte[]> section, string title)
+    void AddRows(List<byte[]> section, string title, bool released)
     {
         int first = rows.Count;
         for (int i = 0; i < section.Count; i++)
@@ -881,6 +887,7 @@ class StepList : DrawnControl
         }
         if (rows.Count == first) rows.Add(new Row());
         rows[first].Title = title;
+        for (int i = first; i < rows.Count; i++) rows[i].Released = released;
     }
 
     int ContentHeight
@@ -952,8 +959,10 @@ class StepList : DrawnControl
             if (row.Title != null)
             {
                 number = 0;
-                Ui.Draw(graphics, row.Title, titleFont, new RectangleF(2 * DpiScale, box.Top - TitleHeight * DpiScale, Width, TitleHeight * DpiScale),
-                    Theme.Dim, TextFormatFlags.VerticalCenter);
+                var titleBox = TitleBox(row, box, graphics);
+                if (row == hovered && hoveredPart == Part.Title) Ui.Fill(graphics, titleBox, 4 * DpiScale, Theme.Button, Theme.Button);
+                Ui.Draw(graphics, row.Title, titleFont, new RectangleF(titleBox.X + 6 * DpiScale, titleBox.Top, Width, titleBox.Height),
+                    row.Released ? ReleaseColor : PressColor, TextFormatFlags.VerticalCenter);
             }
             if (box.Bottom < 0 || box.Top > Height) { if (row.Steps.Count > 0) number++; continue; }
             Ui.Fill(graphics, new RectangleF(0.5f, box.Top + 0.5f, Width - 1, box.Height - 1), 4 * DpiScale, Theme.Card, Theme.Border);
@@ -987,12 +996,24 @@ class StepList : DrawnControl
     }
 
     // The row and part at a point.
+    // A part's title, clickable: its text with room around it, above its first row.
+    RectangleF TitleBox(Row row, RectangleF box, Graphics graphics)
+    {
+        float width = TextRenderer.MeasureText(graphics, row.Title, Ui.Get(8.25f, Ui.Semibold), Size.Empty, TextFormatFlags.NoPadding).Width;
+        return new RectangleF(0, box.Top - (TitleHeight - 3) * DpiScale, width + 12 * DpiScale, (TitleHeight - 6) * DpiScale);
+    }
+
     Part Hit(Point point, out Row row)
     {
         row = null;
         using (var graphics = CreateGraphics())
             foreach (var pair in Placed())
             {
+                if (pair.Key.Title != null && PartPicked != null && TitleBox(pair.Key, pair.Value, graphics).Contains(point))
+                {
+                    row = pair.Key;
+                    return Part.Title;
+                }
                 if (!pair.Value.Contains(point) || pair.Key.Steps.Count == 0) continue;
                 row = pair.Key;
                 if (RemoveBox(pair.Value).Contains(point)) return Part.Remove;
@@ -1028,6 +1049,13 @@ class StepList : DrawnControl
         if (capturing == CaptureMode.Record) { Focus(); RecordClick(e.Button, true); return; }
         EndEdit();
         Focus();
+        if (PartPicked != null)
+        {
+            bool released = false;
+            foreach (var pair in Placed())
+                if (pair.Value.Top - (pair.Key.Title != null ? TitleHeight * DpiScale : 0) <= e.Y) released = pair.Key.Released;
+            PartPicked(released);
+        }
         Row row;
         var part = Hit(e.Location, out row);
         if (row == null) return;
