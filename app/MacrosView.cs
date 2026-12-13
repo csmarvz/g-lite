@@ -50,6 +50,7 @@ class MacrosView : Control
     public event Action<int> BindProfilePicked;
     readonly StatusLine statusLine;
     readonly BindPanel bindPanel;
+    readonly FlatButton cancelDeleteButton, confirmDeleteButton;
     // A Repeats until the profile changes macro (03) being edited, shown as Hold.
     bool forever;
     // The button picked in Bind's list, -1 none.
@@ -149,7 +150,17 @@ class MacrosView : Control
         backButton.Click += (s, e) => Close();
         deleteButton = Ui.Add(this, new FlatButton { Text = "Delete" }, 408, 613, 72, 32);
         deleteButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-        deleteButton.Click += (s, e) => Delete();
+        deleteButton.Click += (s, e) => AskDelete(true);
+        // Delete asks: the footer's other buttons give way to Cancel and Delete, in red, at the right.
+        cancelDeleteButton = Ui.Add(this, new FlatButton { Text = "Cancel", AccessibleName = "Cancel deleting" }, 488, 613, 72, 32);
+        cancelDeleteButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        cancelDeleteButton.Visible = false;
+        cancelDeleteButton.Click += (s, e) => AskDelete(false);
+        confirmDeleteButton = Ui.Add(this, new FlatButton { Text = "Delete", Style = ButtonStyle.Danger, AccessibleName = "Delete the macro" },
+            568, 613, 68, 32);
+        confirmDeleteButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        confirmDeleteButton.Visible = false;
+        confirmDeleteButton.Click += (s, e) => Delete();
         revertButton = Ui.Add(this, new FlatButton { Text = "Revert", AccessibleName = "Revert the macro" }, 488, 613, 72, 32);
         revertButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         revertButton.Click += (s, e) => Revert();
@@ -218,6 +229,7 @@ class MacrosView : Control
 
     protected override bool ProcessCmdKey(ref Message message, Keys keyData)
     {
+        if (keyData == Keys.Escape && confirmDeleteButton.Visible) { AskDelete(false); return true; }
         if (keyData == Keys.Escape && bindPanel.Visible) { bindPanel.Visible = false; bindButton.Focus(); return true; }
         if (keyData == Keys.Escape && Visible && steps.Capturing == StepList.CaptureMode.None) { Close(); return true; }
         return base.ProcessCmdKey(ref message, keyData);
@@ -229,6 +241,7 @@ class MacrosView : Control
     public void RefreshBind()
     {
         listBox.Invalidate();
+        ShowDelete();
         if (bindPanel.Visible) ShowBind(false);
     }
 
@@ -248,6 +261,7 @@ class MacrosView : Control
     public void Close()
     {
         if (!Visible) return;
+        AskDelete(false);
         bindPanel.Visible = false;
         StopCapture();
         Cover(false);
@@ -287,12 +301,16 @@ class MacrosView : Control
 
     void Pick(MacroList.Entry entry)
     {
+        AskDelete(false);
         bindPanel.Visible = false;
         StopCapture();
         showing = false;
         number = entry == null ? 0 : entry.Number;
         foreach (var control in editor) control.Visible = entry != null;
         emptyLabel.Visible = entry == null;
+        // Back alone (no macro picked) at the footer's right end, else before Delete.
+        int gap = revertButton.Left - deleteButton.Right;
+        backButton.Left = entry != null ? deleteButton.Left - gap - backButton.Width : bindButton.Right - backButton.Width;
         if (entry != null)
         {
             pickedName = entry.Name;
@@ -587,12 +605,29 @@ class MacrosView : Control
 
     void Delete()
     {
-        // A macro a button uses can go too: the mouse keeps it, and the list gets it back, named by its keys, when it's read again.
-        if (number <= 0) return;
+        if (number <= 0 || !deleteButton.Enabled) return;
+        AskDelete(false);
         list.Delete(number);
         entries = list.Entries();
         number = 0;
         Pick(entries.FirstOrDefault());
+    }
+
+    // Delete is off while a button uses the macro: the mouse would keep it, and the list would get it back at the next read.
+    void ShowDelete()
+    {
+        deleteButton.Enabled = body != null && listBox.BoundTo(body) == "";
+        if (!deleteButton.Enabled) AskDelete(false);
+    }
+
+    // Asking whether to delete: Cancel and Delete in the footer, in place of Back, Delete, Revert and Bind.
+    void AskDelete(bool asking)
+    {
+        if (asking && number <= 0) return;
+        if (!asking && !confirmDeleteButton.Visible) return;
+        foreach (var button in new[] { backButton, deleteButton, revertButton, bindButton }) button.Visible = !asking;
+        cancelDeleteButton.Visible = confirmDeleteButton.Visible = asking;
+        if (asking) cancelDeleteButton.Focus(); else deleteButton.Focus();
     }
 
     void Revert()
@@ -625,6 +660,7 @@ class MacrosView : Control
         if (body == null) return;
         // An empty macro does nothing on a button: Bind waits for a step.
         bindButton.Enabled = press.Count + release.Count > 0;
+        ShowDelete();
         if (!bindButton.Enabled) bindPanel.Visible = false;
         // Revert: on once the macro differs from what it was when picked.
         revertButton.Enabled = pickedBody != null && (nameField.Box.Text.Trim() != pickedName || !body.SequenceEqual(pickedBody));
@@ -646,6 +682,9 @@ class MacroListBox : DrawnControl
 
     const int RowHeight = 38;
     int Row { get { return (int)(RowHeight * DpiScale); } }
+
+    // The hand only over a row (Hover): DrawnControl starts with it.
+    public MacroListBox() { Cursor = Cursors.Default; }
 
     public void Show(List<MacroList.Entry> entries, int pickedNumber, string emptyText)
     {
