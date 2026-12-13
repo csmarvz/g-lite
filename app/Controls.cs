@@ -324,6 +324,13 @@ class SegmentedPicker : DrawnControl
         PickOrAgain(i);
     }
 
+    // A right click on segment i, as the traces make one.
+    public void AskMenu(int i)
+    {
+        if (!Enabled || !Visible || MenuAsked == null) throw new InvalidOperationException(AccessibleName + " has no menu now");
+        MenuAsked(i);
+    }
+
     void PickOrAgain(int i)
     {
         if (i == index && PickedAgain != null) { PickedAgain(i); return; }
@@ -349,6 +356,8 @@ class SegmentedPicker : DrawnControl
                 if (step != 0) { CommitEdit(); if (Stepped != null) Stepped(step); }
                 else EndEdit(e.KeyCode == Keys.Enter);
             };
+            // Tab leaves the box: the edit ends, and the focus goes on from the picker.
+            editor.PreviewKeyDown += (s, e) => { if (e.KeyCode == Keys.Tab) EndEdit(true); };
             editor.LostFocus += (s, e) => { if (!Disposing && !IsDisposed) CommitEdit(); };
             // In place of the box's own menu: the segment's.
             editor.ContextMenuStrip = new ContextMenuStrip();
@@ -495,7 +504,10 @@ class SegmentedPicker : DrawnControl
         if (!Enabled || hit < 0) return;
         if (e.Button == MouseButtons.Right && MenuAsked != null) { MenuAsked(hit); return; }
         if (e.Button != MouseButtons.Left) return;
+        // A segment an arrow moved to and not picked yet is picked, not pressed again.
+        bool waiting = later.Enabled;
         later.Stop();
+        if (waiting && hit == index) { if (Picked != null) Picked(index); return; }
         PickOrAgain(hit);
     }
 

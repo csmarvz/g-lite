@@ -35,10 +35,10 @@ open
   8100 fn5  01 01 00 10
   8100 fnB
   8070 fn0
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=38 DPI shift=2000 Report rate=1k Invert scrolling=off Effect=Off Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Brightness=100 (off) Speed=0 (off)
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 (marked 2000) Report rate=1k Invert scrolling=off Effect=Off Brightness=100 (off) Speed=0 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick DPI stage 3000
   8100 fnC  02
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3000 DPI=58 DPI shift=2000 Report rate=1k Invert scrolling=off Effect=Off Onboard profile=P1 [Revert] [Save to P1] Brightness=100 (off) Speed=0 (off)
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3000 (marked 2000) Report rate=1k Invert scrolling=off Effect=Off Brightness=100 (off) Speed=0 (off) Onboard profile=P1 [Revert] [Save to P1]
 pick View Bindings
   = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel up=Scroll up Wheel down=Scroll down Wheel tilt left=I Wheel tilt right=M DPI up=Keypad + Onboard profile=P1 [Revert] [Save to P1] DPI down=Keypad - G4=Back G5=Forward G6=Keypad 6 G7=Keypad 7 G8=Keypad 8 G9=Keypad 9
 pick Wheel up Scroll right

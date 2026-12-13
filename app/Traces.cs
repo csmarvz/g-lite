@@ -147,21 +147,33 @@ class Script : IDisposable
 
     public void Menu(string button, string item)
     {
-        Do("menu " + button + " > " + item, () =>
+        Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
+    }
+
+    // A right click on a picker's segment, then an item of its menu.
+    public void RightClick(string name, string segment, string item)
+    {
+        Do("right-click " + name + " " + segment + " > " + item, () =>
         {
-            ContextMenuStrip menu = null;
-            Ui.Popped = popped => menu = popped;
-            try { Find<DrawnControl>(button).Press(); }
-            finally { Ui.Popped = null; }
-            if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
-            var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
-            Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
-            var picked = items.FirstOrDefault(i => i.Text == item);
-            if (picked == null) throw new InvalidOperationException(button + " has no " + item);
-            if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
-            picked.PerformClick();
-            menu.Dispose();
+            var picker = Find<SegmentedPicker>(name);
+            PickInMenu(name + " " + segment, item, () => picker.AskMenu(Index(picker.Items.ToList(), segment, name)));
         });
+    }
+
+    void PickInMenu(string button, string item, Action open)
+    {
+        ContextMenuStrip menu = null;
+        Ui.Popped = popped => menu = popped;
+        try { open(); }
+        finally { Ui.Popped = null; }
+        if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
+        var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
+        Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
+        var picked = items.FirstOrDefault(i => i.Text == item);
+        if (picked == null) throw new InvalidOperationException(button + " has no " + item);
+        if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
+        picked.PerformClick();
+        menu.Dispose();
     }
 
     static int Index(List<string> items, string item, string name)
@@ -237,6 +249,7 @@ class Script : IDisposable
                 var picker = (SegmentedPicker)control;
                 parts.Add(control.AccessibleName + "="
                     + (picker.Index >= 0 && picker.Index < picker.Items.Length ? picker.Items[picker.Index] : "-") + disabled
+                    + (picker.Marked >= 0 && picker.Marked < picker.Items.Length ? " (marked " + picker.Items[picker.Marked] + ")" : "")
                     + (picker.Off.Length == 0
                         ? ""
                         : " (no "
@@ -1762,7 +1775,8 @@ static class Traces
     }
 
     // A G Pro Wireless (format 3): two stages edited, each keeping its edit when the other is picked and sent when picked; a preset
-    // keeps both and the picked stage, and brings them back after another change; a save writes both.
+    // keeps both and the picked stage, and brings them back after another change; a save writes both, and the DPI Shift stage
+    // assigned by a right click.
     static string Stages()
     {
         var found = new FoundDevice
@@ -1774,6 +1788,7 @@ static class Traces
         var device = new FakeMouse();
         using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
         {
+            script.RightClick("DPI stage", "800", "Assign DPI Shift");
             script.Pick("DPI stage", "800");
             script.Slide("DPI", 20);
             script.Pick("DPI stage", "3200");
@@ -1787,7 +1802,8 @@ static class Traces
             script.Pick("DPI stage", "400");
             script.Pick("G-Lite preset", "Stages");
             script.Press("Save to mouse");
-            return script.Text + "stages after the save: " + string.Join(" ", MouseProtocol.StagesOf(device.Sectors[1])) + "\n";
+            return script.Text + "stages after the save: " + string.Join(" ", MouseProtocol.StagesOf(device.Sectors[1]))
+                + ", DPI Shift: stage " + device.Sectors[1][MouseProtocol.ShiftStageAt] + "\n";
         }
     }
 

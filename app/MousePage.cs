@@ -1233,6 +1233,7 @@ class MousePage : DevicePage
 
     public override void Hidden()
     {
+        stages.EndEdit(true);
         ledRelease.Stop();
         ReleaseLogo();
         StopSpy();
