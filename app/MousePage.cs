@@ -382,10 +382,26 @@ class MousePage : DevicePage
         macroList = new MacroList(found.SettingsKey);
         macrosView = Ui.Add(this, new MacrosView(macroList), 0, 72, 656, Ui.PageSize.Height - 72);
         macrosView.Anchor = Ui.Tall;
-        macrosView.Closed += () => { macrosButton.On = false; macrosButton.Invalidate(); macrosButton.Focus(); };
+        macrosView.Closed += () => { SubtitleNote(null, ""); macrosButton.On = false; macrosButton.Invalidate(); macrosButton.Focus(); };
         macrosView.Edited += MacroEdited;
-        macrosView.BindAsked += () => { macrosView.Close(); ShowView(true); };
-        macrosView.Used = macroBody => current.Buttons != null && current.Buttons.Any(binding => SameMacro(binding, macroBody));
+        macrosView.BindRows = BindRows;
+        macrosView.SaveText = () => saveButton.Text;
+        macrosView.CanSave = () => state != null && state.Savable;
+        // Save in Bind's list: the button takes the macro, then the profile is saved, with the screen's other changes.
+        macrosView.BindSaved += (slot, body) =>
+        {
+            if (state == null || current.Buttons == null || slot >= current.Buttons.Length) return;
+            Assign(slot, MacroBinding(body, slot));
+            Save();
+        };
+        macrosView.BindProfiles = () => profilePicker.Visible ? profilePicker.Items : new string[0];
+        macrosView.BindProfile = () => profilePicker.Index;
+        macrosView.BindProfilePicked += index =>
+        {
+            if (!loading && state != null && index >= 0 && index < state.Profiles.Length) SwitchProfile(state.Profiles[index]);
+        };
+        StatusShown += (text, warn) => { statusText = text; statusWarn = warn; macrosView.ShowStatus(text, warn); };
+        macrosView.BoundTo = BoundTo;
         macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
         buttonRows.MacroAsked += PickMacro;
         buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(slot, binding); };
@@ -657,6 +673,7 @@ class MousePage : DevicePage
         saveButton.Text = picking && profilePicker.Index >= 0 ? "Save to " + state.ProfileName(state.Sector) : "Save to mouse";
         backupsButton.Visible = mouse.HasFactory || (ready && state.Writable);
         macrosButton.Visible = ready && state.SavesMacros;
+        macrosView.RefreshBind();
         if (!macrosButton.Visible) macrosView.Close();
 
         picture.Display(lit ? light : new MouseLight { Effect = 0 }, ready ? current.Dpi : 0,
@@ -1239,22 +1256,69 @@ class MousePage : DevicePage
         if (changed) ButtonsEdited(); else SyncButtons();
     }
 
+    // Bind in the Onboard macros view: the buttons as the Bindings view shows them. The left button is off while it's the only Left
+    // click, which a save refuses to lose.
+    List<BindPanel.Row> BindRows(byte[] body)
+    {
+        int count = ButtonCount;
+        if (count == 0 || !state.Savable) return null;
+        var names = Bindings.Names(found, count);
+        var macroNames = MacroNames();
+        var order = Bindings.Order(found, count) ?? Enumerable.Range(0, count).ToArray();
+        var leftClicks = current.Buttons.Take(count).Count(binding => binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes));
+        return order.Where(slot => slot < count && slot < names.Length).Select(slot =>
+        {
+            var binding = current.Buttons[slot];
+            int actionIndex = Bindings.Find(mouse.Actions, binding);
+            bool onlyLeft = leftClicks == 1 && binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes);
+            return new BindPanel.Row
+            {
+                Slot = slot, Name = names[slot], Off = onlyLeft,
+                Now = actionIndex >= 0 ? mouse.Actions[actionIndex].Name : Macros.Describe(binding, macroNames)
+            };
+        }).ToList();
+    }
+
+    // The Onboard macros list's line under a macro: the buttons of the running profile that use it, as shown here (not saved yet too),
+    // with the profile; other profiles' buttons aren't read.
+    string BoundTo(byte[] body)
+    {
+        int count = ButtonCount;
+        if (count == 0) return "";
+        var names = Bindings.Names(found, count);
+        var buttons = Enumerable.Range(0, Math.Min(count, names.Length)).Where(slot => SameMacro(current.Buttons[slot], body))
+            .Select(slot => names[slot]).ToList();
+        if (buttons.Count == 0) return "";
+        string profile = state.Profiles.Length > 1 ? " (" + state.ProfileName(state.Sector) + ")" : "";
+        return string.Join(", ", buttons) + profile;
+    }
+
     void OpenMacros(byte[] showBody = null)
     {
         if (state == null || !state.SavesMacros) return;
         macrosButton.On = true;
         macrosButton.Invalidate();
         macrosView.MaxLength = state.SectorSize - 2;
-        macrosView.FreeText = "";
+        macrosView.ShowStatus(statusText, statusWarn);
         macrosView.Open(showBody);
+        CountFree();
+    }
+
+    // The bytes free on the mouse for new macros, after the subtitle while the view is open.
+    void CountFree()
+    {
         var deviceState = state;
         int free = -1;
         RunOnDevice(hidpp => free = MouseProtocol.FreeSectors(hidpp, deviceState, mouse.ReadProfile(hidpp, deviceState)).Count, () =>
         {
-            if (free >= 0) macrosView.FreeText = (free * (deviceState.SectorSize - 2)).ToString("N0", CultureInfo.InvariantCulture)
-                + " bytes free on the mouse";
+            if (free >= 0 && macrosView.Visible)
+                SubtitleNote("memory", (free * (deviceState.SectorSize - 2)).ToString("N0", CultureInfo.InvariantCulture) + " bytes free");
         }, message => { });
     }
+
+    // The status line's text, for the view, which covers it, to show as it opens.
+    string statusText = "";
+    bool statusWarn;
 
     // Macros… on a button: the model's macros, each with its type, and New macro, which opens the view on a new one.
     void PickMacro(int slot, Control anchor)
@@ -1589,6 +1653,8 @@ class MousePage : DevicePage
             var previous = state;
             state = read;
             if (read.SavesMacros) macroList.AddFound(read.Macros.Values);
+            // A read after a save, a profile run or a restore: the room left may have changed.
+            if (read.SavesMacros && macrosView.Visible) CountFree();
             powerOn = powerOnRead;
             hostSoftware = software != null && software.Count > 0 ? software : null;
             if (hostSoftware != null) Log.Add(DeviceLabel, "found", "in host mode, run by " + Names(hostSoftware));

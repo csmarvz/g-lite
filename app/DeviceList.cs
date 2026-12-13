@@ -60,7 +60,7 @@ class DeviceListItem : DrawnControl
 
 class DeviceSubtitle : Control
 {
-    string before = "", value = "", after = "";
+    string before = "", value = "", after = "", afterIcon;
     int level = -1;
 
     public DeviceSubtitle()
@@ -70,13 +70,15 @@ class DeviceSubtitle : Control
         BackColor = Color.Transparent;
     }
 
-    public void Set(string before, int level, string value, string after)
+    // after comes with afterIcon (an Icons name) before it, set apart from the rest.
+    public void Set(string before, int level, string value, string after, string afterIcon = null)
     {
+        this.afterIcon = afterIcon;
         this.before = before;
         this.level = level;
         this.value = value;
         this.after = after;
-        AccessibleName = before + (level == Ui.Asleep ? ", asleep" : level >= 0 ? ", " + value : "") + after;
+        AccessibleName = before + (level == Ui.Asleep ? ", asleep" : level >= 0 ? ", " + value : "") + (afterIcon != null && after != "" ? ", " : "") + after;
         Invalidate();
     }
 
@@ -103,6 +105,16 @@ class DeviceSubtitle : Control
             }
             Ui.Battery(graphics, (int)x, y + (font.Height - Ui.BatteryHeight(scale)) / 2, level, scale, Theme.Dim);
             x += Ui.BatteryWidth(scale);
+        }
+        if (afterIcon != null && after != "")
+        {
+            float icon = 14 * scale;
+            x += 18 * scale;
+            var smoothing = graphics.SmoothingMode;
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Icons.Draw(graphics, afterIcon, new RectangleF(x, (Height - icon) / 2, icon, icon), Theme.Dim);
+            graphics.SmoothingMode = smoothing;
+            x += icon + 6 * scale;
         }
         text(after);
     }

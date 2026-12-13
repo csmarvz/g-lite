@@ -141,7 +141,7 @@ static class Macros
         return null;
     }
 
-    static readonly string[] MouseButtons = { "Left click", "Right click", "Middle click", "Back", "Forward" };
+    public static readonly string[] MouseButtons = { "Left click", "Right click", "Middle click", "Back", "Forward" };
 
     // What the macro presses, in order: releases and delays left out, the parts after a wait for release and a repeat said.
     public static string Describe(List<byte[]> steps)

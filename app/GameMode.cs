@@ -399,19 +399,23 @@ sealed class KeyCatcher : IDisposable
 }
 
 // While the Game view waits for a key: a click anywhere but its field cancels (every key is taken, Esc too). Most of the window takes
-// no focus (labels, the picture, blank space), so the field wouldn't lose it.
+// no focus (labels, the picture, blank space), so the field wouldn't lose it. Also Bind's list in the Onboard macros view (the list and
+// its Bind button, children included).
 sealed class ClickOutside : IMessageFilter
 {
-    readonly Control field;
+    readonly Control[] fields;
     readonly Action clicked;
 
-    public ClickOutside(Control watchedField, Action onClick) { field = watchedField; clicked = onClick; }
+    public ClickOutside(Action onClick, params Control[] watchedFields) { fields = watchedFields; clicked = onClick; }
 
     public bool PreFilterMessage(ref Message message)
     {
         // Left, right and middle button down, in a window's client area or its frame.
         bool press = message.Msg == 0x201 || message.Msg == 0x204 || message.Msg == 0x207 || message.Msg == 0xA1 || message.Msg == 0xA4;
-        if (press && !field.IsDisposed && message.HWnd != field.Handle) clicked();
+        if (!press || fields.Any(field => field.IsDisposed)) return false;
+        for (var control = Control.FromHandle(message.HWnd); control != null; control = control.Parent)
+            if (fields.Contains(control)) return false;
+        clicked();
         return false;
     }
 }
@@ -599,7 +603,7 @@ sealed class GameModeSection
         keyField.Box.Text = "";
         keyField.Box.Focus();
         catcher = new KeyCatcher((key, extended) => page.BeginInvoke((Action)(() => KeyPressed(key, extended))));
-        clicks = new ClickOutside(keyField.Box, () => page.BeginInvoke((Action)(() => { if (recording) Record(false); })));
+        clicks = new ClickOutside(() => page.BeginInvoke((Action)(() => { if (recording) Record(false); })), keyField.Box);
         Application.AddMessageFilter(clicks);
         watchedForm = page.FindForm();
         if (watchedForm != null) watchedForm.Deactivate += WindowLeft;

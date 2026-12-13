@@ -435,7 +435,16 @@ abstract class DevicePage : Control, IPage
 
     void ShowSub()
     {
-        subtitle.Set(found.Subtitle, found.Level, found.BatteryText, "");
+        subtitle.Set(found.Subtitle, found.Level, found.BatteryText, subtitleNote, subtitleIcon);
+    }
+
+    // A note after the subtitle, with its icon: the Onboard macros view's bytes free on the device.
+    string subtitleNote = "", subtitleIcon;
+    protected void SubtitleNote(string icon, string text)
+    {
+        subtitleIcon = icon;
+        subtitleNote = text ?? "";
+        ShowSub();
     }
 
     static int ActionWidth(string action, bool primary)
@@ -443,8 +452,12 @@ abstract class DevicePage : Control, IPage
         return TextRenderer.MeasureText(action, Ui.Get(9.75f, primary ? Ui.Semibold : Ui.Regular)).Width + (int)(28 * Ui.DpiScale);
     }
 
+    // Each status shown, for a view that covers the status line (the mouse screen's Onboard macros).
+    public event Action<string, bool> StatusShown;
+
     public void ShowStatus(string text, bool warn = false, Action click = null, string action = null)
     {
+        if (StatusShown != null) StatusShown(text, warn);
         ShowSets();
         int footerLeft = FooterPicker != null && FooterPickerShown ? FooterPicker.Left : undoButton.Left;
         // With too little room left for the text beside a button, the text itself takes the click and names the action.
