@@ -404,6 +404,7 @@ class MousePage : DevicePage
         macrosView.BoundTo = BoundTo;
         macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
         buttonRows.MacroAsked += PickMacro;
+        buttonRows.MacroItems = MacroItems;
         buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(slot, binding); };
         pressedTimer.Tick += (s, e) => { pressedTimer.Stop(); buttonRows.Pressed = -1; SyncButtons(); };
 
@@ -1320,27 +1321,32 @@ class MousePage : DevicePage
     string statusText = "";
     bool statusWarn;
 
-    // Macros… on a button: the model's macros, each with its type, and New macro, which opens the view on a new one.
-    void PickMacro(int slot, Control anchor)
+    // Macros on a button's dropdown: the model's macros, each with its type, as its submenu (or this menu when picked another way, as
+    // the traces do); with none yet, the Onboard macros view opens to make one.
+    ToolStripItem[] MacroItems(int slot)
     {
-        if (state == null || !state.SavesMacros || current.Buttons == null) return;
-        var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
-        menu.BackColor = Theme.Card;
-        menu.ForeColor = Theme.Text;
+        if (state == null || !state.SavesMacros || current.Buttons == null) return null;
+        var items = new List<ToolStripItem>();
         foreach (var entry in macroList.Entries())
         {
             var body = entry.Body;
             var steps = Macros.Parse(body);
             if (steps == null) continue;
-            menu.Items.Add(new ToolStripMenuItem(entry.Name == "" ? "(no name)" : entry.Name, null, (s, e) => Assign(slot, MacroBinding(body, slot)))
+            items.Add(new ToolStripMenuItem(entry.Name == "" ? "(no name)" : entry.Name, null, (s, e) => Assign(slot, MacroBinding(body, slot)))
                 { ShortcutKeyDisplayString = Macros.KindName(steps) });
         }
-        if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("New macro", null, (s, e) =>
-        {
-            OpenMacros();
-            Assign(slot, MacroBinding(macrosView.New(), slot));
-        }));
+        return items.Count == 0 ? null : items.ToArray();
+    }
+
+    void PickMacro(int slot, Control anchor)
+    {
+        if (state == null || !state.SavesMacros || current.Buttons == null) return;
+        var items = MacroItems(slot);
+        if (items == null) { OpenMacros(); return; }
+        var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
+        menu.BackColor = Theme.Card;
+        menu.ForeColor = Theme.Text;
+        menu.Items.AddRange(items);
         menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
         if (Ui.Popped != null) { Ui.Popped(menu); return; }
         menu.Show(anchor, new Point(0, anchor.Height + (int)(2 * Ui.DpiScale)));

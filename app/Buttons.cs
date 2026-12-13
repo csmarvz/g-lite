@@ -297,15 +297,17 @@ class ButtonRows
     // The macros the bindings point to, named (Macros.Read); null when none were read.
     Dictionary<string, string> macros;
     bool editable;
-    // Macros… is offered (the mouse screen) and can be saved on this device.
+    // Macros is offered (the mouse screen) and can be saved on this device.
     readonly bool offersMacros;
     bool canMacro;
     string idleHint = "";
     // Recording is a row, Pressed a slot (the button spy's bit).
     public int Recording = -1, Pressed = -1;
     public event Action<int, byte[]> Assigned;
-    // Macros… picked on a row: the screen offers the device's macros for that slot, under the dropdown given.
+    // Macros picked on a row: the screen offers the device's macros for that slot, under the dropdown given.
     public event Action<int, Control> MacroAsked;
+    // The macros a slot's Macros row opens as its submenu, null for none (then picking Macros raises MacroAsked).
+    public Func<int, ToolStripItem[]> MacroItems;
 
     public ButtonRows(Control parent, ButtonAction[] actions, Label hint, bool macros = false)
     {
@@ -314,7 +316,7 @@ class ButtonRows
         Hint = hint;
         offersMacros = macros;
         var actionNames = actions.Select(action => action.Name).Concat(new[] { "Keystroke…" })
-            .Concat(macros ? new[] { "Macros…" } : new string[0]).ToList();
+            .Concat(macros ? new[] { "Macros" } : new string[0]).ToList();
         for (int i = 0; i < Max; i++)
         {
             int row = i, y = i * Ui.RowHeight;
@@ -324,6 +326,9 @@ class ButtonRows
             rowNames[i].Visible = rowDropdowns[i].Visible = false;
             rowDropdowns[i].Items.AddRange(actionNames);
             rowDropdowns[i].Picked += actionIndex => Pick(row, actionIndex);
+            // Macros opens the device's macros as its submenu.
+            rowDropdowns[i].SubItems = actionIndex =>
+                offersMacros && actionIndex == actions.Length + 1 && MacroItems != null && bindings != null ? MacroItems(Slot(row)) : null;
         }
         keyField = Rows.Place(parent, 0, new TextField { Visible = false }, Rows.ControlWidth, Rows.ControlHeight);
         keyField.Box.KeyDown += (s, e) => { e.Handled = e.SuppressKeyPress = true; Recorded(e.KeyData); };

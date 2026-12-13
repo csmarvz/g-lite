@@ -674,6 +674,8 @@ class Dropdown : DrawnControl
     public Func<int, string> Badge;
     public event Action<int> Picked;
     public Func<string, string> Label;
+    // An item's submenu, or null: the item then opens it instead of being picked.
+    public Func<int, ToolStripItem[]> SubItems;
     int index = -1;
 
     public Dropdown() { AccessibleRole = AccessibleRole.ComboBox; }
@@ -708,7 +710,26 @@ class Dropdown : DrawnControl
             {
                 Current = i == index, Enabled = !Off.Contains(i), Badge = Badge != null ? Badge(i) : null
             };
-            item.Click += (s, args) => { Index = picked; if (Picked != null) Picked(picked); };
+            var subItems = SubItems != null && item.Enabled ? SubItems(i) : null;
+            if (subItems != null)
+            {
+                var submenu = (ToolStripDropDownMenu)item.DropDown;
+                submenu.Renderer = Ui.Menus;
+                submenu.ShowImageMargin = false;
+                submenu.BackColor = Theme.Card;
+                submenu.ForeColor = Theme.Text;
+                submenu.Font = menu.Font;
+                item.DropDownItems.AddRange(subItems);
+                // To the left when the right would leave this screen (a window full screen beside a second one).
+                var owner = item;
+                item.DropDownOpening += (s, args) =>
+                {
+                    var area = System.Windows.Forms.Screen.FromControl(menu).WorkingArea;
+                    owner.DropDownDirection = menu.Bounds.Right + owner.DropDown.GetPreferredSize(Size.Empty).Width > area.Right
+                        ? ToolStripDropDownDirection.Left : ToolStripDropDownDirection.Right;
+                };
+            }
+            else item.Click += (s, args) => { Index = picked; if (Picked != null) Picked(picked); };
             menu.Items.Add(item);
         }
         menu.MinimumSize = new Size(Width, 0);

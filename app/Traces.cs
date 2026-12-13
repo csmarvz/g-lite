@@ -150,7 +150,7 @@ class Script : IDisposable
         Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
     }
 
-    // A dropdown's item that opens a menu (Macros…), then an item of the menu.
+    // A dropdown's item that opens a menu (Macros, picked as the traces pick, without its submenu), then an item of the menu.
     public void PickInMenu(string name, string item, string menuItem)
     {
         Do("pick " + name + " " + item + " > " + menuItem, () =>
@@ -1989,7 +1989,7 @@ static class Traces
     }
 
     // A macro made on a G Pro Wireless whose wheel click holds G HUB's (a tap of A in sector 6): in Onboard macros, New and three keys
-    // with + Key, then picked with Macros… on both left side buttons, saved once to sector 7, the first free one, before the profile
+    // with + Key, then picked with Macros on both left side buttons, saved once to sector 7, the first free one, before the profile
     // that points to it.
     static string ProWirelessMacro()
     {
@@ -2011,7 +2011,7 @@ static class Traces
             }
             script.Press("Onboard macros");
             script.Pick("View", "Bindings");
-            foreach (var button in new[] { "Left side, back", "Left side, front" }) script.PickInMenu(button, "Macros…", "Macro 2");
+            foreach (var button in new[] { "Left side, back", "Left side, front" }) script.PickInMenu(button, "Macros", "Macro 2");
             script.Press("Save to P1");
             script.Do("check both buttons point to one macro in sector 7", () =>
             {
