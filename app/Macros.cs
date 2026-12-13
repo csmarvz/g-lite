@@ -92,7 +92,7 @@ static class Macros
     // only a profile change stops (PeriHub), read but not made here.
     public enum Kind { Once, Sequence, RepeatWhileHeld, Forever }
 
-    public static readonly string[] KindNames = { "Once", "Sequence", "Hold", "Repeats until the profile changes" };
+    public static readonly string[] KindNames = { "Once", "Sequence", "Repeat", "Repeats until the profile changes" };
 
     public static string KindName(List<byte[]> steps) { return KindNames[(int)KindOf(steps)]; }
 

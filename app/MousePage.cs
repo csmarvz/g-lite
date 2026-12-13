@@ -395,6 +395,30 @@ class MousePage : DevicePage
             Assign(slot, MacroBinding(body, slot));
             Save();
         };
+        macrosView.UnbindAsked += body =>
+        {
+            if (state == null || current.Buttons == null || !macrosView.CanSave()) return;
+            int count = ButtonCount;
+            var slots = Enumerable.Range(0, count).Where(slot => SameMacro(current.Buttons[slot], body)).ToList();
+            // No button uses it any more (the buttons changed since the view showed Unbind): the view shows Delete again.
+            if (slots.Count == 0) { macrosView.RefreshBind(); return; }
+            var deviceState = state;
+            bool hasFactory = mouse.HasFactory;
+            byte[][] factory = null;
+            LogUserAction("Unbind a macro");
+            RunOnDevice(hidpp => { if (hasFactory) factory = MouseProtocol.FactoryButtons(hidpp, deviceState, count); }, () =>
+            {
+                if (state != deviceState) return;
+                // A mouse without a factory profile has no default to go back to: its buttons are disabled.
+                foreach (int slot in slots) current.Buttons[slot] = factory != null ? factory[slot] : new byte[] { 0x80, 0x00, 0x00, 0x00 };
+                ButtonsEdited();
+                Save();
+            });
+        };
+        macrosView.Unsaved = body => state != null && state.Buttons != null
+            && Enumerable.Range(0, Math.Min(ButtonCount, state.Buttons.Length))
+                .Any(slot => SameMacro(current.Buttons[slot], body) && !current.Buttons[slot].SequenceEqual(state.Buttons[slot]));
+        macrosView.SaveAsked += () => { if (macrosView.CanSave()) Save(); };
         macrosView.BindProfiles = () => profilePicker.Visible ? profilePicker.Items : new string[0];
         macrosView.BindProfile = () => profilePicker.Index;
         macrosView.BindProfilePicked += index =>

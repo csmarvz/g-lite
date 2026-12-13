@@ -589,6 +589,20 @@ static class MouseProtocol
         return built;
     }
 
+    // The factory profile's buttons (formats 1 to 5): what each does by default, for Unbind. Read, never written.
+    public static byte[][] FactoryButtons(Hidpp hidpp, State state, int count)
+    {
+        var bytes = new byte[count * ButtonLength];
+        if (state.Sector >= 0x100) Array.Copy(state.Profile, ButtonsAt, bytes, 0, bytes.Length);
+        else
+        {
+            byte feature = hidpp.FeatureIndex(0x8100);
+            for (int offset = 0; offset < bytes.Length; offset += 16)
+                Array.Copy(Memory(hidpp, feature, FactorySector(state), ButtonsAt + offset), 0, bytes, offset, Math.Min(16, bytes.Length - offset));
+        }
+        return Enumerable.Range(0, count).Select(i => bytes.Skip(i * ButtonLength).Take(ButtonLength).ToArray()).ToArray();
+    }
+
     public static byte[] ReadSector(Hidpp hidpp, int sector, int size)
     {
         byte feature = hidpp.FeatureIndex(0x8100);

@@ -51,7 +51,15 @@ class MacrosView : Control
     readonly StatusLine statusLine;
     readonly BindPanel bindPanel;
     readonly FlatButton cancelDeleteButton, confirmDeleteButton;
-    // A Sequence's part the steps added go to: WHEN RELEASED when true.
+    // A button of the running profile uses the macro: Delete is Unbind. saving: its steps there aren't on the mouse yet (an edit),
+    // and Bind is Save.
+    bool bound, saving;
+    // Whether a button uses these steps and the mouse doesn't have them yet.
+    public Func<byte[], bool> Unsaved;
+    public event Action SaveAsked;
+    // Unbind: the buttons that use these steps go back to what they do by default, and the profile is saved.
+    public event Action<byte[]> UnbindAsked;
+    // A Sequence's part the steps added go to: ON RELEASE when true.
     bool toRelease;
     // A Repeats until the profile changes macro (03) being edited, shown as Hold.
     bool forever;
@@ -65,8 +73,8 @@ class MacrosView : Control
     static readonly string[] KindHints =
     {
         "Plays the steps once per press.",
-        "Plays the first steps when the button goes down, the others when it comes up. Click a part to add steps to it.",
-        "Plays the steps over and over while the button is held, and stops when it's let go.",
+        "Plays the first part on press, the second on release.",
+        "Repeats the steps while holding the button.",
     };
 
     public MacrosView(MacroList macroList)
@@ -106,26 +114,26 @@ class MacrosView : Control
         kindPicker.Picked += index => SetKind((Macros.Kind)index);
 
         // Labels at the left, the switches and the delay at the right, as in the rows of the device screens.
-        standardLabel = Ui.Text(this, "Use standard delays", 248, 102, () => Theme.Text, 9.75f);
-        standardToggle = Ui.Add(this, new Toggle { AccessibleName = "Use standard delays" }, 596, 104, 40, 22);
-        standardToggle.Anchor = right;
-        standardToggle.Follow(standardLabel);
-        standardToggle.Changed += () => SetStandard(standardToggle.Checked);
-        delayField = Ui.Add(this, new TextField { AccessibleName = "Standard delay in milliseconds" }, 500, 98, 56, 32);
-        delayField.Anchor = right;
-        delayField.Box.TextChanged += (s, e) => SetStandardDelay();
-        delayUnit = Ui.Text(this, "ms", 562, 104, () => Theme.Dim, 9.75f);
-        delayUnit.Anchor = right;
-        downUpLabel = Ui.Text(this, "Show key down and up", 248, 140, () => Theme.Text, 9.75f);
-        downUpToggle = Ui.Add(this, new Toggle { AccessibleName = "Show key down and up" }, 596, 140, 40, 22);
-        downUpToggle.Anchor = right;
-        downUpToggle.Follow(downUpLabel);
-        downUpToggle.Changed += () => { steps.ShowDownUp = downUpToggle.Checked; ShowSteps(); };
-        hint = Ui.Text(this, "", 248, 172, () => Theme.Dim, 9f);
+        // The type's hint (or the capture's) under the picker, one line.
+        hint = Ui.Text(this, "", 296, 92, () => Theme.Dim, 9f);
         hint.AutoSize = false;
-        hint.Size = new Size(388, 34);
+        hint.AutoEllipsis = true;
+        hint.Size = new Size(340, 18);
         hint.Anchor = across;
 
+        standardLabel = Ui.Text(this, "Use standard delays", 248, 124, () => Theme.Text, 9.75f);
+        standardToggle = Ui.Add(this, new Toggle { AccessibleName = "Use standard delays" }, 596, 126, 40, 22);
+        standardToggle.Anchor = right;
+        standardToggle.Changed += () => SetStandard(standardToggle.Checked);
+        delayField = Ui.Add(this, new TextField { AccessibleName = "Standard delay in milliseconds" }, 500, 120, 56, 32);
+        delayField.Anchor = right;
+        delayField.Box.TextChanged += (s, e) => SetStandardDelay();
+        delayUnit = Ui.Text(this, "ms", 562, 126, () => Theme.Dim, 9.75f);
+        delayUnit.Anchor = right;
+        downUpLabel = Ui.Text(this, "Show key down and up", 248, 162, () => Theme.Text, 9.75f);
+        downUpToggle = Ui.Add(this, new Toggle { AccessibleName = "Show key down and up" }, 596, 162, 40, 22);
+        downUpToggle.Anchor = right;
+        downUpToggle.Changed += () => { steps.ShowDownUp = downUpToggle.Checked; ShowSteps(); };
         recordButton = Ui.Add(this, new FlatButton { Style = ButtonStyle.Danger, Text = "Record" }, 248, 216, 92, 32);
         recordButton.Click += (s, e) => { if (steps.Capturing == StepList.CaptureMode.Record) StopCapture(); else StartCapture(StepList.CaptureMode.Record); };
         keyButton = Ui.Add(this, new FlatButton { Text = "+ Key" }, 348, 216, 72, 32);
@@ -135,14 +143,16 @@ class MacrosView : Control
         clickButton = Ui.Add(this, new FlatButton { Text = "+ Click" }, 516, 216, 80, 32);
         clickButton.Click += (s, e) => ClickMenu();
         // The first part's title above the line, the steps below it, scrolled under it and the footer's.
-        stepsTitle = Ui.Text(this, "", 248, 266, () => Theme.Dim, 8.25f, Ui.Semibold);
+        stepsTitle = Ui.Text(this, "STEPS", 248, 266, () => Theme.Dim, 8.25f, Ui.Semibold);
         steps = Ui.Add(this, new StepList { AccessibleName = "Steps" }, 248, 291, 388, 310);
         steps.Anchor = tall | AnchorStyles.Right;
         steps.Removed += Remove;
+        steps.Moved += Move;
         steps.DelayChanged += (step, milliseconds) => { step[1] = (byte)(milliseconds >> 8); step[2] = (byte)milliseconds; Store(); ShowSteps(); };
         steps.Captured += Captured;
         steps.PartPicked += released => PickPart(released);
-        steps.KeyChanged += ChangeKey;
+        steps.KeyChanged += (keySteps, modifiers, usage) => ChangeSteps(keySteps, 0x43, modifiers, usage);
+        steps.ClickEditAsked += ClickMenu;
         steps.CaptureEnded += () => ShowCapture();
 
         // The size at the right of the steps' title line; ShowSize keeps its right edge there.
@@ -163,14 +173,26 @@ class MacrosView : Control
             568, 613, 68, 32);
         confirmDeleteButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         confirmDeleteButton.Visible = false;
-        confirmDeleteButton.Click += (s, e) => Delete();
+        confirmDeleteButton.Click += (s, e) =>
+        {
+            if (!bound) { Delete(); return; }
+            // The steps as stored, which BoundTo matched the buttons against.
+            var unbound = body;
+            AskDelete(false);
+            if (UnbindAsked != null) UnbindAsked(unbound);
+        };
         revertButton = Ui.Add(this, new FlatButton { Text = "Revert", AccessibleName = "Revert the macro" }, 488, 613, 72, 32);
         revertButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         revertButton.Click += (s, e) => Revert();
         bindButton = Ui.Add(this, new FlatButton { Style = ButtonStyle.Primary, Text = "Bind", AccessibleName = "Bind to a button" },
             568, 613, 68, 32);
         bindButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-        bindButton.Click += (s, e) => { if (bindPanel.Visible) bindPanel.Visible = false; else ShowBind(true); };
+        bindButton.Click += (s, e) =>
+        {
+            if (saving) { if (SaveAsked != null) SaveAsked(); }
+            else if (bindPanel.Visible) bindPanel.Visible = false;
+            else ShowBind(true);
+        };
         bindPanel = Ui.Add(this, new BindPanel(), 236, 300, 400, 200);
         bindPanel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         bindPanel.Visible = false;
@@ -196,6 +218,8 @@ class MacrosView : Control
 
         editor.AddRange(new Control[] { nameLabel, nameField, typeLabel, kindPicker, standardToggle, standardLabel, delayField, delayUnit,
             downUpToggle, downUpLabel, hint, recordButton, keyButton, delayButton, clickButton, stepsTitle, steps, sizeLabel, deleteButton, revertButton, bindButton });
+        foreach (var label in new Control[] { nameLabel, typeLabel, standardLabel, delayUnit, downUpLabel, hint, stepsTitle, sizeLabel, emptyLabel })
+            label.MouseDown += (s, e) => Focus();
     }
 
     // Lines under the header and above the footer, across, and between the list and the editor; in the editor, one above the steps.
@@ -228,6 +252,8 @@ class MacrosView : Control
     {
         base.OnMouseDown(e);
         steps.EndEdit();
+        // A click on the view (or a label) takes the focus from the name or the delay box, as elsewhere in Windows.
+        Focus();
     }
 
     protected override bool ProcessCmdKey(ref Message message, Keys keyData)
@@ -477,9 +503,9 @@ class MacrosView : Control
 
     void ShowHint()
     {
-        hint.Text = steps.Capturing == StepList.CaptureMode.Record ? "Recording the keys pressed, Esc too, and the clicks made on the steps. Stop to end."
-            : steps.Capturing == StepList.CaptureMode.Key ? "Press a key, with Ctrl, Shift or Alt if wanted. A click elsewhere cancels."
-            : steps.Capturing == StepList.CaptureMode.Replace ? "Press the new key, with Ctrl, Shift or Alt if wanted. A click elsewhere cancels."
+        hint.Text = steps.Capturing == StepList.CaptureMode.Record ? "Recording keys, Esc and clicks on the steps. Stop to end."
+            : steps.Capturing == StepList.CaptureMode.Key ? "Press a key, with Ctrl, Shift or Alt. A click cancels."
+            : forever ? "Plays the steps over and over until the profile changes."
             : KindHints[(int)kind];
     }
 
@@ -543,7 +569,10 @@ class MacrosView : Control
     }
 
     // + Click: a click of the button picked, down then up (41 and 42 with its bit, PeriHub on a G502 HERO).
-    void ClickMenu()
+    // + Click's menu, or a click row's (its steps given, at a point in the steps) to change its button.
+    void ClickMenu() { ClickMenu(null, Point.Empty); }
+
+    void ClickMenu(List<byte[]> clickSteps, Point at)
     {
         StopCapture();
         var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
@@ -553,25 +582,31 @@ class MacrosView : Control
         {
             byte bit = (byte)(1 << i);
             menu.Items.Add(new ToolStripMenuItem(Macros.MouseButtons[i], null,
-                (s, e) => Captured(new byte[] { 0x41, 0x00, bit }, new byte[] { 0x42, 0x00, bit }, null, 0)));
+                (s, e) =>
+                {
+                    if (clickSteps != null) ChangeSteps(clickSteps, 0x41, 0x00, bit);
+                    else Captured(new byte[] { 0x41, 0x00, bit }, new byte[] { 0x42, 0x00, bit }, null, 0);
+                }));
         }
         menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
         if (Ui.Popped != null) { Ui.Popped(menu); return; }
-        menu.Show(clickButton, new Point(0, clickButton.Height + (int)(2 * Ui.DpiScale)));
+        if (clickSteps != null) menu.Show(steps, at);
+        else menu.Show(clickButton, new Point(0, clickButton.Height + (int)(2 * Ui.DpiScale)));
     }
 
-    // A key's row edited: its steps take the new key, and a lone down or up its other half too (a Sequence keeps them apart).
-    void ChangeKey(List<byte[]> keySteps, int modifiers, int usage)
+    // A key's or click's row edited (down 0x43 or 0x41): its steps take the new key or button, and a lone down or up its other half
+    // too (a Sequence keeps them apart).
+    void ChangeSteps(List<byte[]> rowSteps, int down, int modifiers, int usage)
     {
-        var changed = keySteps.Where(step => step[0] == 0x43 || step[0] == 0x44).ToList();
+        var changed = rowSteps.Where(step => step[0] == down || step[0] == down + 1).ToList();
         if (changed.Count == 1)
         {
             var step = changed[0];
             var all = press.Concat(release).ToList();
             int at = all.IndexOf(step);
-            var other = step[0] == 0x43
-                ? all.Skip(at + 1).FirstOrDefault(later => later[0] == 0x44 && later[1] == step[1] && later[2] == step[2])
-                : all.Take(at).LastOrDefault(earlier => earlier[0] == 0x43 && earlier[1] == step[1] && earlier[2] == step[2]);
+            var other = step[0] == down
+                ? all.Skip(at + 1).FirstOrDefault(later => later[0] == down + 1 && later[1] == step[1] && later[2] == step[2])
+                : all.Take(at).LastOrDefault(earlier => earlier[0] == down && earlier[1] == step[1] && earlier[2] == step[2]);
             if (other != null) changed.Add(other);
         }
         foreach (var step in changed) { step[1] = (byte)modifiers; step[2] = (byte)usage; }
@@ -588,6 +623,18 @@ class MacrosView : Control
         ShowSteps();
     }
 
+    // A row dragged: its steps taken out and put back before the steps of another row (null: at the end of the part).
+    void Move(List<byte[]> moved, bool toReleased, byte[] before)
+    {
+        press = press.Where(step => !moved.Contains(step)).ToList();
+        release = release.Where(step => !moved.Contains(step)).ToList();
+        var part = toReleased && kind == Macros.Kind.Sequence ? release : press;
+        int at = before == null ? -1 : part.IndexOf(before);
+        part.InsertRange(at < 0 ? part.Count : at, moved);
+        Store();
+        ShowSteps();
+    }
+
     void Remove(List<byte[]> removed)
     {
         press = press.Where(step => !removed.Contains(step)).ToList();
@@ -598,7 +645,7 @@ class MacrosView : Control
 
     void Delete()
     {
-        if (number <= 0 || !deleteButton.Enabled) return;
+        if (number <= 0 || bound) return;
         AskDelete(false);
         list.Delete(number);
         entries = list.Entries();
@@ -606,14 +653,26 @@ class MacrosView : Control
         Pick(entries.FirstOrDefault());
     }
 
-    // Delete is off while a button uses the macro: the mouse would keep it, and the list would get it back at the next read.
+    // Delete becomes Unbind while a button uses the macro: deleted, the mouse would keep it, and the list would get it back at the
+    // next read.
     void ShowDelete()
     {
-        deleteButton.Enabled = body != null && listBox.BoundTo(body) == "";
-        if (!deleteButton.Enabled) AskDelete(false);
+        bound = body != null && listBox.BoundTo(body) != "";
+        deleteButton.Text = bound ? "Unbind" : "Delete";
+        deleteButton.AccessibleName = bound ? "Unbind the macro from its buttons" : "Delete";
+        deleteButton.Enabled = body != null && (!bound || CanSave == null || CanSave());
+        deleteButton.Invalidate();
+        saving = bound && Unsaved != null && Unsaved(body);
+        bindButton.Text = saving ? "Save" : "Bind";
+        // An empty macro does nothing on a button: Bind waits for a step.
+        bindButton.Enabled = press.Count + release.Count > 0 && (!saving || CanSave == null || CanSave());
+        bindButton.AccessibleName = saving ? "Save the macro to its buttons" : "Bind to a button";
+        bindButton.Invalidate();
+        if (saving) bindPanel.Visible = false;
+        if (!deleteButton.Enabled || confirmDeleteButton.Text != deleteButton.Text) AskDelete(false);
     }
 
-    // Asking whether to delete: Cancel and Delete in the footer, in place of Back, Delete, Revert and Bind.
+    // Asking whether to delete (or unbind): Cancel and Delete (Unbind) in the footer, in place of Back, Delete, Revert and Bind.
     void AskDelete(bool asking)
     {
         if (asking && number <= 0) return;
@@ -625,6 +684,8 @@ class MacrosView : Control
             bindPanel.Visible = false;
             StopCapture();
         }
+        confirmDeleteButton.Text = bound ? "Unbind" : "Delete";
+        confirmDeleteButton.AccessibleName = bound ? "Unbind the macro" : "Delete the macro";
         cancelDeleteButton.Visible = confirmDeleteButton.Visible = asking;
         // Back to Delete only from Cancel or Esc: a click on another macro keeps the focus where it went.
         if (asking) cancelDeleteButton.Focus();
@@ -648,9 +709,6 @@ class MacrosView : Control
     {
         delayField.Enabled = standard;
         delayButton.Enabled = true;
-        stepsTitle.Text = kind == Macros.Kind.Sequence ? "SEQUENCE"
-            : forever && kind == Macros.Kind.RepeatWhileHeld ? "REPEAT UNTIL THE PROFILE CHANGES"
-            : kind == Macros.Kind.RepeatWhileHeld ? "REPEAT WHILE HELD" : "STEPS";
         steps.PressColor = PartColor(false);
         steps.ReleaseColor = PartColor(true);
         steps.Show(press, kind == Macros.Kind.Sequence ? release : null);
@@ -661,10 +719,8 @@ class MacrosView : Control
     void ShowSize()
     {
         if (body == null) return;
-        // An empty macro does nothing on a button: Bind waits for a step.
-        bindButton.Enabled = press.Count + release.Count > 0;
         // The type is picked while the macro is empty: its steps aren't moved from one type's parts to another's.
-        kindPicker.Enabled = !bindButton.Enabled;
+        kindPicker.Enabled = press.Count + release.Count == 0;
         ShowDelete();
         if (!bindButton.Enabled) bindPanel.Visible = false;
         // Revert: on once the macro differs from what it was when picked.
@@ -808,6 +864,9 @@ class StepList : DrawnControl
             }
             capturing = value;
             if (value != CaptureMode.Replace) replacing = null;
+            hovered = null;
+            hoveredPart = Part.None;
+            Cursor = Cursors.Default;
             held.Clear();
             heldButtons.Clear();
             clock.Restart();
@@ -820,19 +879,19 @@ class StepList : DrawnControl
     public bool ShowDownUp;
     // Each row: the steps it stands for (a key's down, delay and up merged unless ShowDownUp), and its part's title before it.
     class Row { public List<byte[]> Steps = new List<byte[]>(); public string Title; public bool Released; }
-    // A Sequence's titles' colours, WHEN PRESSED's and WHEN RELEASED's: the accent on the part steps are added to.
+    // A Sequence's titles' colours, ON PRESS's and ON RELEASE's: the accent on the part steps are added to.
     public Color PressColor = Theme.Dim, ReleaseColor = Theme.Dim;
-    // A click in a part (its title, its rows or the room after them), not while recording: true for WHEN RELEASED.
+    // A click in a part (its title, its rows or the room after them), not while recording: true for ON RELEASE.
     public event Action<bool> PartPicked;
     readonly List<Row> rows = new List<Row>();
     int scroll;
-    readonly TextBox delayBox = new TextBox { BorderStyle = BorderStyle.None, Visible = false };
+    readonly TextField delayEditor = new TextField { Visible = false };
     byte[] editing;
     // The row whose key the next key pressed replaces.
     Row replacing;
     // Under the pointer: a row, and whether its × or its text, which can be edited.
     Row hovered;
-    enum Part { None, Remove, Edit, Title }
+    enum Part { None, Remove, Edit, Title, Grip }
     Part hoveredPart;
     readonly HashSet<Keys> held = new HashSet<Keys>();
     readonly HashSet<int> heldButtons = new HashSet<int>();
@@ -840,10 +899,19 @@ class StepList : DrawnControl
     long lastKey;
 
     public event Action<List<byte[]>> Removed;
+    // A row dragged to another place: its steps, the part (true for ON RELEASE) and the first step of the row it goes before (null
+    // for the part's end).
+    public event Action<List<byte[]>, bool, byte[]> Moved;
+    // The row held down (a drag once it moves a few pixels), and where it would go: its part and the row it goes before.
+    Row pressedRow, dropBefore;
+    Point pressedAt;
+    bool dragging, dropReleased;
     public event Action<byte[], int> DelayChanged;
     // A key's or click's down and up steps; down true or false while recording, null for a tap; the milliseconds since the last.
     public event Action<byte[], byte[], bool?, int> Captured;
     public event Action<List<byte[]>, int, int> KeyChanged;
+    // A click row's text clicked: its steps, and where to show the buttons.
+    public event Action<List<byte[]>, Point> ClickEditAsked;
     public event Action CaptureEnded;
 
     // A row's box, the space below it, a part's title above its first row, and the room above the first and below the last.
@@ -852,14 +920,13 @@ class StepList : DrawnControl
     public StepList()
     {
         Cursor = Cursors.Default;
-        Controls.Add(delayBox);
-        Ui.Style(delayBox, () => { delayBox.BackColor = Theme.Button; delayBox.ForeColor = Theme.Text; });
-        delayBox.KeyDown += (s, e) =>
+        Controls.Add(delayEditor);
+        delayEditor.Box.KeyDown += (s, e) =>
         {
             if (e.KeyCode == Keys.Enter) { EndDelayEdit(true); e.SuppressKeyPress = true; }
             if (e.KeyCode == Keys.Escape) { EndDelayEdit(false); e.SuppressKeyPress = true; }
         };
-        delayBox.LostFocus += (s, e) => EndDelayEdit(true);
+        delayEditor.Box.LostFocus += (s, e) => EndDelayEdit(true);
     }
 
     // A Sequence's parts each under their title; one part without a title for the other types.
@@ -867,8 +934,8 @@ class StepList : DrawnControl
     {
         rows.Clear();
         hovered = null;
-        AddRows(press, release != null ? "WHEN PRESSED" : null, false);
-        if (release != null) AddRows(release, "WHEN RELEASED", true);
+        AddRows(press, release != null ? "ON PRESS" : null, false);
+        if (release != null) AddRows(release, "ON RELEASE", true);
         scroll = Math.Max(0, Math.Min(scroll, ContentHeight - Height));
         Invalidate();
     }
@@ -907,6 +974,8 @@ class StepList : DrawnControl
 
     static bool IsKey(Row row) { return row.Steps.Count > 0 && (row.Steps[0][0] == 0x43 || row.Steps[0][0] == 0x44); }
 
+    static bool IsClick(Row row) { return row.Steps.Count > 0 && (row.Steps[0][0] == 0x41 || row.Steps[0][0] == 0x42); }
+
     static bool IsDelay(Row row) { return row.Steps.Count == 1 && row.Steps[0][0] == 0x40; }
 
     void Describe(Row row, out string chip, out string text)
@@ -937,6 +1006,23 @@ class StepList : DrawnControl
         }
     }
 
+    // The six dots a row is dragged by, between its number and its chip.
+    RectangleF GripBox(RectangleF box)
+    {
+        return new RectangleF(30 * DpiScale, box.Top + 5 * DpiScale, 18 * DpiScale, box.Height - 10 * DpiScale);
+    }
+
+    void DrawGrip(Graphics graphics, RectangleF grip, bool lit)
+    {
+        if (lit) Ui.Fill(graphics, grip, 4 * DpiScale, Theme.ButtonHover, Theme.ButtonHover);
+        float dot = 3 * DpiScale, gap = 5 * DpiScale;
+        float left = grip.Left + (grip.Width - gap - dot) / 2, top = grip.Top + (grip.Height - 2 * gap - dot) / 2;
+        using (var brush = new SolidBrush(lit ? Theme.Text : Theme.Dim))
+            for (int column = 0; column < 2; column++)
+                for (int line = 0; line < 3; line++)
+                    graphics.FillEllipse(brush, left + column * gap, top + line * gap, dot, dot);
+    }
+
     RectangleF RemoveBox(RectangleF box)
     {
         return new RectangleF(Width - 34 * DpiScale, box.Top + 5 * DpiScale, 26 * DpiScale, box.Height - 10 * DpiScale);
@@ -948,7 +1034,7 @@ class StepList : DrawnControl
         string chip, text;
         Describe(row, out chip, out text);
         float width = TextRenderer.MeasureText(graphics, text, Ui.Get(9.75f, Ui.Regular), Size.Empty, TextFormatFlags.NoPadding).Width;
-        return new RectangleF(118 * DpiScale, box.Top + 5 * DpiScale, Math.Max(width + 16 * DpiScale, 48 * DpiScale), box.Height - 10 * DpiScale);
+        return new RectangleF(132 * DpiScale, box.Top + 5 * DpiScale, Math.Max(width + 16 * DpiScale, 48 * DpiScale), box.Height - 10 * DpiScale);
     }
 
     protected override bool Clicks { get { return false; } }
@@ -985,22 +1071,38 @@ class StepList : DrawnControl
             Describe(row, out chip, out text);
             Ui.Draw(graphics, number.ToString(), small, new RectangleF(10 * DpiScale, box.Top, 24 * DpiScale, box.Height), Theme.Dim,
                 TextFormatFlags.VerticalCenter);
-            var chipBox = new RectangleF(38 * DpiScale, box.Top + 7 * DpiScale, 76 * DpiScale, box.Height - 14 * DpiScale);
+            if (capturing != CaptureMode.Record) DrawGrip(graphics, GripBox(box), row == hovered && hoveredPart == Part.Grip);
+            var chipBox = new RectangleF(52 * DpiScale, box.Top + 7 * DpiScale, 76 * DpiScale, box.Height - 14 * DpiScale);
             Ui.Fill(graphics, chipBox, 4 * DpiScale, chip == "Delay" ? Theme.Card : Theme.Button, Theme.Border);
             Ui.Draw(graphics, chip, small, chipBox, chip == "Delay" ? Theme.Dim : Theme.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
-            bool editable = IsKey(row) || IsDelay(row);
+            bool editable = IsKey(row) || IsClick(row) || IsDelay(row);
             if (editable && (row == hovered && hoveredPart == Part.Edit || row == replacing))
                 Ui.Fill(graphics, EditBox(row, box, graphics), 4 * DpiScale, Theme.ButtonHover,
                     row == replacing ? Theme.Accent : Theme.ButtonHover);
-            Ui.Draw(graphics, text, font, new RectangleF(126 * DpiScale, box.Top, Width - 170 * DpiScale, box.Height),
+            Ui.Draw(graphics, text, font, new RectangleF(140 * DpiScale, box.Top, Width - 184 * DpiScale, box.Height),
                 row == replacing ? Theme.Dim : Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (capturing == CaptureMode.Record) continue;
             var remove = RemoveBox(box);
             bool removeLit = row == hovered && hoveredPart == Part.Remove;
             if (removeLit) Ui.Fill(graphics, remove, 4 * DpiScale, Theme.ButtonHover, Theme.ButtonHover);
             Ui.Draw(graphics, "×", font, remove, removeLit ? Theme.Text : Theme.Dim,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         }
+        if (dragging) DrawDrop(graphics);
+    }
+
+    // A line in the accent where the dragged row would go.
+    void DrawDrop(Graphics graphics)
+    {
+        var part = Placed().Where(pair => pair.Key.Released == dropReleased).ToList();
+        if (part.Count == 0) return;
+        float y;
+        var before = part.FirstOrDefault(pair => pair.Key == dropBefore);
+        if (dropBefore != null && before.Key != null) y = before.Value.Top - RowGap * DpiScale / 2;
+        else if (part[part.Count - 1].Key.Steps.Count == 0) y = part[0].Value.Top - RowGap * DpiScale / 2;
+        else y = part[part.Count - 1].Value.Bottom + RowGap * DpiScale / 2;
+        using (var pen = new Pen(Theme.Accent, 2 * DpiScale)) graphics.DrawLine(pen, 2 * DpiScale, y, Width - 2 * DpiScale, y);
     }
 
     // A part's title, clickable: its text with room around it, above its first row.
@@ -1014,6 +1116,8 @@ class StepList : DrawnControl
     Part Hit(Point point, out Row row)
     {
         row = null;
+        // While recording a click on the steps is recorded: nothing in them is lit or clicked.
+        if (capturing == CaptureMode.Record) return Part.None;
         using (var graphics = CreateGraphics())
             foreach (var pair in Placed())
             {
@@ -1025,7 +1129,8 @@ class StepList : DrawnControl
                 if (!pair.Value.Contains(point) || pair.Key.Steps.Count == 0) continue;
                 row = pair.Key;
                 if (RemoveBox(pair.Value).Contains(point)) return Part.Remove;
-                if ((IsKey(row) || IsDelay(row)) && EditBox(row, pair.Value, graphics).Contains(point)) return Part.Edit;
+                if (GripBox(pair.Value).Contains(point)) return Part.Grip;
+                if ((IsKey(row) || IsClick(row) || IsDelay(row)) && EditBox(row, pair.Value, graphics).Contains(point)) return Part.Edit;
                 return Part.None;
             }
         return Part.None;
@@ -1034,12 +1139,21 @@ class StepList : DrawnControl
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (pressedRow != null && e.Button == MouseButtons.Left)
+        {
+            if (!dragging && Math.Abs(e.Y - pressedAt.Y) < 4 * DpiScale) return;
+            dragging = true;
+            Cursor = Cursors.SizeAll;
+            FindDrop(e.Y);
+            Invalidate();
+            return;
+        }
         Row row;
         var part = Hit(e.Location, out row);
         if (row == hovered && part == hoveredPart) return;
         hovered = row;
         hoveredPart = part;
-        Cursor = part == Part.None ? Cursors.Default : Cursors.Hand;
+        Cursor = part == Part.Grip ? Cursors.SizeAll : part == Part.None ? Cursors.Default : Cursors.Hand;
         Invalidate();
     }
 
@@ -1068,6 +1182,7 @@ class StepList : DrawnControl
         var part = Hit(e.Location, out row);
         if (row == null) return;
         if (part == Part.Remove) { if (Removed != null) Removed(row.Steps); return; }
+        if (part == Part.Grip && e.Button == MouseButtons.Left) { pressedRow = row; pressedAt = e.Location; return; }
         if (part != Part.Edit) return;
         if (IsKey(row))
         {
@@ -1077,16 +1192,21 @@ class StepList : DrawnControl
             Invalidate();
             return;
         }
+        if (IsClick(row))
+        {
+            foreach (var pair in Placed().Where(placed => placed.Key == row))
+                if (ClickEditAsked != null) ClickEditAsked(row.Steps, new Point((int)(132 * DpiScale), (int)pair.Value.Bottom));
+            return;
+        }
         foreach (var pair in Placed().Where(placed => placed.Key == row))
         {
             editing = row.Steps[0];
-            delayBox.Font = Ui.Get(9.75f, Ui.Regular);
-            delayBox.Bounds = new Rectangle((int)(126 * DpiScale), (int)(pair.Value.Top + (pair.Value.Height - delayBox.Height) / 2),
-                (int)(80 * DpiScale), delayBox.Height);
-            delayBox.Text = (editing[1] << 8 | editing[2]).ToString();
-            delayBox.Visible = true;
-            delayBox.Focus();
-            delayBox.SelectAll();
+            int height = (int)((RowHeight - 6) * DpiScale);
+            delayEditor.Bounds = new Rectangle((int)(130 * DpiScale), (int)(pair.Value.Top + (pair.Value.Height - height) / 2), (int)(80 * DpiScale), height);
+            delayEditor.Box.Text = (editing[1] << 8 | editing[2]).ToString();
+            delayEditor.Visible = true;
+            delayEditor.Box.Focus();
+            delayEditor.Box.SelectAll();
         }
     }
 
@@ -1094,6 +1214,24 @@ class StepList : DrawnControl
     {
         base.OnMouseUp(e);
         if (capturing == CaptureMode.Record) RecordClick(e.Button, false);
+        var moved = dragging ? pressedRow : null;
+        pressedRow = null;
+        dragging = false;
+        Invalidate();
+        if (moved == null || dropBefore == moved || Moved == null) return;
+        Moved(moved.Steps, dropReleased, dropBefore == null ? null : dropBefore.Steps[0]);
+    }
+
+    // Where a row dragged to y goes: the part y is in (ON RELEASE from its title down), before the first row of it whose middle is
+    // below y, or at its end.
+    void FindDrop(int y)
+    {
+        var placed = Placed().ToList();
+        var firstReleased = placed.FirstOrDefault(pair => pair.Key.Released);
+        dropReleased = firstReleased.Key != null && y >= firstReleased.Value.Top - TitleHeight * DpiScale;
+        dropBefore = placed.Where(pair => pair.Key.Released == dropReleased && pair.Key.Steps.Count > 0)
+            .Select(pair => pair.Key == pressedRow || pair.Value.Top + pair.Value.Height / 2 <= y ? null : pair.Key)
+            .FirstOrDefault(row => row != null);
     }
 
     // The bit of a mouse button in steps 41 and 42: left, right, middle, back, forward.
@@ -1129,9 +1267,9 @@ class StepList : DrawnControl
         if (editing == null) return;
         var step = editing;
         editing = null;
-        delayBox.Visible = false;
+        delayEditor.Visible = false;
         int milliseconds;
-        if (keep && int.TryParse(delayBox.Text, out milliseconds) && milliseconds >= 0 && milliseconds <= 0xFFFF && DelayChanged != null)
+        if (keep && int.TryParse(delayEditor.Box.Text, out milliseconds) && milliseconds >= 0 && milliseconds <= 0xFFFF && DelayChanged != null)
             DelayChanged(step, milliseconds);
     }
 
@@ -1210,7 +1348,7 @@ class StepList : DrawnControl
     protected override void OnLostFocus(EventArgs e)
     {
         base.OnLostFocus(e);
-        if ((capturing == CaptureMode.Replace || capturing == CaptureMode.Key) && !delayBox.Focused)
+        if ((capturing == CaptureMode.Replace || capturing == CaptureMode.Key) && !delayEditor.Box.Focused)
         {
             Capturing = CaptureMode.None;
             if (CaptureEnded != null) CaptureEnded();
@@ -1299,14 +1437,14 @@ class BindPanel : DrawnControl
         saveButton.SetBounds(Width - Scaled(12) - saveWidth, buttonTop, saveWidth, Scaled(32));
         // × in the title's row, as far from the top as from the right.
         closeButton.SetBounds(Width - Scaled(5 + 26), Scaled(5), Scaled(26), Scaled(26));
-        // The footer's profile picker, sized as the screen's.
+        // The footer's profile picker, sized as the screen's, next to Save.
         showing = true;
         profiles.Items = profileNames;
         profiles.Index = profileIndex;
         showing = false;
         profiles.Visible = profileNames.Length > 1;
         int pickerWidth = Scaled((profileNames.Length > 3 ? 36 : 48) * Math.Max(1, profileNames.Length));
-        profiles.SetBounds(Scaled(12), buttonTop, pickerWidth, Scaled(32));
+        profiles.SetBounds(saveButton.Left - Scaled(8) - pickerWidth, buttonTop, pickerWidth, Scaled(32));
         profiles.Invalidate();
         Invalidate();
     }
