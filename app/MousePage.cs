@@ -708,6 +708,7 @@ class MousePage : DevicePage
         saveButton.Text = picking && profilePicker.Index >= 0 ? "Save to " + state.ProfileName(state.Sector) : "Save to mouse";
         backupsButton.Visible = mouse.HasFactory || (ready && state.Writable);
         macrosButton.Visible = ready && state.SavesMacros;
+        if (macrosButton.Visible) macrosView.Experimental = state.MacrosExperimental;
         macrosView.RefreshBind();
         if (!macrosButton.Visible) macrosView.Close();
 

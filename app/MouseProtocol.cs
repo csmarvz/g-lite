@@ -102,8 +102,10 @@ static class MouseProtocol
         public Dictionary<string, byte[]> Macros = new Dictionary<string, byte[]>();
         // 0x8100 fn 0 bytes 2 and 6: the macro format and the sector count.
         public int MacroFormat, SectorCount;
-        // New macros are saved on formats 1 to 5, whose layers are at 0x20 and 0x60 (MouseProtocol.PlaceMacros).
-        public bool SavesMacros { get { return MacroFormat == 1 && ClassicFormat(Format) && Savable && !Fresh && SectorCount > 2; } }
+        // New macros are saved on formats 1 to 5, and on 6 to 8 as experimental: no macro has been seen on one, nor played
+        // (docs/macros-plan.md), so there they go only to sectors that read empty or hold a macro (MouseProtocol.FreeSectors).
+        public bool SavesMacros { get { return MacroFormat == 1 && (ClassicFormat(Format) || WideFormat(Format)) && Savable && !Fresh && SectorCount > 2; } }
+        public bool MacrosExperimental { get { return WideFormat(Format); } }
         public byte[] Current, Profile;
         // The SUPERSTRIKE's left and right click (0x1B0C), as fn 2 reads them: actuation, rapid trigger and haptics, each a level
         // shifted left by 2 (docs/superstrike.md); null without the feature. AnalogLimits: fn 0's top levels, in that order.
@@ -304,7 +306,8 @@ static class MouseProtocol
     // SUPERLIGHT 2 and its live rate over the receiver followed), the default stage at 2, five 5-byte stage records from 4 (X and Y
     // little-endian, lift-off), the buttons from 0x30 (docs/newer-mice.md).
     public const int WideRateAt = 0, WideWiredRateAt = 1, WideDefaultStageAt = 2;
-    const int WideStagesAt = 4, WideStageLength = 5, WideButtonsAt = 0x30;
+    // The G-shift layers: 0x60 on formats 1 to 5 (docs/G502.md), 0x70 on 6 to 8 (OMM's builders, linux-superstrike).
+    const int WideStagesAt = 4, WideStageLength = 5, WideButtonsAt = 0x30, ShiftAt = 0x60, WideShiftAt = 0x70;
     // Formats 5 to 8: the lighting flags after the 0x8071 records (OMM's builders; format 4 has none).
     const int LightFlagsAt = 0xFC;
     // Format 8 (the SUPERSTRIKE): left and right click's analog settings at 0x26, 3 bytes each as 0x1B0C fn 2 reads them, which the
@@ -589,16 +592,17 @@ static class MouseProtocol
         return built;
     }
 
-    // The factory profile's buttons (formats 1 to 5): what each does by default, for Unbind. Read, never written.
+    // The factory profile's buttons: what each does by default, for Unbind. Read, never written.
     public static byte[][] FactoryButtons(Hidpp hidpp, State state, int count)
     {
         var bytes = new byte[count * ButtonLength];
-        if (state.Sector >= 0x100) Array.Copy(state.Profile, ButtonsAt, bytes, 0, bytes.Length);
+        int buttonsAt = State.WideFormat(state.Format) ? WideButtonsAt : ButtonsAt;
+        if (state.Sector >= 0x100) Array.Copy(state.Profile, buttonsAt, bytes, 0, bytes.Length);
         else
         {
             byte feature = hidpp.FeatureIndex(0x8100);
             for (int offset = 0; offset < bytes.Length; offset += 16)
-                Array.Copy(Memory(hidpp, feature, FactorySector(state), ButtonsAt + offset), 0, bytes, offset, Math.Min(16, bytes.Length - offset));
+                Array.Copy(Memory(hidpp, feature, FactorySector(state), buttonsAt + offset), 0, bytes, offset, Math.Min(16, bytes.Length - offset));
         }
         return Enumerable.Range(0, count).Select(i => bytes.Skip(i * ButtonLength).Take(ButtonLength).ToArray()).ToArray();
     }
@@ -681,7 +685,10 @@ static class MouseProtocol
     }
 
     // The user sectors no profile in the directory, nor the running one, uses, nor any macro a button of theirs points to, in either
-    // layer (0x20 and 0x60), through its jumps. now: the running profile as just read.
+    // layer (0x20 and 0x60; 0x30 and 0x70 on formats 6 to 8), through its jumps. now: the running profile as just read. On formats 6
+    // to 8, whose fn 0 byte 10 OMM calls a restricted sector rule nobody has explained, only a sector that reads all FF or all 00, or
+    // holds a macro from its start, counts as free: a G305 X SUPERLIGHT's sectors 0006 to 000F read empty
+    // (docs/reports/g305xsuperlight-40bb.txt).
     // kept: the bindings about to be saved; a pointer among them (a preset's, a backup's) keeps its macro's sectors too, though no
     // profile on the mouse points there any more.
     public static List<int> FreeSectors(Hidpp hidpp, State state, byte[] now, IEnumerable<byte[]> kept = null)
@@ -693,6 +700,7 @@ static class MouseProtocol
             if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, state.SectorSize);
             return data;
         };
+        bool wide = State.WideFormat(state.Format);
         var directory = readSector(0x0000);
         var used = new HashSet<int> { 0x0000, state.Sector };
         for (int i = 0; i + 1 < directory.Length - 2; i += 4)
@@ -704,16 +712,26 @@ static class MouseProtocol
         foreach (var profile in used.Where(sector => sector > 0 && sector < 0x100).ToList())
         {
             var data = readSector(profile);
-            for (int at = ButtonsAt; at < 0x60 + 16 * ButtonLength && at + ButtonLength <= data.Length; at += ButtonLength)
-            {
-                var binding = data.Skip(at).Take(ButtonLength).ToArray();
-                if (global::Macros.IsMacro(binding)) used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
-            }
+            foreach (int layerAt in wide ? new[] { WideButtonsAt, WideShiftAt } : new[] { ButtonsAt, ShiftAt })
+                for (int at = layerAt; at < layerAt + (wide ? 12 : 16) * ButtonLength && at + ButtonLength <= data.Length; at += ButtonLength)
+                {
+                    var binding = data.Skip(at).Take(ButtonLength).ToArray();
+                    if (global::Macros.IsMacro(binding)) used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
+                }
         }
         if (kept != null)
             foreach (var binding in kept.Where(global::Macros.IsMacro))
                 used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
-        return Enumerable.Range(1, Math.Min(state.SectorCount, 0x100) - 1).Where(sector => !used.Contains(sector)).ToList();
+        return Enumerable.Range(1, Math.Min(state.SectorCount, 0x100) - 1)
+            .Where(sector => !used.Contains(sector) && (!wide || Reusable(readSector, sector)))
+            .ToList();
+    }
+
+    static bool Reusable(Func<int, byte[]> readSector, int sector)
+    {
+        var data = readSector(sector);
+        return data.All(value => value == 0xFF) || data.All(value => value == 0x00)
+            || Valid(data) && global::Macros.Steps(readSector, sector, 0) != null;
     }
 
     // Writes the new macros in want's buttons to free sectors, each backed up first by backup, and puts pointers to them in their

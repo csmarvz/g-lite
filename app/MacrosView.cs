@@ -69,6 +69,15 @@ class MacrosView : Control
     public Func<byte[], string> BoundTo { set { listBox.BoundTo = value; } }
     // The longest body one sector holds, with its CRC.
     public int MaxLength = 253;
+    // On a mouse whose macros nobody has seen play (formats 6 to 8), said where the view opens.
+    public bool Experimental
+    {
+        set
+        {
+            emptyLabel.Text = "Pick a macro, or New to make one."
+                + (value ? "\n\nExperimental on this mouse: after saving a macro\nto a button, press it to check the macro plays." : "");
+        }
+    }
 
     static readonly string[] KindHints =
     {
