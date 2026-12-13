@@ -6,6 +6,10 @@
 
 - Mice: the DPI stages, their DPI and DPI Shift share one row, **DPI**. Click the stage in use again to type its DPI (the up and down keys change it by a step) or set it with the slider that opens below. Right-click a stage to assign DPI Shift to it; a diamond marks the one that has it. A mouse without stages G-Lite can edit keeps its DPI slider, and the G300 and G600 their DPI Shift slider.
 
+### Fixed
+
+- Mice with two lights on 0x8070 (the G502 HERO, G502 LIGHTSPEED, G502 Proteus Spectrum and G Pro Wireless): the screen and the backups showed the profile's DPI lights' effect as the mouse's light, rather than the logo's. They now show the logo's, as found on a real G502 HERO by [PeriHub](https://github.com/hex-dump/perihub). Saving was not affected.
+
 ## [0.1.19-beta] - 2026-12-11
 
 ### Added
