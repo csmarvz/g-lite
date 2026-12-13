@@ -98,8 +98,8 @@ static class MouseProtocol
         public int[] Leds = new int[0];
         public bool HasLight { get { return Zones.Count > 0 || LedLogo >= 0 || Clusters.Count > 0; } }
         public byte[][] Buttons;
-        // The macros Buttons point to, named (Macros.Read); empty when none or not macro format 1.
-        public Dictionary<string, string> Macros = new Dictionary<string, string>();
+        // The macros Buttons point to, their bodies by binding (Macros.Read); empty when none or not macro format 1.
+        public Dictionary<string, byte[]> Macros = new Dictionary<string, byte[]>();
         // 0x8100 fn 0 bytes 2 and 6: the macro format and the sector count.
         public int MacroFormat, SectorCount;
         // New macros are saved on formats 1 to 5, whose layers are at 0x20 and 0x60 (MouseProtocol.PlaceMacros).
@@ -560,6 +560,10 @@ static class MouseProtocol
         var before = ButtonsOf(built, at, count);
         if (Bindings.HasLeft(before, count) && !Bindings.HasLeft(buttons, count))
             throw new RefusedException("No button is set to Left click, not saving");
+        // A binding of another length (a new macro not placed) would leave part of the old one behind: a G Pro Wireless was saved
+        // with 00 FF 00 00 from an empty macro's 00 FF over a pointer (2026-12-13).
+        if (buttons.Take(count).Any(binding => binding == null || binding.Length != ButtonLength))
+            throw new RefusedException("A button's macro wasn't placed, not saving");
         for (int button = 0; button < count; button++) buttons[button].CopyTo(built, at + ButtonLength * button);
     }
 

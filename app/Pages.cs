@@ -26,7 +26,7 @@ abstract class DevicePage : Control, IPage
     readonly Dropdown profiles;
     readonly TextField nameField;
     readonly FlatButton updateButton, moreButton, undoButton, reportButton;
-    FlatButton headerBackupsButton;
+    FlatButton headerBackupsButton, headerMacrosButton;
     readonly Label heading;
     readonly StatusLine status;
     readonly FlatButton actionButton;
@@ -116,6 +116,16 @@ abstract class DevicePage : Control, IPage
             118, 10, 104, 28);
         PlaceHeaderButtons();
         return headerBackupsButton;
+    }
+
+    protected FlatButton MacrosButton(string noun)
+    {
+        headerMacrosButton = Ui.Add(this,
+            new FlatButton { Style = ButtonStyle.Ghost, Icon = "keyboard", Text = "Onboard macros", AccessibleName = "Onboard macros of the " + noun },
+            226, 10, 150, 28);
+        headerMacrosButton.VisibleChanged += (s, e) => PlaceHeaderButtons();
+        PlaceHeaderButtons();
+        return headerMacrosButton;
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -308,14 +318,18 @@ abstract class DevicePage : Control, IPage
         }
     }
 
-    // Report and Backups follow the device's name, as far as the page's width lets them.
+    // Report, Backups and Onboard macros follow the device's name, as far as the page's width lets them.
     void PlaceHeaderButtons()
     {
         if (reportButton == null) return;
         int gap = (int)Math.Round(4 * Ui.DpiScale);
-        int width = reportButton.Width + (headerBackupsButton != null ? gap + headerBackupsButton.Width : 0);
+        bool macros = headerMacrosButton != null && headerMacrosButton.Visible;
+        int width = reportButton.Width + (headerBackupsButton != null ? gap + headerBackupsButton.Width : 0)
+            + (macros ? gap + headerMacrosButton.Width : 0);
         reportButton.Left = Math.Min(heading.Right + 3 * gap, Width - 5 * gap - width);
         if (headerBackupsButton != null) headerBackupsButton.Left = reportButton.Right + gap;
+        if (headerMacrosButton != null)
+            headerMacrosButton.Left = (headerBackupsButton != null ? headerBackupsButton.Right : reportButton.Right) + gap;
     }
 
     public static string When(Backups.Entry entry)

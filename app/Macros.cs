@@ -12,32 +12,38 @@ static class Macros
     // A binding 00 <sector> <offset BE16> points to a macro (G815: 00 04 00 22).
     public static bool IsMacro(byte[] binding) { return binding != null && binding.Length == 4 && binding[0] == 0x00; }
 
-    // A macro made here and not saved yet: 00, then its steps up to FF. Saving places it and puts a 4-byte pointer in its place.
+    // A macro made here and not saved yet: a 4-byte header, then its body, so it's longer than a pointer whatever its body (an empty
+    // macro's body is FF alone). Saving places it and puts a pointer in its place.
     public static bool IsNew(byte[] binding) { return binding != null && binding.Length > 4 && binding[0] == 0x00; }
 
-    // G HUB's way (docs/G815-G915.md): each key down, 50 ms, up, and 50 ms between keys. 12 bytes a key.
-    public const int TapLength = 12, Delay = 50;
+    public static byte[] NewBinding(byte[] body) { return new byte[] { 0x00, 0x00, 0x00, 0x00 }.Concat(body).ToArray(); }
+
+    public static byte[] NewBody(byte[] binding) { return binding.Skip(4).ToArray(); }
+
+    // G HUB's way (docs/G815-G915.md): each key down, 50 ms, up, and 50 ms between keys; the standard delay.
+    public const int Delay = 50;
 
     // A macro of taps, each a modifiers byte and a key usage, as a binding IsNew takes.
     public static byte[] Taps(IList<byte[]> keys)
     {
-        var bytes = new List<byte> { 0x00 };
+        var bytes = new List<byte>();
         for (int i = 0; i < keys.Count; i++)
         {
             if (i > 0) bytes.AddRange(new byte[] { 0x40, Delay >> 8, Delay & 0xFF });
             bytes.AddRange(new byte[] { 0x43, keys[i][0], keys[i][1], 0x40, Delay >> 8, Delay & 0xFF, 0x44, keys[i][0], keys[i][1] });
         }
         bytes.Add(0xFF);
-        return bytes.ToArray();
+        return NewBinding(bytes.ToArray());
     }
 
     public static string Key(byte[] binding) { return BitConverter.ToString(binding).Replace("-", ""); }
 
-    // Each macro the bindings point to, named, by Key. One that can't be read or parsed is left out and shows as Macro.
-    public static Dictionary<string, string> Read(Hidpp hidpp, byte[][] bindings, int sectorSize)
+    // Each macro the bindings point to, by Key: its steps to FF, jumps left out (Body). One that can't be read or parsed is left out
+    // and shows as Macro.
+    public static Dictionary<string, byte[]> Read(Hidpp hidpp, byte[][] bindings, int sectorSize)
     {
-        var names = new Dictionary<string, string>();
-        if (bindings == null) return names;
+        var bodies = new Dictionary<string, byte[]>();
+        if (bindings == null) return bodies;
         var sectors = new Dictionary<int, byte[]>();
         Func<int, byte[]> readSector = sector =>
         {
@@ -48,16 +54,63 @@ static class Macros
         foreach (var binding in bindings.Where(IsMacro))
         {
             string key = Key(binding);
-            if (names.ContainsKey(key)) continue;
+            if (bodies.ContainsKey(key)) continue;
             try
             {
                 var steps = Steps(readSector, binding[1], binding[2] << 8 | binding[3]);
-                if (steps != null) names[key] = "Macro: " + Describe(steps);
+                if (steps != null) bodies[key] = Body(steps);
             }
             catch (HidppError) { }
             catch (TimeoutException) { break; }
         }
+        return bodies;
+    }
+
+    // A macro's steps one after the other, then FF: what a new macro's binding holds after its 00, and what MacroList keeps.
+    public static byte[] Body(IEnumerable<byte[]> steps) { return steps.SelectMany(step => step).Concat(new byte[] { 0xFF }).ToArray(); }
+
+    // A body's steps; null when broken.
+    public static List<byte[]> Parse(byte[] body) { return Steps(sector => body.Concat(new byte[] { 0xFF, 0xFF }).ToArray(), 0, 0); }
+
+    // The Bindings view's names of the macros read, by Key: Macro: and the name list gives it, else what it presses.
+    public static Dictionary<string, string> Names(Dictionary<string, byte[]> bodies, MacroList list)
+    {
+        var names = new Dictionary<string, string>();
+        if (bodies == null) return names;
+        var listed = list == null ? new List<MacroList.Entry>() : list.Entries();
+        foreach (var pair in bodies)
+        {
+            var entry = listed.FirstOrDefault(macro => macro.Body.SequenceEqual(pair.Value));
+            var steps = Parse(pair.Value);
+            if (entry != null) names[pair.Key] = "Macro: " + entry.Name;
+            else if (steps != null) names[pair.Key] = "Macro: " + Describe(steps);
+        }
         return names;
+    }
+
+    // What the firmware runs: Once; Sequence, the steps after 01 when the button is let go; Repeat while held (02); Forever (03), which
+    // only a profile change stops (PeriHub), read but not made here.
+    public enum Kind { Once, Sequence, RepeatWhileHeld, Forever }
+
+    public static readonly string[] KindNames = { "Once", "Sequence", "Hold", "Repeats until the profile changes" };
+
+    public static string KindName(List<byte[]> steps) { return KindNames[(int)KindOf(steps)]; }
+
+    public static Kind KindOf(List<byte[]> steps)
+    {
+        if (steps.Any(step => step[0] == 0x01)) return Kind.Sequence;
+        if (steps.Any(step => step[0] == 0x02)) return Kind.RepeatWhileHeld;
+        if (steps.Any(step => step[0] == 0x03)) return Kind.Forever;
+        return Kind.Once;
+    }
+
+    // A body of the kind given: press, then for a Sequence 01 and release, for Repeat while held 02 (steps after it never run).
+    public static byte[] Build(Kind kind, IEnumerable<byte[]> press, IEnumerable<byte[]> release)
+    {
+        var steps = press.ToList();
+        if (kind == Kind.Sequence) { steps.Add(new byte[] { 0x01 }); steps.AddRange(release); }
+        if (kind == Kind.RepeatWhileHeld) steps.Add(new byte[] { 0x02 });
+        return Body(steps);
     }
 
     // The steps from sector and offset to FF, jumps followed and left out; null when broken.
@@ -130,24 +183,26 @@ static class Macros
         return text + repeat;
     }
 
-    // The Bindings view's text for a binding: a macro read by Read named, the rest as Bindings.Describe says.
+    // The Bindings view's text for a binding: a macro named by Names (a new one too, by its Key), the rest as Bindings.Describe says.
     public static string Describe(byte[] binding, Dictionary<string, string> macros)
     {
         string name;
+        if (macros != null && (IsMacro(binding) || IsNew(binding)) && macros.TryGetValue(Key(binding), out name)) return name;
         if (IsNew(binding))
         {
-            var steps = Steps(sector => binding.Skip(1).Concat(new byte[] { 0xFF, 0xFF }).ToArray(), 0, 0);
+            var steps = Parse(NewBody(binding));
             return steps == null ? "Macro" : "Macro: " + Describe(steps);
         }
-        if (macros != null && IsMacro(binding) && macros.TryGetValue(Key(binding), out name)) return name;
         return Bindings.Describe(binding);
     }
 
-    // Every sector a macro uses, from where a binding points through its jumps; read even when the macro is broken.
+    // Every sector a macro uses, from where a binding points through its jumps; read even when the macro is broken. A sector the
+    // device refuses to read holds nothing to keep (a pointer to sector FF, 2026-12-13): the sectors before it are still used.
     public static HashSet<int> SectorsUsed(Func<int, byte[]> readSector, byte[] binding)
     {
         var used = new HashSet<int>();
-        Steps(sector => { used.Add(sector); return readSector(sector); }, binding[1], binding[2] << 8 | binding[3]);
+        try { Steps(sector => { used.Add(sector); return readSector(sector); }, binding[1], binding[2] << 8 | binding[3]); }
+        catch (HidppError) { }
         return used;
     }
 
@@ -162,7 +217,7 @@ static class Macros
         for (int i = 0; i < bindings.Length; i++)
         {
             if (!IsNew(bindings[i])) continue;
-            var steps = bindings[i].Skip(1).ToArray();
+            var steps = NewBody(bindings[i]);
             string key = Key(steps);
             byte[] pointer;
             if (!placed.TryGetValue(key, out pointer))
@@ -180,5 +235,60 @@ static class Macros
             bindings[i] = (byte[])pointer.Clone();
         }
         return sectors;
+    }
+}
+
+// A device model's macros in settings.txt, kept whether a button uses them or not (docs/macros-plan.md): each as
+// macro.<model>.<number>=<body in hex>,<name>, numbered in the order they were made. Two mice of one model share the list.
+class MacroList
+{
+    public class Entry
+    {
+        public int Number;
+        public string Name;
+        public byte[] Body;
+    }
+
+    readonly string prefix;
+
+    public MacroList(string model) { prefix = "macro." + model + "."; }
+
+    public List<Entry> Entries()
+    {
+        var entries = new List<Entry>();
+        foreach (var pair in Settings.All())
+        {
+            int number, commaAt = pair.Value.IndexOf(',');
+            if (!pair.Key.StartsWith(prefix) || !int.TryParse(pair.Key.Substring(prefix.Length), out number) || commaAt <= 0) continue;
+            string hex = pair.Value.Substring(0, commaAt);
+            if (hex.Length % 2 != 0 || !hex.All(Uri.IsHexDigit)) continue;
+            var body = Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
+            entries.Add(new Entry { Number = number, Name = pair.Value.Substring(commaAt + 1), Body = body });
+        }
+        return entries.OrderBy(entry => entry.Number).ToList();
+    }
+
+    // A new macro gets the next number; the number it was stored under is returned.
+    public int Store(int number, string name, byte[] body)
+    {
+        if (number <= 0) number = Entries().Select(entry => entry.Number).DefaultIfEmpty(0).Max() + 1;
+        Settings.Set(prefix + number, Macros.Key(body) + "," + name.Trim());
+        return number;
+    }
+
+    public void Delete(int number) { Settings.Remove(prefix + number); }
+
+    // Adds each macro read from the device that the list doesn't have, named by what it presses, as G HUB's are.
+    public void AddFound(IEnumerable<byte[]> bodies)
+    {
+        var entries = Entries();
+        foreach (var body in bodies)
+        {
+            if (entries.Any(entry => entry.Body.SequenceEqual(body))) continue;
+            var steps = Macros.Parse(body);
+            if (steps == null) continue;
+            int number = Store(0, Macros.Describe(steps), body);
+            entries.Add(new Entry { Number = number, Body = body });
+        }
     }
 }

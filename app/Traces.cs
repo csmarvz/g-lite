@@ -150,6 +150,29 @@ class Script : IDisposable
         Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
     }
 
+    // A dropdown's item that opens a menu (Macros…), then an item of the menu.
+    public void PickInMenu(string name, string item, string menuItem)
+    {
+        Do("pick " + name + " " + item + " > " + menuItem, () =>
+        {
+            var drop = Find<Dropdown>(name);
+            PickInMenu(name + " " + item, menuItem, () => drop.Pick(Index(drop.Items, item, name)));
+        });
+    }
+
+    // Keys pressed and let go on a control, each down then up, as Windows sends them to the control with the focus.
+    public void PressKeys(string name, string what, params Keys[] keys)
+    {
+        Do("keys " + what, () =>
+        {
+            var control = Find<Control>(name);
+            foreach (var key in keys)
+                foreach (var handler in new[] { "OnKeyDown", "OnKeyUp" })
+                    control.GetType().GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(control, new object[] { new KeyEventArgs(key) });
+        });
+    }
+
     // A right click on a picker's segment, then an item of its menu.
     public void RightClick(string name, string segment, string item)
     {
@@ -1965,8 +1988,9 @@ static class Traces
         }
     }
 
-    // A macro made on a G Pro Wireless whose wheel click holds G HUB's (a tap of A in sector 6): Macro… on the left side buttons, the
-    // same keys typed on both, saved once to sector 7, the first free one, before the profile that points to it.
+    // A macro made on a G Pro Wireless whose wheel click holds G HUB's (a tap of A in sector 6): in Onboard macros, New and three keys
+    // with + Key, then picked with Macros… on both left side buttons, saved once to sector 7, the first free one, before the profile
+    // that points to it.
     static string ProWirelessMacro()
     {
         var device = FakeMouse.ProWireless();
@@ -1978,18 +2002,16 @@ static class Traces
         MousePage page = null;
         using (var script = Begin(() => page = (MousePage)DeviceTable.For(found).Make(found, device)))
         {
-            script.Pick("View", "Bindings");
-            foreach (var button in new[] { "Left side, back", "Left side, front" })
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            foreach (var key in new[] { Keys.A, Keys.Shift | Keys.S, Keys.D })
             {
-                script.Pick(button, "Macro…");
-                script.Do("type A, Shift + S and D, then Enter", () =>
-                {
-                    page.Recorded(Keys.A);
-                    page.Recorded(Keys.Shift | Keys.S);
-                    page.Recorded(Keys.D);
-                    page.Recorded(Keys.Enter);
-                });
+                script.Press("+ Key");
+                script.PressKeys("Steps", key.ToString(), key);
             }
+            script.Press("Onboard macros");
+            script.Pick("View", "Bindings");
+            foreach (var button in new[] { "Left side, back", "Left side, front" }) script.PickInMenu(button, "Macros…", "Macro 2");
             script.Press("Save to P1");
             script.Do("check both buttons point to one macro in sector 7", () =>
             {

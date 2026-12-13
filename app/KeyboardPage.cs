@@ -1982,7 +1982,7 @@ class KeyboardPage : DevicePage
         bool hostRead = false, switched = false;
         List<LogitechSoftware> takenByRead = null;
         byte[][] keysRead = null;
-        Dictionary<string, string> macrosRead = null;
+        Dictionary<string, byte[]> macrosRead = null;
         Dictionary<int, bool?> powerOnRead = null;
         RunOnDevice(hidpp =>
         {
@@ -2063,7 +2063,7 @@ class KeyboardPage : DevicePage
             // Edits made during the read are kept, unless the keys are another slot's now.
             bool sameSlot = keysRead != null && runningRead == gKeysSector;
             storedGKeys = keysRead;
-            gKeyMacros = macrosRead;
+            gKeyMacros = Macros.Names(macrosRead, null);
             if (keyEditsAtStart == gKeyEdits || gKeys == null || !sameSlot)
             {
                 if (buttonRows != null) buttonRows.Recording = -1;

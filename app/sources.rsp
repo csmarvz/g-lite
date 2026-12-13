@@ -36,6 +36,7 @@ GameMode.cs
 Backups.cs
 Buttons.cs
 Macros.cs
+MacrosView.cs
 Mouse.cs
 MouseProtocol.cs
 G9x.cs

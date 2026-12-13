@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -147,6 +148,10 @@ class MousePage : DevicePage
     const int PictureHeight = 168, PickerWidth = 336, NotePadding = 14;
     const string UnsupportedLight = "G-Lite can't set this mouse's lighting yet.";
     readonly ButtonRows buttonRows;
+    // The model's macros (settings.txt), shown and edited in the Onboard macros view.
+    readonly MacroList macroList;
+    readonly MacrosView macrosView;
+    readonly FlatButton macrosButton;
     readonly Timer pressedTimer = new Timer { Interval = 1500 };
     bool showingButtons, spying;
     ButtonSpy spy;
@@ -182,6 +187,8 @@ class MousePage : DevicePage
         ledRelease.Tick += (s, e) => { ledRelease.Stop(); ReleaseLogo(); };
         backupsButton = BackupsButton("mouse's profile");
         backupsButton.Click += (s, e) => ShowBackups();
+        macrosButton = MacrosButton("mouse");
+        macrosButton.Visible = false;
 
         // The picture stays above the rows, which scroll under it.
         picture = Ui.Add(this, new MousePicture(), 20, BodyTop, Rows.Width, PictureHeight);
@@ -372,6 +379,15 @@ class MousePage : DevicePage
         buttonsBox = Rows.Section(sheet, "Buttons", ref buttonsTop, new RoundedBox(), 0, out buttonsHeading);
         // The hint (the button to press while finding one) on the title's line, at its right.
         buttonRows = new ButtonRows(buttonsBox, mouse.Actions, Value(sheet, 220, 0, Rows.Width - 200), true);
+        macroList = new MacroList(found.SettingsKey);
+        macrosView = Ui.Add(this, new MacrosView(macroList), 0, 72, 656, Ui.PageSize.Height - 72);
+        macrosView.Anchor = Ui.Tall;
+        macrosView.Closed += () => { macrosButton.On = false; macrosButton.Invalidate(); macrosButton.Focus(); };
+        macrosView.Edited += MacroEdited;
+        macrosView.BindAsked += () => { macrosView.Close(); ShowView(true); };
+        macrosView.Used = macroBody => current.Buttons != null && current.Buttons.Any(binding => SameMacro(binding, macroBody));
+        macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
+        buttonRows.MacroAsked += PickMacro;
         buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(slot, binding); };
         pressedTimer.Tick += (s, e) => { pressedTimer.Stop(); buttonRows.Pressed = -1; SyncButtons(); };
 
@@ -640,6 +656,8 @@ class MousePage : DevicePage
         profilePicker.Invalidate();
         saveButton.Text = picking && profilePicker.Index >= 0 ? "Save to " + state.ProfileName(state.Sector) : "Save to mouse";
         backupsButton.Visible = mouse.HasFactory || (ready && state.Writable);
+        macrosButton.Visible = ready && state.SavesMacros;
+        if (!macrosButton.Visible) macrosView.Close();
 
         picture.Display(lit ? light : new MouseLight { Effect = 0 }, ready ? current.Dpi : 0,
             !ready ? ""
@@ -1148,7 +1166,7 @@ class MousePage : DevicePage
             ? 0
             : Math.Min(state.ButtonCount, current.Buttons.Length);
         buttonRows.Show(Bindings.Names(found, count), current.Buttons, state != null && state.Savable,
-            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count), state == null ? null : state.Macros,
+            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count), MacroNames(),
             state != null && state.SavesMacros);
     }
 
@@ -1171,6 +1189,98 @@ class MousePage : DevicePage
     }
 
     internal void Recorded(Keys keys) { buttonRows.Recorded(keys); }
+
+    // The Bindings view's names of the macros the buttons point to, those read and those not saved yet, by the model's list.
+    Dictionary<string, string> MacroNames()
+    {
+        if (state == null) return null;
+        var bodies = new Dictionary<string, byte[]>(state.Macros);
+        if (current.Buttons != null)
+            foreach (var binding in current.Buttons.Where(Macros.IsNew)) bodies[Macros.Key(binding)] = Macros.NewBody(binding);
+        return bodies.Count == 0 ? null : Macros.Names(bodies, state.SavesMacros ? macroList : null);
+    }
+
+    // A binding's macro steps: a new one's, or those read where it points; null for any other binding.
+    byte[] MacroBody(byte[] binding)
+    {
+        byte[] body;
+        if (Macros.IsNew(binding)) return Macros.NewBody(binding);
+        return Macros.IsMacro(binding) && state != null && state.Macros.TryGetValue(Macros.Key(binding), out body) ? body : null;
+    }
+
+    bool SameMacro(byte[] binding, byte[] body)
+    {
+        var bindingBody = MacroBody(binding);
+        return bindingBody != null && bindingBody.SequenceEqual(body);
+    }
+
+    // A slot's binding for a macro: where the mouse already holds it (the slot's own pointer first), else the steps, placed at the save.
+    byte[] MacroBinding(byte[] body, int slot)
+    {
+        var saved = state.Buttons;
+        var pointer = saved == null ? null
+            : slot < saved.Length && Macros.IsMacro(saved[slot]) && SameMacro(saved[slot], body) ? saved[slot]
+            : saved.FirstOrDefault(binding => Macros.IsMacro(binding) && SameMacro(binding, body));
+        return pointer != null ? (byte[])pointer.Clone() : Macros.NewBinding(body);
+    }
+
+    // A macro edited in the Onboard macros view: the buttons that used it take its new steps, saved with the profile.
+    void MacroEdited(byte[] before, byte[] after)
+    {
+        if (state == null || current.Buttons == null) return;
+        bool changed = false;
+        if (!before.SequenceEqual(after))
+            for (int slot = 0; slot < current.Buttons.Length; slot++)
+            {
+                if (!SameMacro(current.Buttons[slot], before)) continue;
+                current.Buttons[slot] = MacroBinding(after, slot);
+                changed = true;
+            }
+        if (changed) ButtonsEdited(); else SyncButtons();
+    }
+
+    void OpenMacros(byte[] showBody = null)
+    {
+        if (state == null || !state.SavesMacros) return;
+        macrosButton.On = true;
+        macrosButton.Invalidate();
+        macrosView.MaxLength = state.SectorSize - 2;
+        macrosView.FreeText = "";
+        macrosView.Open(showBody);
+        var deviceState = state;
+        int free = -1;
+        RunOnDevice(hidpp => free = MouseProtocol.FreeSectors(hidpp, deviceState, mouse.ReadProfile(hidpp, deviceState)).Count, () =>
+        {
+            if (free >= 0) macrosView.FreeText = (free * (deviceState.SectorSize - 2)).ToString("N0", CultureInfo.InvariantCulture)
+                + " bytes free on the mouse";
+        }, message => { });
+    }
+
+    // Macros… on a button: the model's macros, each with its type, and New macro, which opens the view on a new one.
+    void PickMacro(int slot, Control anchor)
+    {
+        if (state == null || !state.SavesMacros || current.Buttons == null) return;
+        var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
+        menu.BackColor = Theme.Card;
+        menu.ForeColor = Theme.Text;
+        foreach (var entry in macroList.Entries())
+        {
+            var body = entry.Body;
+            var steps = Macros.Parse(body);
+            if (steps == null) continue;
+            menu.Items.Add(new ToolStripMenuItem(entry.Name == "" ? "(no name)" : entry.Name, null, (s, e) => Assign(slot, MacroBinding(body, slot)))
+                { ShortcutKeyDisplayString = Macros.KindName(steps) });
+        }
+        if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("New macro", null, (s, e) =>
+        {
+            OpenMacros();
+            Assign(slot, MacroBinding(macrosView.New(), slot));
+        }));
+        menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+        if (Ui.Popped != null) { Ui.Popped(menu); return; }
+        menu.Show(anchor, new Point(0, anchor.Height + (int)(2 * Ui.DpiScale)));
+    }
 
     void ButtonsEdited()
     {
@@ -1247,6 +1357,7 @@ class MousePage : DevicePage
         ledRelease.Stop();
         ReleaseLogo();
         StopSpy();
+        macrosView.Close();
         base.Hidden();
     }
 
@@ -1477,6 +1588,7 @@ class MousePage : DevicePage
         {
             var previous = state;
             state = read;
+            if (read.SavesMacros) macroList.AddFound(read.Macros.Values);
             powerOn = powerOnRead;
             hostSoftware = software != null && software.Count > 0 ? software : null;
             if (hostSoftware != null) Log.Add(DeviceLabel, "found", "in host mode, run by " + Names(hostSoftware));

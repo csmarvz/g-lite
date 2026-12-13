@@ -794,14 +794,47 @@ static class SelfTest
         var free = MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]);
         Dictionary<string, byte[]> macroBackup = null;
         MouseProtocol.PlaceMacros(proWireless, proState, proWireless.Sectors[1], proButtons, sectors => macroBackup = sectors);
-        Check(tapA.Skip(1).SequenceEqual(Hex("430004400032440004FF")) && proState.SavesMacros
+        Check(Macros.NewBody(tapA).SequenceEqual(Hex("430004400032440004FF")) && proState.SavesMacros
             && Macros.Describe(asd, null) == "Macro: A, Shift + S, D"
             && proButtons[3].SequenceEqual(Hex("00070000")) && proButtons[4].SequenceEqual(Hex("00070000"))
-            && proWireless.Sectors[7].Take(asd.Length - 1).SequenceEqual(asd.Skip(1)) && MouseProtocol.Valid(proWireless.Sectors[7])
+            && proWireless.Sectors[7].Take(Macros.NewBody(asd).Length).SequenceEqual(Macros.NewBody(asd)) && MouseProtocol.Valid(proWireless.Sectors[7])
             && macroBackup != null && macroBackup.Keys.Single() == "0007" && macroBackup["0007"].All(value => value == 0xFF)
             && free.First() == 7 && free.Count == 9
-            && Macros.Place(new[] { asd, tapA }, new[] { 9 }, 255)[9].Skip(34).Take(10).SequenceEqual(tapA.Skip(1)),
+            && Macros.Place(new[] { asd, tapA }, new[] { 9 }, 255)[9].Skip(34).Take(10).SequenceEqual(Macros.NewBody(tapA)),
             "a new macro is G HUB's taps, placed once in the first free sector with its CRC, after a backup, at an even offset after another");
+        // The kinds' bodies (PeriHub's steps, docs/macros-plan.md), and the model's list in settings.txt: G HUB's tap of A added once,
+        // named by what it presses, and the Bindings view naming macros by the list.
+        var keyDownA = Hex("430004"); var keyUpA = Hex("440004");
+        var holdA = Macros.Build(Macros.Kind.Sequence, new[] { keyDownA }, new[] { keyUpA });
+        var spamA = Macros.Build(Macros.Kind.RepeatWhileHeld, new[] { keyDownA, Hex("400032"), keyUpA }, null);
+        var macroList = new MacroList("selftestmouse");
+        macroList.AddFound(new[] { Macros.NewBody(tapA), Macros.NewBody(tapA) });
+        int holdNumber = macroList.Store(0, " Hold A ", holdA);
+        macroList.AddFound(new[] { holdA });
+        var listed = macroList.Entries();
+        var listNames = Macros.Names(new Dictionary<string, byte[]> { { "00070000", holdA }, { "00060000", Macros.NewBody(tapA) },
+            { "00080000", spamA } }, macroList);
+        Check(holdA.SequenceEqual(Hex("43000401440004FF")) && spamA.SequenceEqual(Hex("43000440003244000402FF"))
+            && Macros.KindOf(Macros.Parse(holdA)) == Macros.Kind.Sequence && Macros.KindOf(Macros.Parse(spamA)) == Macros.Kind.RepeatWhileHeld
+            && Macros.KindOf(Macros.Parse(Macros.NewBody(tapA))) == Macros.Kind.Once
+            && Macros.KindOf(Macros.Parse(Hex("0343001CFF"))) == Macros.Kind.Forever
+            && listed.Count == 2 && listed[0].Name == "A" && listed[0].Number == 1 && holdNumber == 2 && listed[1].Name == "Hold A"
+            && Settings.Get("macro.selftestmouse.2") == "43000401440004FF,Hold A"
+            && listNames["00070000"] == "Macro: Hold A" && listNames["00060000"] == "Macro: A"
+            && listNames["00080000"] == "Macro: A (repeats while held)",
+            "macros are built as Once, Sequence and Repeat while held, and kept per model in settings.txt, those found added once");
+        macroList.Delete(1);
+        macroList.Delete(2);
+        // An empty macro (FF alone) and one of 3 bytes are as long as a pointer once 00 is put before them: their bindings have a
+        // header, are placed, and a binding left unplaced isn't saved (a G Pro Wireless got 00 FF 00 00, 2026-12-13).
+        var shortMacros = new[] { Macros.NewBinding(Hex("FF")), Macros.NewBinding(Hex("2001FF")) };
+        var shortSectors = Macros.Place(shortMacros, new[] { 9 }, 255);
+        var unplaced = Bindings.Copy(proState.Buttons);
+        unplaced[3] = Hex("00FF");
+        Check(shortMacros[0].SequenceEqual(Hex("00090000")) && shortMacros[1].SequenceEqual(Hex("00090002"))
+            && shortSectors[9].Take(4).SequenceEqual(Hex("FF2001FF"))
+            && Refused(() => MouseProtocol.Build(proWireless.Sectors[1], new MouseSettings { Buttons = unplaced }, 0)),
+            "a short new macro is placed like a long one, and a button that isn't 4 bytes isn't saved");
         var g604 = new FoundDevice { WirelessId = 0x4085 };
         var g604Names = Bindings.Names(g604, 16);
         Check(g604Names[3] == "G4" && g604Names[8] == "G9" && g604Names[14] == "Wheel up"

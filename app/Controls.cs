@@ -210,7 +210,8 @@ class RoundedBox : Control
     }
 }
 
-enum ButtonStyle { Normal, Primary, Ghost, Solid }
+// Danger: red, for the macro editor's Record.
+enum ButtonStyle { Normal, Primary, Ghost, Solid, Danger }
 
 class FlatButton : DrawnControl
 {
@@ -230,6 +231,11 @@ class FlatButton : DrawnControl
             fill = edge = Pressed ? Ui.Mix(Theme.Accent, Color.Black, 0.18) : lit ? Ui.Mix(Theme.Accent, Theme.Text, 0.12) : Theme.Accent;
             fore = Theme.OnAccent;
         }
+        else if (Style == ButtonStyle.Danger)
+        {
+            fill = edge = Pressed ? Ui.Mix(Theme.Error, Color.Black, 0.18) : lit ? Ui.Mix(Theme.Error, Theme.Text, 0.12) : Theme.Error;
+            fore = Color.White;
+        }
         else if (Style == ButtonStyle.Ghost)
         {
             fill = edge = Pressed ? Theme.ButtonPressed : On ? Theme.AccentBackground : lit ? Theme.Button : Under;
@@ -244,7 +250,7 @@ class FlatButton : DrawnControl
                 new RectangleF(2.5f * DpiScale, 2.5f * DpiScale, Width - 5 * DpiScale - 1, Height - 5 * DpiScale - 1), 4.5f * DpiScale))
                 graphics.DrawPath(pen, path);
         DrawFocusRing(graphics, 6 * DpiScale);
-        var font = Ui.Get(9.75f, Style == ButtonStyle.Primary || Style == ButtonStyle.Solid ? Ui.Semibold : Ui.Regular);
+        var font = Ui.Get(9.75f, Style == ButtonStyle.Primary || Style == ButtonStyle.Solid || Style == ButtonStyle.Danger ? Ui.Semibold : Ui.Regular);
         float icon = 16 * DpiScale;
         if (Text == "")
         {
@@ -767,6 +773,20 @@ class DropdownItem : ToolStripMenuItem
 class TextField : DrawnControl
 {
     public readonly TextBox Box = new TextBox { BorderStyle = BorderStyle.None };
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr window, int message, IntPtr showFocused, string text);
+    string placeholder;
+    // Grey text in the empty box (EM_SETCUEBANNER), as the search box's "Search".
+    public string Placeholder
+    {
+        get { return placeholder; }
+        set
+        {
+            placeholder = value;
+            if (Box.IsHandleCreated) SendMessage(Box.Handle, 0x1501, IntPtr.Zero, value);
+            else Box.HandleCreated += (s, e) => SendMessage(Box.Handle, 0x1501, IntPtr.Zero, placeholder);
+        }
+    }
 
     public TextField()
     {
