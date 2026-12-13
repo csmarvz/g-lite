@@ -51,9 +51,9 @@ class MacrosView : Control
     readonly StatusLine statusLine;
     readonly BindPanel bindPanel;
     readonly FlatButton cancelDeleteButton, confirmDeleteButton;
-    // A button of the running profile uses the macro: Delete is Unbind. saving: its steps there aren't on the mouse yet (an edit),
-    // and Bind is Save.
-    bool bound, saving;
+    // A button of the running profile uses the macro: Delete is Unbind. unsavedBinding: a button's binding to it isn't on the mouse
+    // yet (an edit, or a bind not saved), and Bind is Save.
+    bool bound, unsavedBinding;
     // Whether a button uses these steps and the mouse doesn't have them yet.
     public Func<byte[], bool> Unsaved;
     public event Action SaveAsked;
@@ -61,7 +61,7 @@ class MacrosView : Control
     public event Action<byte[]> UnbindAsked;
     // A Sequence's part the steps added go to: ON RELEASE when true.
     bool toRelease;
-    // A Repeats until the profile changes macro (03) being edited, shown as Hold.
+    // A Repeats until the profile changes macro (03) being edited, shown as Repeat.
     bool forever;
     // The button picked in Bind's list, -1 none.
     int bindSlot = -1;
@@ -104,16 +104,16 @@ class MacrosView : Control
         statusLine = Ui.Add(this, new StatusLine(), 20, 611, 296, 36);
         statusLine.Anchor = bottom;
 
-        nameLabel = Ui.Text(this, "Name", 248, 20, () => Theme.Dim, 9.75f);
+        nameLabel = Ui.Text(this, "Name", 248, 20, () => Theme.Text, 9.75f);
         nameField = Ui.Add(this, new TextField { AccessibleName = "Name" }, 296, 12, 340, 32);
-        nameField.Anchor = right;
+        // The name and the type stretch with the view, the hint staying under the type.
+        nameField.Anchor = across;
         nameField.Box.TextChanged += (s, e) => { if (showing) Store(); };
-        typeLabel = Ui.Text(this, "Type", 248, 62, () => Theme.Dim, 9.75f);
+        typeLabel = Ui.Text(this, "Type", 248, 62, () => Theme.Text, 9.75f);
         kindPicker = Ui.Add(this, new SegmentedPicker { Items = Macros.KindNames.Take(3).ToArray(), AccessibleName = "Type" }, 296, 54, 340, 32);
-        kindPicker.Anchor = right;
+        kindPicker.Anchor = across;
         kindPicker.Picked += index => SetKind((Macros.Kind)index);
 
-        // Labels at the left, the switches and the delay at the right, as in the rows of the device screens.
         // The type's hint (or the capture's) under the picker, one line.
         hint = Ui.Text(this, "", 296, 92, () => Theme.Dim, 9f);
         hint.AutoSize = false;
@@ -189,7 +189,7 @@ class MacrosView : Control
         bindButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         bindButton.Click += (s, e) =>
         {
-            if (saving) { if (SaveAsked != null) SaveAsked(); }
+            if (unsavedBinding) { if (SaveAsked != null) SaveAsked(); }
             else if (bindPanel.Visible) bindPanel.Visible = false;
             else ShowBind(true);
         };
@@ -219,7 +219,7 @@ class MacrosView : Control
         editor.AddRange(new Control[] { nameLabel, nameField, typeLabel, kindPicker, standardToggle, standardLabel, delayField, delayUnit,
             downUpToggle, downUpLabel, hint, recordButton, keyButton, delayButton, clickButton, stepsTitle, steps, sizeLabel, deleteButton, revertButton, bindButton });
         foreach (var label in new Control[] { nameLabel, typeLabel, standardLabel, delayUnit, downUpLabel, hint, stepsTitle, sizeLabel, emptyLabel })
-            label.MouseDown += (s, e) => Focus();
+            label.MouseDown += (s, e) => { if (steps.Capturing != StepList.CaptureMode.Record) Focus(); };
     }
 
     // Lines under the header and above the footer, across, and between the list and the editor; in the editor, one above the steps.
@@ -252,8 +252,9 @@ class MacrosView : Control
     {
         base.OnMouseDown(e);
         steps.EndEdit();
-        // A click on the view (or a label) takes the focus from the name or the delay box, as elsewhere in Windows.
-        Focus();
+        // A click on the view (or a label) takes the focus from the name or the delay box, as elsewhere in Windows; not while
+        // recording, whose keys the steps take.
+        if (steps.Capturing != StepList.CaptureMode.Record) Focus();
     }
 
     protected override bool ProcessCmdKey(ref Message message, Keys keyData)
@@ -367,7 +368,7 @@ class MacrosView : Control
         int repeatAt = parsed.FindIndex(step => step[0] == 0x02 || step[0] == 0x03);
         press = parsed.Take(waitAt >= 0 ? waitAt : repeatAt >= 0 ? repeatAt : parsed.Count).ToList();
         release = waitAt >= 0 ? parsed.Skip(waitAt + 1).TakeWhile(step => step[0] != 0x02 && step[0] != 0x03).ToList() : new List<byte[]>();
-        // Shown as Hold (the picker has no fourth type), kept as 03 until another type is picked.
+        // Shown as Repeat (the picker has no fourth type), kept as 03 until another type is picked.
         forever = kind == Macros.Kind.Forever;
         if (forever) kind = Macros.Kind.RepeatWhileHeld;
         int delay;
@@ -568,8 +569,8 @@ class MacrosView : Control
         bindPanel.Focus();
     }
 
-    // + Click: a click of the button picked, down then up (41 and 42 with its bit, PeriHub on a G502 HERO).
-    // + Click's menu, or a click row's (its steps given, at a point in the steps) to change its button.
+    // + Click's menu: a click of the button picked, down then up (41 and 42 with its bit, PeriHub on a G502 HERO); or a click row's
+    // (its steps given, at a point in the steps) to change its button.
     void ClickMenu() { ClickMenu(null, Point.Empty); }
 
     void ClickMenu(List<byte[]> clickSteps, Point at)
@@ -662,13 +663,13 @@ class MacrosView : Control
         deleteButton.AccessibleName = bound ? "Unbind the macro from its buttons" : "Delete";
         deleteButton.Enabled = body != null && (!bound || CanSave == null || CanSave());
         deleteButton.Invalidate();
-        saving = bound && Unsaved != null && Unsaved(body);
-        bindButton.Text = saving ? "Save" : "Bind";
+        unsavedBinding = bound && Unsaved != null && Unsaved(body);
+        bindButton.Text = unsavedBinding ? "Save" : "Bind";
         // An empty macro does nothing on a button: Bind waits for a step.
-        bindButton.Enabled = press.Count + release.Count > 0 && (!saving || CanSave == null || CanSave());
-        bindButton.AccessibleName = saving ? "Save the macro to its buttons" : "Bind to a button";
+        bindButton.Enabled = press.Count + release.Count > 0 && (!unsavedBinding || CanSave == null || CanSave());
+        bindButton.AccessibleName = unsavedBinding ? "Save the macro to its buttons" : "Bind to a button";
         bindButton.Invalidate();
-        if (saving) bindPanel.Visible = false;
+        if (unsavedBinding) bindPanel.Visible = false;
         if (!deleteButton.Enabled || confirmDeleteButton.Text != deleteButton.Text) AskDelete(false);
     }
 
@@ -686,6 +687,7 @@ class MacrosView : Control
         }
         confirmDeleteButton.Text = bound ? "Unbind" : "Delete";
         confirmDeleteButton.AccessibleName = bound ? "Unbind the macro" : "Delete the macro";
+        cancelDeleteButton.AccessibleName = bound ? "Cancel unbinding" : "Cancel deleting";
         cancelDeleteButton.Visible = confirmDeleteButton.Visible = asking;
         // Back to Delete only from Cancel or Esc: a click on another macro keeps the focus where it went.
         if (asking) cancelDeleteButton.Focus();
@@ -838,8 +840,8 @@ class MacroListBox : DrawnControl
 }
 
 
-// The editor's steps, a row each: number, what it is, its key or length, and × to remove it. A delay's length is edited in place, and a
-// key is replaced by the next one pressed. It takes the keys while recording, for + Key and for a key's edit, as ButtonRows'
+// The editor's steps, a row each: number, six dots to drag it by, what it is, its key, click or length, and × to remove it. A delay's
+// length is edited in place, a key is replaced by the next one pressed, and a click's button picked from a menu. It takes the keys while recording, for + Key and for a key's edit, as ButtonRows'
 // Keystroke… does: Windows' key events in G-Lite's window, no hook; Esc among them. While recording, the clicks made on it too.
 class StepList : DrawnControl
 {
@@ -889,7 +891,7 @@ class StepList : DrawnControl
     byte[] editing;
     // The row whose key the next key pressed replaces.
     Row replacing;
-    // Under the pointer: a row, and whether its × or its text, which can be edited.
+    // Under the pointer: a row, and which part of it (its ×, its text, which can be edited, its dots, or its part's title).
     Row hovered;
     enum Part { None, Remove, Edit, Title, Grip }
     Part hoveredPart;
@@ -1028,7 +1030,7 @@ class StepList : DrawnControl
         return new RectangleF(Width - 34 * DpiScale, box.Top + 5 * DpiScale, 26 * DpiScale, box.Height - 10 * DpiScale);
     }
 
-    // A key's or delay's text with room around it, where a click edits it.
+    // A key's, click's or delay's text with room around it, where a click edits it.
     RectangleF EditBox(Row row, RectangleF box, Graphics graphics)
     {
         string chip, text;
@@ -1208,6 +1210,16 @@ class StepList : DrawnControl
             delayEditor.Box.Focus();
             delayEditor.Box.SelectAll();
         }
+    }
+
+    // A drag cut off (Alt+Tab, a popup) drops nothing.
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (Capture) return;
+        pressedRow = null;
+        dragging = false;
+        Invalidate();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)

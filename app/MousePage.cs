@@ -387,7 +387,7 @@ class MousePage : DevicePage
         macrosView.BindRows = BindRows;
         macrosView.SaveText = () => saveButton.Text;
         // Not while a save runs (the screen's Save off with changes left): a second one would place the new macros again.
-        macrosView.CanSave = () => state != null && state.Savable && !(dirty && !saveButton.Enabled);
+        macrosView.CanSave = () => state != null && state.Savable && !unbinding && !(dirty && !saveButton.Enabled);
         // Save in Bind's list: the button takes the macro, then the profile is saved, with the screen's other changes.
         macrosView.BindSaved += (slot, body) =>
         {
@@ -406,14 +406,23 @@ class MousePage : DevicePage
             bool hasFactory = mouse.HasFactory;
             byte[][] factory = null;
             LogUserAction("Unbind a macro");
+            // No other save (Unbind again, Bind's Save) while the factory bindings are read.
+            unbinding = true;
+            macrosView.RefreshBind();
+            ShowStatus("Reading the buttons' factory bindings…");
+            Action finished = () => { unbinding = false; macrosView.RefreshBind(); };
             RunOnDevice(hidpp => { if (hasFactory) factory = MouseProtocol.FactoryButtons(hidpp, deviceState, count); }, () =>
             {
-                if (state != deviceState) return;
-                // A mouse without a factory profile has no default to go back to: its buttons are disabled.
-                foreach (int slot in slots) current.Buttons[slot] = factory != null ? factory[slot] : new byte[] { 0x80, 0x00, 0x00, 0x00 };
+                finished();
+                if (state != deviceState || !macrosView.CanSave()) { ShowStatus("The mouse changed meanwhile: nothing unbound", true); return; }
+                // A slot changed meanwhile keeps its new binding. A mouse without a factory profile has no default to go back to, and a
+                // factory binding that isn't a button's (80) or a special function's (90) isn't trusted: the button is disabled.
+                foreach (int slot in slots.Where(slot => SameMacro(current.Buttons[slot], body)))
+                    current.Buttons[slot] = factory != null && (factory[slot][0] == 0x80 || factory[slot][0] == 0x90)
+                        ? factory[slot] : new byte[] { 0x80, 0x00, 0x00, 0x00 };
                 ButtonsEdited();
                 Save();
-            });
+            }, message => { finished(); ShowStatus(message, true); });
         };
         macrosView.Unsaved = body => state != null && state.Buttons != null
             && Enumerable.Range(0, Math.Min(ButtonCount, state.Buttons.Length))
@@ -1250,6 +1259,9 @@ class MousePage : DevicePage
         if (Macros.IsNew(binding)) return Macros.NewBody(binding);
         return Macros.IsMacro(binding) && state != null && state.Macros.TryGetValue(Macros.Key(binding), out body) ? body : null;
     }
+
+    // Unbind reading the factory bindings: the macros view saves nothing meanwhile.
+    bool unbinding;
 
     bool SameMacro(byte[] binding, byte[] body)
     {
