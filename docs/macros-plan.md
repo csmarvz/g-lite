@@ -121,4 +121,4 @@ Revised 2026-12-11 after a mock ([G-Lite macros mock](https://claude.ai/artifact
 - What the G915 TKL's macro entries 2 bytes apart point to.
 - Whether a macro sector without a CRC (omm.py) runs on every device; G-Lite writes the CRC anyway.
 - `61` pointer move and `21` horizontal wheel: unchecked anywhere.
-- Formats 6 to 8 (SUPERLIGHT 2, DEX): their fn 0 macro format and sector count, from reports.
+- Formats 6 to 8 (SUPERLIGHT 2, DEX, SUPERSTRIKE): fn 0 reads macro format 1, 16 sectors of 255 bytes and byte 10 `04` on the SUPERLIGHT 2 (open-mouse-memory, Featherweight) and the SUPERSTRIKE ([superstrike.md](superstrike.md)); buttons at 0x30 and the G-shift layer at 0x70 (linux-superstrike). Not known, so no new macro is written there: whether the firmware runs one (no dump or project shows a macro on these mice: linux-superstrike, open-mouse-memory, Featherweight, GhubLite, hrtz and logitech-onboard-memory have none, OpenGear refuses formats above 4, checked 2026-12-13), and whether sectors 6 to 15 are free (what OMM's "restricted" sector rule means). A report with every sector read, then one macro saved and pressed, would settle both.
