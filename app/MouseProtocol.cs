@@ -668,7 +668,9 @@ static class MouseProtocol
 
     // The user sectors no profile in the directory, nor the running one, uses, nor any macro a button of theirs points to, in either
     // layer (0x20 and 0x60), through its jumps. now: the running profile as just read.
-    public static List<int> FreeSectors(Hidpp hidpp, State state, byte[] now)
+    // kept: the bindings about to be saved; a pointer among them (a preset's, a backup's) keeps its macro's sectors too, though no
+    // profile on the mouse points there any more.
+    public static List<int> FreeSectors(Hidpp hidpp, State state, byte[] now, IEnumerable<byte[]> kept = null)
     {
         var sectors = new Dictionary<int, byte[]> { { state.Sector, now } };
         Func<int, byte[]> readSector = sector =>
@@ -694,6 +696,9 @@ static class MouseProtocol
                 if (global::Macros.IsMacro(binding)) used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
             }
         }
+        if (kept != null)
+            foreach (var binding in kept.Where(global::Macros.IsMacro))
+                used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
         return Enumerable.Range(1, Math.Min(state.SectorCount, 0x100) - 1).Where(sector => !used.Contains(sector)).ToList();
     }
 
@@ -703,7 +708,7 @@ static class MouseProtocol
     {
         if (!buttons.Any(global::Macros.IsNew)) return;
         if (!state.SavesMacros) throw new RefusedException("This mouse can't save macros");
-        var sectors = global::Macros.Place(buttons, FreeSectors(hidpp, state, now), state.SectorSize);
+        var sectors = global::Macros.Place(buttons, FreeSectors(hidpp, state, now, buttons.ToList()), state.SectorSize);
         backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadSector(hidpp, pair.Key, state.SectorSize)));
         foreach (var pair in sectors)
         {

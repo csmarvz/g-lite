@@ -386,11 +386,12 @@ class MousePage : DevicePage
         macrosView.Edited += MacroEdited;
         macrosView.BindRows = BindRows;
         macrosView.SaveText = () => saveButton.Text;
-        macrosView.CanSave = () => state != null && state.Savable;
+        // Not while a save runs (the screen's Save off with changes left): a second one would place the new macros again.
+        macrosView.CanSave = () => state != null && state.Savable && !(dirty && !saveButton.Enabled);
         // Save in Bind's list: the button takes the macro, then the profile is saved, with the screen's other changes.
         macrosView.BindSaved += (slot, body) =>
         {
-            if (state == null || current.Buttons == null || slot >= current.Buttons.Length) return;
+            if (state == null || current.Buttons == null || slot >= current.Buttons.Length || !macrosView.CanSave()) return;
             Assign(slot, MacroBinding(body, slot));
             Save();
         };
@@ -1247,7 +1248,9 @@ class MousePage : DevicePage
     {
         if (state == null || current.Buttons == null) return;
         bool changed = false;
-        if (!before.SequenceEqual(after))
+        // Not while another macro of the list still has those steps: a button can't tell them apart, and a new macro typed key by key
+        // passed through an existing one's steps (Macro 2 through A, the trace gpromacro) and took its button.
+        if (!before.SequenceEqual(after) && !macroList.Entries().Any(entry => entry.Body.SequenceEqual(before)))
             for (int slot = 0; slot < current.Buttons.Length; slot++)
             {
                 if (!SameMacro(current.Buttons[slot], before)) continue;

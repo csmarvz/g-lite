@@ -309,14 +309,14 @@ class ButtonRows
     // The macros a slot's Macros row opens as its submenu, null for none (then picking Macros raises MacroAsked).
     public Func<int, ToolStripItem[]> MacroItems;
 
-    public ButtonRows(Control parent, ButtonAction[] actions, Label hint, bool macros = false)
+    public ButtonRows(Control parent, ButtonAction[] actions, Label hint, bool offerMacros = false)
     {
         this.parent = parent;
         this.actions = actions;
         Hint = hint;
-        offersMacros = macros;
+        offersMacros = offerMacros;
         var actionNames = actions.Select(action => action.Name).Concat(new[] { "Keystroke…" })
-            .Concat(macros ? new[] { "Macros" } : new string[0]).ToList();
+            .Concat(offerMacros ? new[] { "Macros" } : new string[0]).ToList();
         for (int i = 0; i < Max; i++)
         {
             int row = i, y = i * Ui.RowHeight;

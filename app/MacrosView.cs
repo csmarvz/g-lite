@@ -50,6 +50,8 @@ class MacrosView : Control
     public event Action<int> BindProfilePicked;
     readonly StatusLine statusLine;
     readonly BindPanel bindPanel;
+    // A Repeats until the profile changes macro (03) being edited, shown as Hold.
+    bool forever;
     // The button picked in Bind's list, -1 none.
     int bindSlot = -1;
     // Where a macro is bound: the buttons using it, each with its profile, or "" when none.
@@ -312,7 +314,9 @@ class MacrosView : Control
         int repeatAt = parsed.FindIndex(step => step[0] == 0x02 || step[0] == 0x03);
         press = parsed.Take(waitAt >= 0 ? waitAt : repeatAt >= 0 ? repeatAt : parsed.Count).ToList();
         release = waitAt >= 0 ? parsed.Skip(waitAt + 1).TakeWhile(step => step[0] != 0x02 && step[0] != 0x03).ToList() : new List<byte[]>();
-        if (kind == Macros.Kind.Forever) kind = Macros.Kind.RepeatWhileHeld;
+        // Shown as Hold (the picker has no fourth type), kept as 03 until another type is picked.
+        forever = kind == Macros.Kind.Forever;
+        if (forever) kind = Macros.Kind.RepeatWhileHeld;
         int delay;
         standard = Standard(press, kind == Macros.Kind.RepeatWhileHeld, out delay);
         int releaseDelay;
@@ -334,15 +338,15 @@ class MacrosView : Control
         ShowSteps();
     }
 
+    // Step, delay, step… ending on a step, or on a delay when trailing; two steps with no delay between them aren't standard.
     static bool Standard(List<byte[]> section, bool trailing, out int delay)
     {
         delay = 0;
+        if (section.Count > 0 && section.Count % 2 == (trailing ? 1 : 0)) return false;
         for (int i = 0; i < section.Count; i++)
         {
             bool isDelay = section[i][0] == 0x40;
-            bool between = i > 0 && i < section.Count - 1 || (trailing && i == section.Count - 1 && i > 0);
-            bool wanted = i % 2 == 1 && between;
-            if (isDelay != wanted) return false;
+            if (isDelay != (i % 2 == 1)) return false;
             if (!isDelay) continue;
             int milliseconds = section[i][1] << 8 | section[i][2];
             if (delay != 0 && milliseconds != delay) return false;
@@ -370,6 +374,7 @@ class MacrosView : Control
         bool repeats = kind == Macros.Kind.RepeatWhileHeld;
         var pressed = standard ? WithDelays(press, repeats) : press;
         var released = standard ? WithDelays(release, false) : release;
+        if (forever && kind == Macros.Kind.RepeatWhileHeld) return Macros.Body(pressed.Concat(new[] { new byte[] { 0x03 } }).ToList());
         return Macros.Build(kind, pressed, released);
     }
 
@@ -388,6 +393,7 @@ class MacrosView : Control
     void SetKind(Macros.Kind picked)
     {
         if (picked == kind) return;
+        forever = false;
         // A Sequence's key releases go to its second part, and come back when it's no longer one.
         if (picked == Macros.Kind.Sequence && release.Count == 0)
         {
@@ -606,7 +612,9 @@ class MacrosView : Control
     {
         delayField.Enabled = standard;
         delayButton.Enabled = true;
-        stepsTitle.Text = kind == Macros.Kind.Sequence ? "WHEN PRESSED" : kind == Macros.Kind.RepeatWhileHeld ? "REPEAT WHILE HELD" : "STEPS";
+        stepsTitle.Text = kind == Macros.Kind.Sequence ? "WHEN PRESSED"
+            : forever && kind == Macros.Kind.RepeatWhileHeld ? "REPEAT UNTIL THE PROFILE CHANGES"
+            : kind == Macros.Kind.RepeatWhileHeld ? "REPEAT WHILE HELD" : "STEPS";
         steps.Show(press, kind == Macros.Kind.Sequence ? release : null);
         ShowHint();
         ShowSize();
@@ -742,6 +750,13 @@ class StepList : DrawnControl
         get { return capturing; }
         set
         {
+            // A recording stopped with keys or buttons still down (Stop clicked while holding one, the window losing the focus) gets
+            // their ups, so the macro doesn't leave them held.
+            if (capturing == CaptureMode.Record && value != CaptureMode.Record)
+            {
+                foreach (var key in held.ToList()) Send(key, false);
+                foreach (var bit in heldButtons.ToList()) Record(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit }, false);
+            }
             capturing = value;
             if (value != CaptureMode.Replace) replacing = null;
             held.Clear();

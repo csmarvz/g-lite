@@ -802,6 +802,10 @@ static class SelfTest
             && free.First() == 7 && free.Count == 9
             && Macros.Place(new[] { asd, tapA }, new[] { 9 }, 255)[9].Skip(34).Take(10).SequenceEqual(Macros.NewBody(tapA)),
             "a new macro is G HUB's taps, placed once in the first free sector with its CRC, after a backup, at an even offset after another");
+        // Sector 7 now holds asd, which no profile points to yet: free, unless the buttons being saved point there (a preset's pointer).
+        Check(MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]).Contains(7)
+            && !MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1], new[] { Hex("00070000") }).Contains(7),
+            "a sector a button being saved points to isn't free");
         // The kinds' bodies (PeriHub's steps, docs/macros-plan.md), and the model's list in settings.txt: G HUB's tap of A added once,
         // named by what it presses, and the Bindings view naming macros by the list.
         var keyDownA = Hex("430004"); var keyUpA = Hex("440004");
@@ -826,13 +830,13 @@ static class SelfTest
         macroList.Delete(1);
         macroList.Delete(2);
         // An empty macro (FF alone) and one of 3 bytes are as long as a pointer once 00 is put before them: their bindings have a
-        // header, are placed, and a binding left unplaced isn't saved (a G Pro Wireless got 00 FF 00 00, 2026-12-13).
+        // header, are placed, and a binding left unplaced isn't saved (a G Pro Wireless got 00 FF 00 00, 2026-12-13). Each starts at an even offset.
         var shortMacros = new[] { Macros.NewBinding(Hex("FF")), Macros.NewBinding(Hex("2001FF")) };
         var shortSectors = Macros.Place(shortMacros, new[] { 9 }, 255);
         var unplaced = Bindings.Copy(proState.Buttons);
         unplaced[3] = Hex("00FF");
         Check(shortMacros[0].SequenceEqual(Hex("00090000")) && shortMacros[1].SequenceEqual(Hex("00090002"))
-            && shortSectors[9].Take(4).SequenceEqual(Hex("FF2001FF"))
+            && shortSectors[9].Take(5).SequenceEqual(Hex("FFFF2001FF"))
             && Refused(() => MouseProtocol.Build(proWireless.Sectors[1], new MouseSettings { Buttons = unplaced }, 0)),
             "a short new macro is placed like a long one, and a button that isn't 4 bytes isn't saved");
         var g604 = new FoundDevice { WirelessId = 0x4085 };
