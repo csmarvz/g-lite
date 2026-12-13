@@ -135,12 +135,15 @@ class MousePage : DevicePage
     // Settings' sections and the rows a mouse may not have, in design units; the Bindings view's buttons, one row each.
     readonly RowLayout layout;
     readonly RoundedBox sensitivity, clicks, lighting, power, buttonsBox;
-    readonly int stageRow, shiftRow, shiftDpiRow, rateRow, invertRow, noteRow, effectRowY, ledRow, colorRow, brightRow, speedRow, startupRow, demoRow, shutdownRow;
-    readonly RowText stageText, shiftText, shiftDpiText, rateText, effectText, colorText, brightText, speedText, sleepText, powerOffText;
+    readonly int stageRow, stageSliderRow, dpiRow, shiftDpiRow, rateRow, invertRow, noteRow, effectRowY, ledRow, colorRow, brightRow, speedRow, startupRow, demoRow, shutdownRow;
+    readonly RowText stageText, shiftDpiText, rateText, effectText, colorText, brightText, speedText, sleepText, powerOffText;
     // The SUPERSTRIKE's left and right click (State.AnalogButtons): which the rows set, 0 both, 1 left, 2 right, and a row per setting.
     int clickTarget;
     readonly SegmentedPicker clickButtons, actuations, rapidTriggers, haptics;
     readonly Label buttonsHeading;
+    // While a stage is edited: a click elsewhere ends it.
+    ReleasedOutside editClicks;
+    const int StageSliderHeight = 28, DpiLabelWidth = 44;
     const int PictureHeight = 168, PickerWidth = 336, NotePadding = 14;
     const string UnsupportedLight = "G-Lite can't set this mouse's lighting yet.";
     readonly ButtonRows buttonRows;
@@ -155,8 +158,8 @@ class MousePage : DevicePage
     // The profile whose edits a save found the mouse taken for (TakenSinceRead), else -1.
     int editsSector = -1;
 
-    readonly Label speedValue, brightValue, dpiValue, shiftDpiValue;
-    readonly SegmentedPicker stages, shiftStages, rates, profilePicker, ledPicker;
+    readonly Label speedValue, brightValue, dpiValue, shiftDpiValue, lowestDpi, highestDpi;
+    readonly SegmentedPicker stages, rates, profilePicker, ledPicker;
     // Each LED: the LED the colour row edits, by its place in the state's Leds.
     int pickedLed;
     readonly Dropdown effects, sleeps, powerOffs;
@@ -165,7 +168,7 @@ class MousePage : DevicePage
     static readonly int[] SleepTimes = { MouseProtocol.DefaultTimeout, 30, 60, 120, 300, 600, 900, 1800 },
         PowerOffTimes = { MouseProtocol.DefaultTimeout, 300, 600, 1800, 3600, 7200, 14400 };
     readonly ColorRow colors;
-    readonly Slider speed, bright, dpi, shiftDpi;
+    readonly Slider speed, bright, dpi, stageSlider, shiftDpi;
     readonly MousePicture picture;
     readonly FlatButton saveButton, backupsButton;
     Backups.Entry fix;
@@ -190,7 +193,7 @@ class MousePage : DevicePage
         Label heading;
         sensitivity = layout.Section("Sensitivity", out heading);
         stageRow = layout.Row(sensitivity);
-        stageText = Rows.Row(sensitivity, stageRow, "DPI stage", "");
+        stageText = Rows.Row(sensitivity, stageRow, "DPI", "");
         stages = Rows.Picker(sensitivity, stageRow, "DPI stage", new string[0], PickerWidth);
         // A stage keeps its edit when another is picked (MouseSettings.StageDpis), until it's saved or reverted.
         stages.Picked += index =>
@@ -199,42 +202,43 @@ class MousePage : DevicePage
             current.Dpi = current.StageDpi(index, state.Stages[index]);
             Changed(true);
         };
-        int dpiRow = layout.Row(sensitivity);
+        // The picked stage pressed again: its DPI in a box, and the slider in a row below it.
+        stages.PickedAgain += index => EditStage();
+        stages.Typed += text =>
+        {
+            int typed;
+            if (state != null && int.TryParse(text, out typed)) SetDpi(state.Dpis[Nearest(state.Dpis, typed)], true);
+            stages.ShowEdit(current.Dpi.ToString());
+        };
+        stages.Stepped += step =>
+        {
+            if (state == null) return;
+            int at = Nearest(state.Dpis, current.Dpi) + step;
+            if (at >= 0 && at < state.Dpis.Length) SetDpi(state.Dpis[at], false);
+        };
+        stages.EditEnded += () =>
+        {
+            StopEditClicks();
+            if (!loading) RefreshControls();
+        };
+        stages.MenuAsked += ShowStageMenu;
+        stageSliderRow = layout.Row(sensitivity, StageSliderHeight);
+        int sliderLeft = Rows.Width - PickerWidth;
+        lowestDpi = DpiLabel(sliderLeft, ContentAlignment.MiddleLeft);
+        highestDpi = DpiLabel(Rows.Width - DpiLabelWidth, ContentAlignment.MiddleRight);
+        stageSlider = Ui.Add(sensitivity, new Slider { AccessibleName = "DPI" }, sliderLeft + DpiLabelWidth, stageSliderRow,
+            PickerWidth - 2 * DpiLabelWidth, Rows.SliderHeight);
+        WatchDpi(stageSlider);
+        // A mouse without stages G-Lite can edit has its DPI in a row of its own.
+        dpiRow = layout.Row(sensitivity);
         Rows.Row(sensitivity, dpiRow, "DPI", "");
         dpi = Rows.Slider(sensitivity, dpiRow, "DPI", out dpiValue);
-        dpi.Step = 1;
-        // DPI always applies: off only on a read-only mouse, which shows its value.
-        dpi.ZeroWhenOff = false;
-        // Sent when the slider is let go, not while it's dragged: the pointer's speed would change under the hand moving it. Only the
-        // value beside it follows the drag; the rest of the screen, which made the drag stutter when redrawn on each move, then.
-        dpi.Changed += (s, e) =>
-        {
-            if (loading || state == null || state.Dpis.Length == 0) return;
-            current.Dpi = state.Dpis[dpi.Value];
-            if (current.StageDpis != null && current.Stage >= 0 && current.Stage < current.StageDpis.Length && state.Writable)
-                current.StageDpis[current.Stage] = current.Dpi;
-            if (!dpi.Dragging) { Changed(false); return; }
-            // A read landing mid-drag (after a save, the mouse's own DPI button) is dropped, as Changed does.
-            if (!dpiDragged) sequence++;
-            dpiDragged = true;
-            debounce.Stop();
-            dpiValue.Text = current.Dpi.ToString();
-        };
-        dpi.Released += (s, e) =>
-        {
-            if (!dpiDragged) return;
-            dpiDragged = false;
-            Changed(true);
-        };
-        // DPI shift: a stage on HID++ mice; a DPI on the G300 and G600 (State.ShiftDpi), its lowest position Off. Not live: the mouse
-        // runs it from its profile.
-        shiftRow = layout.Row(sensitivity);
-        shiftText = Rows.Row(sensitivity, shiftRow, "DPI shift", "");
-        shiftStages = Rows.Picker(sensitivity, shiftRow, "DPI shift", new string[0], PickerWidth);
-        shiftStages.Picked += index => { current.ShiftStage = index; Changed(true); };
+        WatchDpi(dpi);
+        // DPI shift: a stage on HID++ mice, marked in the stages (ShowStageMenu); a DPI on the G300 and G600 (State.ShiftDpi), its
+        // lowest position Off. Not live: the mouse runs it from its profile.
         shiftDpiRow = layout.Row(sensitivity);
-        shiftDpiText = Rows.Row(sensitivity, shiftDpiRow, "DPI shift", "");
-        shiftDpi = Rows.Slider(sensitivity, shiftDpiRow, "DPI shift", out shiftDpiValue);
+        shiftDpiText = Rows.Row(sensitivity, shiftDpiRow, "DPI Shift", "");
+        shiftDpi = Rows.Slider(sensitivity, shiftDpiRow, "DPI Shift", out shiftDpiValue);
         shiftDpi.Step = 1;
         shiftDpi.ZeroWhenOff = false;
         shiftDpi.Changed += (s, e) =>
@@ -505,8 +509,15 @@ class MousePage : DevicePage
         bool hasStages = ready && state.Stages.Length > 0;
         // Before the mouse is read every row it may have shows, but Invert scrolling, which few have.
         bool unsupported = ready && !lit && found.Has(0x8071), lightRows = !ready || lit;
+        int stage = !hasStages ? -1
+            : !state.Writable ? Array.IndexOf(state.Stages, current.Dpi)
+            : current.Stage >= 0 && current.Stage < state.Stages.Length ? current.Stage
+            : -1;
+        bool editsStage = live && CanEditStage;
+        if (stages.Editing && (!editsStage || stages.Index != stage)) stages.EndEdit(false);
         layout.ShowRow(sensitivity, stageRow, !ready || hasStages);
-        layout.ShowRow(sensitivity, shiftRow, !ready || (hasStages && state.ShiftStage >= 0 && current.ShiftStage >= 0));
+        layout.ShowRow(sensitivity, stageSliderRow, stages.Editing);
+        layout.ShowRow(sensitivity, dpiRow, ready && !editsStage);
         layout.ShowRow(sensitivity, shiftDpiRow, ready && state.ShiftDpi >= 0 && current.ShiftDpi >= 0);
         layout.ShowRow(sensitivity, rateRow, !ready || state.Rates.Length > 0);
         layout.ShowRow(sensitivity, invertRow, ready && state.CanInvert);
@@ -576,10 +587,6 @@ class MousePage : DevicePage
         speedValue.Text = hasSpeed ? speed.Value + "%" : "";
         speed.Invalidate();
 
-        int stage = !hasStages ? -1
-            : !state.Writable ? Array.IndexOf(state.Stages, current.Dpi)
-            : current.Stage >= 0 && current.Stage < state.Stages.Length ? current.Stage
-            : -1;
         var view = hasStages ? (int[])state.Stages.Clone() : new int[0];
         if (hasStages && state.Writable) view = view.Select((saved, index) => current.StageDpi(index, saved)).ToArray();
         if (stage >= 0 && state.Writable) view[stage] = current.Dpi;
@@ -587,10 +594,17 @@ class MousePage : DevicePage
         stages.Enabled = hasStages && live;
         stages.Index = stage;
         stageText.Enable(hasStages);
-        dpi.Enabled = live && state.Dpis.Length > 0;
-        dpi.Max = Math.Max(1, ready ? state.Dpis.Length - 1 : 1);
-        dpi.Value = ready && state.Dpis.Length > 0 ? Nearest(state.Dpis, current.Dpi) : 0;
-        dpi.Invalidate();
+        stages.PickedTip = editsStage ? "Click to edit" : null;
+        stages.ShowEdit(current.Dpi.ToString());
+        foreach (var slider in new[] { dpi, stageSlider })
+        {
+            slider.Enabled = live && state.Dpis.Length > 0;
+            slider.Max = Math.Max(1, ready ? state.Dpis.Length - 1 : 1);
+            slider.Value = ready && state.Dpis.Length > 0 ? Nearest(state.Dpis, current.Dpi) : 0;
+            slider.Invalidate();
+        }
+        lowestDpi.Text = ready && state.Dpis.Length > 0 ? state.Dpis.First().ToString() : "";
+        highestDpi.Text = ready && state.Dpis.Length > 0 ? state.Dpis.Last().ToString() : "";
         dpiValue.Text = ready ? current.Dpi.ToString() : "";
         ShowShift(ready, live, view);
         bool rateOn = live && state.Rates.Length > 0 && (!state.Onboard || state.Savable);
@@ -636,19 +650,114 @@ class MousePage : DevicePage
         loading = false;
     }
 
-    // Only saved: changed only where Save to mouse can write it, as the hint says. Shown whatever the buttons do.
+    // The picked stage, where an edit is kept on it: a mouse G-Lite saves to.
+    bool CanEditStage
+    {
+        get
+        {
+            return state != null && !state.ReadOnly && state.Writable && state.Dpis.Length > 0
+                && current.Stage >= 0 && current.Stage < state.Stages.Length;
+        }
+    }
+
+    void EditStage()
+    {
+        if (loading || stages.Editing || !CanEditStage) return;
+        stages.BeginEdit(current.Dpi.ToString());
+        editClicks = new ReleasedOutside(() => BeginInvoke((Action)(() => stages.EndEdit(true))), stages, stageSlider);
+        Application.AddMessageFilter(editClicks);
+        RefreshControls();
+    }
+
+    void StopEditClicks()
+    {
+        if (editClicks != null) Application.RemoveMessageFilter(editClicks);
+        editClicks = null;
+    }
+
+    void SetDpi(int value, bool now)
+    {
+        TakeDpi(value);
+        Changed(now);
+    }
+
+    // The DPI shown now, and the picked stage's.
+    void TakeDpi(int value)
+    {
+        current.Dpi = value;
+        if (current.StageDpis != null && current.Stage >= 0 && current.Stage < current.StageDpis.Length && state.Writable)
+            current.StageDpis[current.Stage] = value;
+    }
+
+    Label DpiLabel(int left, ContentAlignment align)
+    {
+        var label = Ui.Text(sensitivity, "", left, stageSliderRow, () => Theme.Dim, 9f);
+        label.AutoSize = false;
+        label.Size = new Size(DpiLabelWidth, Rows.SliderHeight);
+        label.TextAlign = align;
+        return label;
+    }
+
+    void WatchDpi(Slider slider)
+    {
+        slider.Step = 1;
+        // DPI always applies: off only on a read-only mouse, which shows its value.
+        slider.ZeroWhenOff = false;
+        // Sent when the slider is let go, not while it's dragged: the pointer's speed would change under the hand moving it. Only the
+        // value beside it follows the drag; the rest of the screen, which made the drag stutter when redrawn on each move, then.
+        slider.Changed += (s, e) =>
+        {
+            if (loading || state == null || state.Dpis.Length == 0) return;
+            TakeDpi(state.Dpis[slider.Value]);
+            if (!slider.Dragging) { Changed(false); return; }
+            // A read landing mid-drag (after a save, the mouse's own DPI button) is dropped, as Changed does.
+            if (!dpiDragged) sequence++;
+            dpiDragged = true;
+            debounce.Stop();
+            dpiValue.Text = current.Dpi.ToString();
+            stages.ShowEdit(current.Dpi.ToString());
+        };
+        slider.Released += (s, e) =>
+        {
+            if (!dpiDragged) return;
+            dpiDragged = false;
+            Changed(true);
+        };
+    }
+
+    bool CanShift
+    {
+        get { return state != null && !state.ReadOnly && state.Savable && state.ShiftStage >= 0 && current.ShiftStage >= 0; }
+    }
+
+    void ShowStageMenu(int index)
+    {
+        if (loading || !CanShift || index >= state.Stages.Length) return;
+        var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
+        menu.BackColor = Theme.Card;
+        menu.ForeColor = Theme.Text;
+        menu.Items.Add(new ToolStripMenuItem("Assign DPI Shift", null, (s, e) =>
+        {
+            if (!CanShift || index >= state.Stages.Length) return;
+            current.ShiftStage = index;
+            Changed(true);
+        }) { Enabled = index != current.ShiftStage });
+        menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+        if (Ui.Popped != null) { Ui.Popped(menu); return; }
+        var segment = stages.SegmentBounds(index);
+        menu.Show(stages, new Point(segment.Left, stages.Height + (int)(2 * Ui.DpiScale)));
+    }
+
+    // Only saved: changed only where Save to mouse can write it; the status line then says it waits for the save.
     void ShowShift(bool ready, bool live, int[] stageDpis)
     {
-        bool hasStage = ready && state.ShiftStage >= 0 && current.ShiftStage >= 0 && stageDpis.Length > 0;
+        bool hasStage = ready && state.ShiftStage >= 0 && current.ShiftStage >= 0 && current.ShiftStage < stageDpis.Length;
         bool hasDpi = ready && state.ShiftDpi >= 0 && current.ShiftDpi >= 0;
         bool editable = live && state.Savable;
         string hint = editable ? "Must be saved to take effect" : "";
-        shiftStages.Items = hasStage ? stageDpis.Select(stageDpi => stageDpi.ToString()).ToArray() : new[] { "–" };
-        shiftStages.Index = hasStage && current.ShiftStage < stageDpis.Length ? current.ShiftStage : -1;
-        shiftStages.Enabled = hasStage && editable;
-        shiftStages.Invalidate();
-        shiftText.Enable(hasStage);
-        shiftText.Hint.Text = hasStage ? hint : "";
+        stages.Marked = hasStage ? current.ShiftStage : -1;
+        stages.AccessibleDescription = hasStage ? "DPI Shift: " + stageDpis[current.ShiftStage] : "";
+        stageText.Hint.Text = ready && CanShift && stageDpis.Length > 0 ? "Right-click to assign DPI Shift" : "";
         if (!hasDpi) return;
         shiftDpi.Max = state.ShiftDpis.Length;
         shiftDpi.Value = current.ShiftDpi == 0 ? 0 : Nearest(state.ShiftDpis, current.ShiftDpi) + 1;
@@ -774,7 +883,7 @@ class MousePage : DevicePage
         bool shift = stored != null && (current.ShiftStage != stored.ShiftStage || current.ShiftDpi != stored.ShiftDpi);
         var waiting = new List<string>();
         if (dpiWaits) waiting.Add("DPI");
-        if (shift) waiting.Add("DPI shift");
+        if (shift) waiting.Add("DPI Shift");
         if (lightingWaits) waiting.Add("lighting");
         if (timing) waiting.Add("sleep timing");
         if (buttons) waiting.Add("buttons");
@@ -1124,6 +1233,7 @@ class MousePage : DevicePage
 
     public override void Hidden()
     {
+        stages.EndEdit(true);
         ledRelease.Stop();
         ReleaseLogo();
         StopSpy();
@@ -1192,6 +1302,7 @@ class MousePage : DevicePage
         if (disposing)
         {
             watch.Dispose();
+            StopEditClicks();
             ledRelease.Stop();
             ledRelease.Dispose();
             ReleaseLogo();

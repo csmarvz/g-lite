@@ -282,8 +282,31 @@ class SegmentedPicker : DrawnControl
     }
     public int[] Off = new int[0];
     public event Action<int> Picked;
-    int index = -1, hot = -1;
+    // The picked segment pressed again (or Enter or F2 on it); without a handler, Picked as for the others.
+    public event Action<int> PickedAgain;
+    // A right click on a segment, or the menu key for the picked one.
+    public event Action<int> MenuAsked;
+    // Pointing at the picked segment, where a second press does something.
+    public string PickedTip;
+    int index = -1, hot = -1, marked = -1;
+    ToolTip tip;
+    string tipText;
 
+    // The segment with a small diamond before its label, -1 for none.
+    public int Marked
+    {
+        get { return marked; }
+        set { if (value == marked) return; marked = value; PlaceEditor(); Invalidate(); }
+    }
+
+    // The picked segment as a number box (BeginEdit). Typed has the text once it's entered or left, Stepped the up and down keys.
+    public event Action<string> Typed;
+    public event Action<int> Stepped;
+    public event Action EditEnded;
+    public bool Editing { get; private set; }
+    TextBox editor;
+    // The text ShowEdit set last: only another one is typed.
+    string editShown;
 
     readonly Timer later = new Timer { Interval = 250 };
 
@@ -298,8 +321,107 @@ class SegmentedPicker : DrawnControl
     public void Pick(int i)
     {
         if (!Enabled || !Visible || Off.Contains(i)) throw new InvalidOperationException(AccessibleName + " can't be changed now");
+        PickOrAgain(i);
+    }
+
+    // A right click on segment i, as the traces make one.
+    public void AskMenu(int i)
+    {
+        if (!Enabled || !Visible || MenuAsked == null) throw new InvalidOperationException(AccessibleName + " has no menu now");
+        MenuAsked(i);
+    }
+
+    void PickOrAgain(int i)
+    {
+        if (i == index && PickedAgain != null) { PickedAgain(i); return; }
         Slide(i);
         if (Picked != null) Picked(i);
+    }
+
+    public Rectangle SegmentBounds(int i) { return Rectangle.Round(Cell(i)); }
+
+    public void BeginEdit(string text)
+    {
+        if (editor == null)
+        {
+            editor = new TextBox { BorderStyle = BorderStyle.None, TextAlign = HorizontalAlignment.Center, MaxLength = 5, Visible = false };
+            editor.AccessibleName = AccessibleName;
+            Ui.Style(editor, () => { editor.BackColor = Theme.Background; editor.ForeColor = Theme.Text; });
+            editor.KeyPress += (s, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar);
+            editor.KeyDown += (s, e) =>
+            {
+                int step = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0;
+                if (step == 0 && e.KeyCode != Keys.Enter && e.KeyCode != Keys.Escape) return;
+                e.Handled = e.SuppressKeyPress = true;
+                if (step != 0) { CommitEdit(); if (Stepped != null) Stepped(step); }
+                else EndEdit(e.KeyCode == Keys.Enter);
+            };
+            // Tab leaves the box: the edit ends, and the focus goes on from the picker.
+            editor.PreviewKeyDown += (s, e) => { if (e.KeyCode == Keys.Tab) EndEdit(true); };
+            editor.LostFocus += (s, e) => { if (!Disposing && !IsDisposed) CommitEdit(); };
+            // In place of the box's own menu: the segment's.
+            editor.ContextMenuStrip = new ContextMenuStrip();
+            editor.ContextMenuStrip.Opening += (s, e) => { e.Cancel = true; if (MenuAsked != null) MenuAsked(index); };
+            Controls.Add(editor);
+        }
+        Editing = true;
+        ShowEdit(text);
+        PlaceEditor();
+        ShowTip();
+        editor.Visible = true;
+        editor.Focus();
+        editor.SelectAll();
+        Invalidate();
+    }
+
+    // The value now, unless it's the one shown already: a refresh leaves what's being typed.
+    public void ShowEdit(string text)
+    {
+        if (!Editing || text == editShown) return;
+        editShown = text;
+        editor.Text = text;
+    }
+
+    void CommitEdit()
+    {
+        if (!Editing || editor.Text == editShown) return;
+        string text = editor.Text;
+        editShown = null;
+        if (Typed != null) Typed(text);
+    }
+
+    public void EndEdit(bool commit)
+    {
+        if (!Editing) return;
+        if (commit) CommitEdit();
+        bool focused = editor.Focused;
+        Editing = false;
+        editShown = null;
+        if (focused) Focus();
+        editor.Visible = false;
+        Invalidate();
+        if (EditEnded != null) EditEnded();
+    }
+
+    void PlaceEditor()
+    {
+        if (!Editing || index < 0) return;
+        var cell = Cell(index);
+        int left = (int)((marked == index ? 14 : 4) * DpiScale);
+        editor.Font = Ui.Get(9.4f, Ui.Semibold);
+        editor.Width = (int)(cell.Width - left - 4 * DpiScale);
+        editor.Location = new Point((int)cell.X + left, (Height - editor.Height) / 2);
+    }
+
+    protected override void OnResize(EventArgs e) { base.OnResize(e); PlaceEditor(); }
+
+    void ShowTip()
+    {
+        string text = PickedTip != null && Enabled && !Editing && hot >= 0 && hot == index ? PickedTip : null;
+        if (text == tipText) return;
+        tipText = text;
+        if (tip == null) tip = new ToolTip();
+        tip.SetToolTip(this, text);
     }
 
     protected override bool Clicks { get { return false; } }
@@ -313,6 +435,8 @@ class SegmentedPicker : DrawnControl
     void Slide(int i)
     {
         if (i == index) return;
+        // The box is on the segment left: its value goes to that one.
+        EndEdit(true);
         bool had = index >= 0;
         index = i;
         if (had) Glide(i, 160); else SetValueWithoutAnimation(i);
@@ -322,6 +446,20 @@ class SegmentedPicker : DrawnControl
     {
         base.OnKeyDown(e);
         if (!Enabled || Items.Length == 0) return;
+        if (index >= 0 && PickedAgain != null && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.F2))
+        {
+            e.Handled = e.SuppressKeyPress = true;
+            // An arrow's pick still waiting comes first.
+            if (later.Enabled) { later.Stop(); if (Picked != null) Picked(index); }
+            PickedAgain(index);
+            return;
+        }
+        if (index >= 0 && MenuAsked != null && (e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift)))
+        {
+            e.Handled = e.SuppressKeyPress = true;
+            MenuAsked(index);
+            return;
+        }
         int step = e.KeyCode == Keys.Left || e.KeyCode == Keys.Up ? -1 : e.KeyCode == Keys.Right || e.KeyCode == Keys.Down ? 1 : 0;
         if (step == 0) return;
         e.Handled = true;
@@ -335,7 +473,12 @@ class SegmentedPicker : DrawnControl
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) later.Dispose();
+        if (disposing)
+        {
+            later.Dispose();
+            if (tip != null) tip.Dispose();
+            if (editor != null) editor.ContextMenuStrip.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -349,18 +492,23 @@ class SegmentedPicker : DrawnControl
     {
         int hit = Hit(e.Location);
         if (hit != hot) { hot = hit; Invalidate(); }
+        ShowTip();
         base.OnMouseMove(e);
     }
-    protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
+    protected override void OnMouseLeave(EventArgs e) { hot = -1; ShowTip(); base.OnMouseLeave(e); }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
         int hit = Hit(e.Location);
-        if (!Enabled || e.Button != MouseButtons.Left || hit < 0) return;
+        if (!Enabled || hit < 0) return;
+        if (e.Button == MouseButtons.Right && MenuAsked != null) { MenuAsked(hit); return; }
+        if (e.Button != MouseButtons.Left) return;
+        // A segment an arrow moved to and not picked yet is picked, not pressed again.
+        bool waiting = later.Enabled;
         later.Stop();
-        Slide(hit);
-        if (Picked != null) Picked(hit);
+        if (waiting && hit == index) { if (Picked != null) Picked(index); return; }
+        PickOrAgain(hit);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -369,7 +517,7 @@ class SegmentedPicker : DrawnControl
         Ui.Fill(graphics, new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 6 * DpiScale, Theme.Button, Theme.Border);
         if (hot >= 0 && hot != index && Enabled) Ui.Fill(graphics, Cell(hot), 4 * DpiScale, Theme.ButtonHover, Theme.ButtonHover);
         var fill = Enabled ? Theme.Accent : Ui.Mix(Theme.Button, Theme.Accent, 0.35);
-        if (index >= 0 && index < Items.Length) Ui.Fill(graphics, Cell(Now), 4 * DpiScale, fill, fill);
+        if (index >= 0 && index < Items.Length) Ui.Fill(graphics, Cell(Now), 4 * DpiScale, Editing ? Theme.Background : fill, fill);
         DrawFocusRing(graphics, 6 * DpiScale);
         for (int i = 0; i < Items.Length; i++)
         {
@@ -377,9 +525,41 @@ class SegmentedPicker : DrawnControl
             bool lit = Math.Abs(Now - i) < 0.5f && index >= 0;
             Color fore = lit ? Theme.OnAccent : Theme.Text;
             if (!Enabled || Off.Contains(i)) fore = Ui.Mix(lit ? fill : Theme.Button, fore, lit ? 0.7 : 0.45);
-            Ui.Draw(graphics, Items[i], Ui.Get(9.4f, lit ? Ui.Semibold : Ui.Regular), cell, fore,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            bool edited = Editing && i == index;
+            var font = Ui.Get(9.4f, lit ? Ui.Semibold : Ui.Regular);
+            if (i == marked)
+            {
+                float half = 4 * DpiScale, gap = 5 * DpiScale, middle = Height / 2f;
+                float textWidth = TextRenderer.MeasureText(graphics, Items[i], font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                float x = edited ? cell.X + 6 * DpiScale : Math.Max(cell.X + 2 * DpiScale, cell.X + (cell.Width - textWidth - gap - 2 * half) / 2);
+                using (var brush = new SolidBrush(edited ? Theme.Text : fore))
+                    graphics.FillPolygon(brush, new[] { new PointF(x + half, middle - half), new PointF(x + 2 * half, middle),
+                        new PointF(x + half, middle + half), new PointF(x, middle) });
+                cell = new RectangleF(x + 2 * half + gap, cell.Y, cell.Right - x - 2 * half - gap, cell.Height);
+            }
+            if (edited) continue;
+            Ui.Draw(graphics, Items[i], font, cell, fore,
+                (i == marked ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
+    }
+}
+
+// Calls released once the left button, pressed outside the areas, is let go: closing a row on the press would move what's under the
+// pointer before its click ends. A press on the window's frame sends no release here, so it counts at once.
+sealed class ReleasedOutside : IMessageFilter
+{
+    readonly Control[] inside;
+    readonly Action released;
+    bool pressed;
+
+    public ReleasedOutside(Action onRelease, params Control[] areas) { released = onRelease; inside = areas; }
+
+    public bool PreFilterMessage(ref Message message)
+    {
+        if (message.Msg == 0x201)
+            pressed = !inside.Any(area => area.Visible && area.RectangleToScreen(area.ClientRectangle).Contains(Control.MousePosition));
+        else if (message.Msg == 0xA1 || (message.Msg == 0x202 && pressed)) { pressed = false; released(); }
+        return false;
     }
 }
 

@@ -176,7 +176,7 @@ class G300Mouse : IMouse
             int units = want.ShiftDpi / DpiUnit;
             if (want.ShiftDpi == 0) built[ShiftAt] = (byte)(old[ShiftAt] | ShiftOff);
             else if (units < 1 || units > MaxUnits || units * DpiUnit != want.ShiftDpi)
-                throw new RefusedException("The G300's DPI shift takes 250 to 2500 DPI in steps of 250");
+                throw new RefusedException("The G300's DPI Shift takes 250 to 2500 DPI in steps of 250");
             else built[ShiftAt] = (byte)(old[ShiftAt] & ~(ShiftOff | 0x0F) | units);
         }
         if (want.Buttons != null)
