@@ -319,7 +319,8 @@ class SegmentedPicker : DrawnControl
     public SegmentedPicker()
     {
         AccessibleRole = AccessibleRole.PageTabList;
-        later.Tick += (s, e) => { later.Stop(); if (Picked != null) Picked(index); };
+        // A pick waiting on an arrow key is dropped if the picker is turned off meanwhile.
+        later.Tick += (s, e) => { later.Stop(); if (Enabled && Picked != null) Picked(index); };
     }
 
     public int Index { get { return index; } set { if (value == index) return; index = value; SetValueWithoutAnimation(value); } }

@@ -422,14 +422,6 @@ class MacrosView : Control
         if (picked == kind) return;
         forever = false;
         toRelease = false;
-        // A Sequence's second part joins the first when it's no longer one.
-        if (kind == Macros.Kind.Sequence)
-        {
-            if (!standard && press.Count > 0 && release.Count > 0 && press[press.Count - 1][0] != 0x40 && release[0][0] != 0x40)
-                press.Add(DelayStep(standardDelay));
-            press.AddRange(release);
-            release.Clear();
-        }
         kind = picked;
         Store();
         ShowSteps();
@@ -671,6 +663,8 @@ class MacrosView : Control
         if (body == null) return;
         // An empty macro does nothing on a button: Bind waits for a step.
         bindButton.Enabled = press.Count + release.Count > 0;
+        // The type is picked while the macro is empty: its steps aren't moved from one type's parts to another's.
+        kindPicker.Enabled = !bindButton.Enabled;
         ShowDelete();
         if (!bindButton.Enabled) bindPanel.Visible = false;
         // Revert: on once the macro differs from what it was when picked.
