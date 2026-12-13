@@ -88,7 +88,6 @@ class MacrosView : Control
         Ui.Style(this, () => BackColor = Theme.Background);
         var bottom = AnchorStyles.Bottom | AnchorStyles.Left;
         var tall = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
-        var across = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         var right = AnchorStyles.Top | AnchorStyles.Right;
 
         Ui.Text(this, "ONBOARD MACROS", 20, 15, () => Theme.Dim, 8.25f, Ui.Semibold);
@@ -106,12 +105,12 @@ class MacrosView : Control
 
         nameLabel = Ui.Text(this, "Name", 248, 20, () => Theme.Text, 9.75f);
         nameField = Ui.Add(this, new TextField { AccessibleName = "Name" }, 296, 12, 340, 32);
-        // The name and the type stretch with the view, the hint staying under the type.
-        nameField.Anchor = across;
+        // The name and the type keep their size at the right, as the rows under them, the hint staying under the type.
+        nameField.Anchor = right;
         nameField.Box.TextChanged += (s, e) => { if (showing) Store(); };
         typeLabel = Ui.Text(this, "Type", 248, 62, () => Theme.Text, 9.75f);
         kindPicker = Ui.Add(this, new SegmentedPicker { Items = Macros.KindNames.Take(3).ToArray(), AccessibleName = "Type" }, 296, 54, 340, 32);
-        kindPicker.Anchor = across;
+        kindPicker.Anchor = right;
         kindPicker.Picked += index => SetKind((Macros.Kind)index);
 
         // The type's hint (or the capture's) under the picker, one line.
@@ -119,7 +118,7 @@ class MacrosView : Control
         hint.AutoSize = false;
         hint.AutoEllipsis = true;
         hint.Size = new Size(340, 18);
-        hint.Anchor = across;
+        hint.Anchor = right;
 
         standardLabel = Ui.Text(this, "Use standard delays", 248, 124, () => Theme.Text, 9.75f);
         standardToggle = Ui.Add(this, new Toggle { AccessibleName = "Use standard delays" }, 596, 126, 40, 22);
@@ -147,7 +146,7 @@ class MacrosView : Control
         steps = Ui.Add(this, new StepList { AccessibleName = "Steps" }, 248, 291, 388, 310);
         steps.Anchor = tall | AnchorStyles.Right;
         steps.Removed += Remove;
-        steps.Moved += Move;
+        steps.Moved += MoveSteps;
         steps.DelayChanged += (step, milliseconds) => { step[1] = (byte)(milliseconds >> 8); step[2] = (byte)milliseconds; Store(); ShowSteps(); };
         steps.Captured += Captured;
         steps.PartPicked += released => PickPart(released);
@@ -625,7 +624,7 @@ class MacrosView : Control
     }
 
     // A row dragged: its steps taken out and put back before the steps of another row (null: at the end of the part).
-    void Move(List<byte[]> moved, bool toReleased, byte[] before)
+    void MoveSteps(List<byte[]> moved, bool toReleased, byte[] before)
     {
         press = press.Where(step => !moved.Contains(step)).ToList();
         release = release.Where(step => !moved.Contains(step)).ToList();
