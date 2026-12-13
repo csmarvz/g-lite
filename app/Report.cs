@@ -214,7 +214,8 @@ static class Report
     public static string PlainHidReport(FoundDevice found, string screen)
     {
         var text = new StringBuilder();
-        WriteHeader(text, found, screen, () => "–");
+        // The scan reads the A50 X's and the PRO X 2's battery; the other plain HID devices have none.
+        WriteHeader(text, found, screen, () => found.Battery < 0 ? "–" : found.Battery + "%" + (found.Charging ? ", charging" : ""));
         var pid = Regex.Match(found.Path ?? "", @"PID_([0-9A-F]{4})", RegexOptions.IgnoreCase).Groups[1].Value;
         foreach (var id in Devices.PlainIds(pid))
         {

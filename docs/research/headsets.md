@@ -23,7 +23,7 @@ Rows are individual implementations. Some implementations group retail products 
 
 - **Classic HID++**: G533, G535, G633/G635/G733/G933/G935 and the PRO family variants in the table. Discover the feature indexes rather than transplant the hardcoded indexes from HeadsetControl. G-Lite already does runtime resolution.
 - **G930**: a separate legacy implementation over page FF00/usage 1; it cannot be routed solely by G-Lite's current headset feature predicate.
-- **Centurion PRO X 2, PID 0AF7**: 64-byte frames on FFA0/usage 1, prefix 51. HeadsetControl implements battery, sidetone, auto-off and EQ. Keep separate from 0AFB/0AFC HID++ variants.
+- **Centurion PRO X 2, PID 0AF7**: 64-byte frames on FFA0/usage 1, prefix 51. HeadsetControl implements battery, sidetone, auto-off and EQ. Keep separate from 0AFB/0AFC HID++ variants. G-Lite's notes and screen: [prox2.md](prox2.md).
 - **Centurion G522, PID 0B18 receiver**: prefix 50 23; dynamic feature discovery through the bridge. OpenRGB and Solaar additionally identify 0B19 wired. HeadsetControl's declaration only lists 0B18, so its capabilities are not independent proof for 0B19.
 - **ASTRO A50 Gen 5, 046D:0B1C**: report 02, 64 bytes, FF32/0074, interface 8. HeadsetControl calls it neither HID++ nor Centurion, but its frames are the A50 X's Centurion ones at fixed indexes ([a50x.md](a50x.md#other-sources)). The reference documents battery, game/chat mix, sidetone, dock LED brightness, hardware volume, noise gate and parametric EQ as hardware-verified.
 - **ASTRO A50 X, 046D:0B0B**: the same interface as the Gen 5 (FF32/0074, MI_08, report 02), with Centurion's framing and feature ids: [a50x.md](a50x.md).

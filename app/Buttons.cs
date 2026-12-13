@@ -25,7 +25,7 @@ static class Bindings
         new ButtonAction("Left click", "80010001"), new ButtonAction("Right click", "80010002"), new ButtonAction("Middle click", "80010004"),
         new ButtonAction("Back", "80010008"), new ButtonAction("Forward", "80010010"),
         new ButtonAction("DPI up", "90030000"), new ButtonAction("DPI down", "90040000"),
-        new ButtonAction("DPI cycle", "90050000"), new ButtonAction("DPI shift", "90070000"),
+        new ButtonAction("DPI cycle", "90050000"), new ButtonAction("DPI Shift", "90070000"),
         new ButtonAction("Scroll left", "90010000"), new ButtonAction("Scroll right", "90020000"),
         new ButtonAction("Next profile", "90080000"), new ButtonAction("Previous profile", "90090000"),
         // Next profile stops at the last profile on a G Pro Wireless (tried 2026-11-28); this one goes round, as the G502's profile button does.

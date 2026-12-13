@@ -1,5 +1,7 @@
 # Macros: plan
 
+**Work happens on the `macros` branch.** Steps 1 and 2 (`app/Macros.cs`, the self-test checks and traces, the G Pro Wireless report of 2026-12-11) are there, not on main, until step 3 makes writing macros safe to release (backups with the macros' sectors, presets without them, the Macros view in place of Macro…).
+
 Make macros, record them and save them to a button or a G key, in the device's onboard memory. Today a macro a device already holds shows as Macro (`Bindings.Describe`, `app/Buttons.cs`) and is kept byte for byte; none can be made or changed. Gathered 2026-12-10. The format facts are in [G815-G915.md](G815-G915.md) ("Macros"), [research/more-references.md](research/more-references.md) ("0x8100 macros") and [G9x.md](G9x.md); this file adds what people want, what other projects did, and the steps.
 
 ## How they work on the device

@@ -28,19 +28,19 @@ open
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Both Actuation point=3 Rapid trigger=2 Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Click haptics=3
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Both Actuation point=3 Rapid trigger=2 Click haptics=3 Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick Click haptics 5
   1B0C fn1  00 0C 09 14
   1B0C fn1  01 0C 09 14
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Both Actuation point=3 Rapid trigger=2 Onboard profile=P1 [Revert] [Save to P1] Click haptics=5
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Both Actuation point=3 Rapid trigger=2 Click haptics=5 Onboard profile=P1 [Revert] [Save to P1]
 pick Button Left
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=3 Rapid trigger=2 Onboard profile=P1 [Revert] [Save to P1] Click haptics=5
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=3 Rapid trigger=2 Click haptics=5 Onboard profile=P1 [Revert] [Save to P1]
 pick Actuation point 7
   1B0C fn1  00 1C 09 14
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=7 Rapid trigger=2 Onboard profile=P1 [Revert] [Save to P1] Click haptics=5
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=7 Rapid trigger=2 Click haptics=5 Onboard profile=P1 [Revert] [Save to P1]
 pick Rapid trigger Off
   1B0C fn1  00 1C 08 14
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=7 Rapid trigger=Off Onboard profile=P1 [Revert] [Save to P1] Click haptics=5
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=7 Rapid trigger=Off Click haptics=5 Onboard profile=P1 [Revert] [Save to P1]
 press Save to P1
   8100 fn2
   8100 fn5  00 01
@@ -125,7 +125,7 @@ press Save to P1
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=7 Rapid trigger=Off Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Click haptics=5
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=7 Rapid trigger=Off Click haptics=5 Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick Onboard profile P2
   8100 fn2
   8100 fn5
@@ -227,10 +227,10 @@ pick Onboard profile P2
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Click haptics=3
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Click haptics=3 Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 pick Click haptics 1
   1B0C fn1  00 14 08 04
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Onboard profile=P2 [Revert] [Save to P2] Click haptics=1
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Click haptics=1 Onboard profile=P2 [Revert] [Save to P2]
 press Save to P2
   8100 fn2
   8100 fn5  00 02
@@ -315,7 +315,7 @@ press Save to P2
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Click haptics=1
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Click haptics=1 Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 pick Onboard profile P1
   8100 fn2
   8100 fn3  00 01
@@ -351,7 +351,7 @@ pick Onboard profile P1
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=7 Rapid trigger=Off Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Click haptics=5
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=7 Rapid trigger=Off Click haptics=5 Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 menu Backups > Restore the factory profile to P1
   menu: Restore the factory profile to P1 | Restore a backup (off) | <when>, P2, 800 DPI (off) | <when>, P1, 800 DPI, first backup | Open the backups folder
   8100 fn2
@@ -456,7 +456,7 @@ menu Backups > Restore the factory profile to P1
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Restored the factory profile to P1" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Click haptics=3
+  = status "Restored the factory profile to P1" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=5 Rapid trigger=Off Click haptics=3 Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 before the save: profile 0C 09 0C 0C 09 0C, live 1C 08 14 / 0C 09 14
 after the save: profile 1C 08 14 0C 09 14, live 1C 08 14 / 0C 09 14
 after P2's save: P2 14 08 04 14 08 0C, directory 00 01 01 FF 00 02 01 FF
@@ -492,10 +492,10 @@ open
   8100 fn5
   8100 fn5  00 00 00 10
   8100 fnB
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Both Actuation point=3 Rapid trigger=2 Onboard profile=P1 [Revert] [Save to P1] Click haptics=-
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Both Actuation point=3 Rapid trigger=2 Click haptics=- Onboard profile=P1 [Revert] [Save to P1]
 pick Button Left
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=3 Rapid trigger=2 Onboard profile=P1 [Revert] [Save to P1] Click haptics=5
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=3 Rapid trigger=2 Click haptics=5 Onboard profile=P1 [Revert] [Save to P1]
 pick Actuation point 4
   1B0C fn1  00 10 09 16
-  = status "The mouse refused that click setting (HID++ error 0x02)" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=14 DPI shift=400 Report rate=1k Button=Left Actuation point=3 Rapid trigger=2 Onboard profile=P1 [Revert] [Save to P1] Click haptics=5
+  = status "The mouse refused that click setting (HID++ error 0x02)" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 400) Report rate=1k Button=Left Actuation point=3 Rapid trigger=2 Click haptics=5 Onboard profile=P1 [Revert] [Save to P1]
 live 0C 09 16 / 0C 09 0C

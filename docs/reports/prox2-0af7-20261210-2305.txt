@@ -1,0 +1,33 @@
+G-Lite device report
+G-Lite 0.1.17-beta, Windows 11 build 26200
+2026-12-10 23:05 UTC
+
+Device    PRO X 2 LIGHTSPEED
+Kind      headset
+Link      USB, USB 046D:0AF7
+Model     USB 0AF7
+Firmware  –
+Battery   –
+Screen    none, not supported yet
+Software  G HUB running
+
+collection MI_03&COL01
+usage=000C:0001 input=2 output=0 feature=0
+input buttons id=02 page=000C usage=00B6
+input buttons id=02 page=000C usage=00B5
+input buttons id=02 page=000C usage=00CD
+input buttons id=02 page=000C usage=00E2
+input buttons id=02 page=000C usage=00EA
+input buttons id=02 page=000C usage=00E9
+input buttons id=02 page=000C usage=0000
+input now=02 00
+
+collection MI_03&COL02
+usage=FF13:0001 input=62 output=62 feature=0
+input value id=07 page=FF13 usage=0000 bits=8 count=61 logical=0..255
+output value id=06 page=FF13 usage=0000 bits=8 count=61 logical=0..255
+
+collection MI_03&COL03
+usage=FFA0:0001 input=64 output=64 feature=0
+input value id=51 page=FFA0 usage=0002 bits=8 count=63 logical=0..255
+output buttons id=51 page=FFA0 usage=0001

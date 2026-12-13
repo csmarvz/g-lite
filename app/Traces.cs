@@ -96,8 +96,16 @@ class Script : IDisposable
         return picker.Items[picker.Index];
     }
 
+    // A stage's DPI slider shows once the picked stage is picked again.
+    void OpenSlider(string name)
+    {
+        if (name == "DPI" && !All<Slider>().Any(slider => slider.Visible && slider.AccessibleName == name))
+            Pick("DPI stage", Picked("DPI stage"));
+    }
+
     public void Slide(string name, int value)
     {
+        OpenSlider(name);
         Do("slide " + name + " " + value, () =>
         {
             var slider = Find<Slider>(name);
@@ -110,6 +118,7 @@ class Script : IDisposable
     // thumb grabs it, shifting the values by the grab, and they land on the nearest pixel: the state recorded says where.
     public void Drag(string name, params int[] values)
     {
+        OpenSlider(name);
         var slider = Find<Slider>(name);
         var mouse = new Func<string, int, Action>((handler, value) => () =>
         {
@@ -138,21 +147,33 @@ class Script : IDisposable
 
     public void Menu(string button, string item)
     {
-        Do("menu " + button + " > " + item, () =>
+        Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
+    }
+
+    // A right click on a picker's segment, then an item of its menu.
+    public void RightClick(string name, string segment, string item)
+    {
+        Do("right-click " + name + " " + segment + " > " + item, () =>
         {
-            ContextMenuStrip menu = null;
-            Ui.Popped = popped => menu = popped;
-            try { Find<DrawnControl>(button).Press(); }
-            finally { Ui.Popped = null; }
-            if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
-            var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
-            Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
-            var picked = items.FirstOrDefault(i => i.Text == item);
-            if (picked == null) throw new InvalidOperationException(button + " has no " + item);
-            if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
-            picked.PerformClick();
-            menu.Dispose();
+            var picker = Find<SegmentedPicker>(name);
+            PickInMenu(name + " " + segment, item, () => picker.AskMenu(Index(picker.Items.ToList(), segment, name)));
         });
+    }
+
+    void PickInMenu(string button, string item, Action open)
+    {
+        ContextMenuStrip menu = null;
+        Ui.Popped = popped => menu = popped;
+        try { open(); }
+        finally { Ui.Popped = null; }
+        if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
+        var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
+        Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
+        var picked = items.FirstOrDefault(i => i.Text == item);
+        if (picked == null) throw new InvalidOperationException(button + " has no " + item);
+        if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
+        picked.PerformClick();
+        menu.Dispose();
     }
 
     static int Index(List<string> items, string item, string name)
@@ -228,6 +249,7 @@ class Script : IDisposable
                 var picker = (SegmentedPicker)control;
                 parts.Add(control.AccessibleName + "="
                     + (picker.Index >= 0 && picker.Index < picker.Items.Length ? picker.Items[picker.Index] : "-") + disabled
+                    + (picker.Marked >= 0 && picker.Marked < picker.Items.Length ? " (marked " + picker.Items[picker.Marked] + ")" : "")
                     + (picker.Off.Length == 0
                         ? ""
                         : " (no "
@@ -1753,7 +1775,8 @@ static class Traces
     }
 
     // A G Pro Wireless (format 3): two stages edited, each keeping its edit when the other is picked and sent when picked; a preset
-    // keeps both and the picked stage, and brings them back after another change; a save writes both.
+    // keeps both and the picked stage, and brings them back after another change; a save writes both, and the DPI Shift stage
+    // assigned by a right click.
     static string Stages()
     {
         var found = new FoundDevice
@@ -1765,6 +1788,7 @@ static class Traces
         var device = new FakeMouse();
         using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
         {
+            script.RightClick("DPI stage", "800", "Assign DPI Shift");
             script.Pick("DPI stage", "800");
             script.Slide("DPI", 20);
             script.Pick("DPI stage", "3200");
@@ -1778,7 +1802,8 @@ static class Traces
             script.Pick("DPI stage", "400");
             script.Pick("G-Lite preset", "Stages");
             script.Press("Save to mouse");
-            return script.Text + "stages after the save: " + string.Join(" ", MouseProtocol.StagesOf(device.Sectors[1])) + "\n";
+            return script.Text + "stages after the save: " + string.Join(" ", MouseProtocol.StagesOf(device.Sectors[1]))
+                + ", DPI Shift: stage " + device.Sectors[1][MouseProtocol.ShiftStageAt] + "\n";
         }
     }
 
@@ -2423,6 +2448,48 @@ static class Traces
         }
     }
 
+    // The PRO X 2 LIGHTSPEED through its dongle's bridge (docs/research/prox2.md): sidetone dragged and set, Turn off after, an equalizer
+    // preset and a band dragged and sent once let go (into slot 0, then 80), a preset saved and loaded again after changes, then the
+    // headset turned off and the screen read again.
+    static string ProX2()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|prox2", Name = "PRO X 2 LIGHTSPEED", Kind = "headset", Link = "LIGHTSPEED", Index = 0xFF, Models = "USB 0AF7",
+            PlainHid = true, HasVendorCollection = true, Path = @"\\?\hid#vid_046d&pid_0af7&mi_03&col03"
+        };
+        var headset = new FakeProX2();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, headset)))
+        {
+            script.Drag("Sidetone", 55, 40);
+            script.Slide("Sidetone", 30);
+            script.Pick("Turn off after", "30 min");
+            script.Pick("Equalizer preset", "Shooter");
+            script.Drag("750 Hz", 16, 18, 20);
+            script.Do("check the headset's settings", () =>
+            {
+                // Shooter's 750 Hz is +4 dB; dragged to +8.
+                if (headset.Sidetone != 30 || headset.SleepMinutes != 30 || !headset.Gains.SequenceEqual(new[] { -1, -1, 8, 3, 2 })
+                    || !headset.SavedGains.SequenceEqual(headset.Gains))
+                    throw new InvalidOperationException(string.Format("sidetone {0}, sleep {1}, gains {2}, saved {3}", headset.Sidetone,
+                        headset.SleepMinutes, string.Join(" ", headset.Gains), string.Join(" ", headset.SavedGains)));
+            });
+            script.Menu("More preset actions", "Save as new preset…");
+            script.Type("Quiet");
+            script.Press("Save");
+            script.Pick("Equalizer preset", "Flat");
+            script.Drag("Sidetone", 30, 10);
+            script.Press("Revert changes");
+            script.Do("check the preset was sent again", () =>
+            {
+                if (headset.Sidetone != 30 || headset.Gains[2] != 8)
+                    throw new InvalidOperationException("sidetone " + headset.Sidetone + ", gains " + string.Join(" ", headset.Gains));
+            });
+            script.Do("the headset turns off and the screen is read again", () => { headset.Off = true; ((DevicePage)script.Page).Load(); });
+            return script.Text;
+        }
+    }
+
     static IEnumerable<KeyValuePair<string, Func<string>>> All()
     {
         yield return new KeyValuePair<string, Func<string>>("g515", G515);
@@ -2474,6 +2541,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("headset", Headset);
         yield return new KeyValuePair<string, Func<string>>("g733", G733);
         yield return new KeyValuePair<string, Func<string>>("a50x", A50X);
+        yield return new KeyValuePair<string, Func<string>>("prox2", ProX2);
         yield return new KeyValuePair<string, Func<string>>("yetiorb", YetiOrb);
         yield return new KeyValuePair<string, Func<string>>("yetigx", YetiGX);
         yield return new KeyValuePair<string, Func<string>>("mxmaster", MxMaster);

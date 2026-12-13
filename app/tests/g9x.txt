@@ -67,6 +67,8 @@ open
   register 83 A2  02 E8
   register 83 A2  02 F0
   register 83 A2  02 F8
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 Report rate=500 Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+pick DPI stage 800
   = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 DPI=12 Report rate=500 Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 slide DPI 30
   register 83 63

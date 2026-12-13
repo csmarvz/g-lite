@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.18")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.18")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.1.18-beta")]
+[assembly: System.Reflection.AssemblyVersion("0.1.19")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.19")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1.19-beta")]
 [assembly: System.Reflection.AssemblyTitle("G-Lite")]
 [assembly: System.Reflection.AssemblyProduct("G-Lite")]
 [assembly: System.Reflection.AssemblyCompany("g-lite.org")]
@@ -394,8 +394,8 @@ class MainWindow : Form
     {
         if (demo || (DateTime.UtcNow - batteriesRead).TotalSeconds < 5) return;
         var due = found
-            .Where(device => !device.Asleep && device.Battery >= 0 && device.Path != null && !device.Hidpp10
-                && (!device.PlainHid && device.BatteryFeature != 0 || device.IsA50X))
+            .Where(device => !device.Asleep && (device.Battery >= 0 || device.IsProX2) && device.Path != null && !device.Hidpp10
+                && (!device.PlainHid && device.BatteryFeature != 0 || device.IsA50X || device.IsProX2))
             .ToList();
         if (scanning || reading || due.Count == 0) return;
         reading = true;

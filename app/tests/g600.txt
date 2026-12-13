@@ -1,15 +1,15 @@
 open
   get feature F0
   get feature F3
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI=20 DPI shift=5 Report rate=1k Effect=Cycle Speed=74 [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI Shift=5 Report rate=1k Effect=Cycle Speed=74 [Revert (off)] [Save to mouse (off)]
 pick DPI stage 2000
-  = status "DPI changes when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=36 DPI shift=5 Report rate=1k Effect=Cycle Speed=74 [Revert] [Save to mouse]
+  = status "DPI changes when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI Shift=5 Report rate=1k Effect=Cycle Speed=74 [Revert] [Save to mouse]
 pick Report rate 500
-  = status "DPI and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=36 DPI shift=5 Report rate=500 Effect=Cycle Speed=74 [Revert] [Save to mouse]
+  = status "DPI and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI Shift=5 Report rate=500 Effect=Cycle Speed=74 [Revert] [Save to mouse]
 pick Effect Static
-  = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=36 DPI shift=5 Report rate=500 Effect=Static <Your color> Speed=74 (off) [Revert] [Save to mouse]
+  = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI Shift=5 Report rate=500 Effect=Static <Your color> Speed=74 (off) [Revert] [Save to mouse]
 press Color FFD000
-  = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=36 DPI shift=5 Report rate=500 Effect=Static <Color FFD000> Speed=74 (off) [Revert] [Save to mouse]
+  = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI Shift=5 Report rate=500 Effect=Static <Color FFD000> Speed=74 (off) [Revert] [Save to mouse]
 press Save to mouse
   get feature F3
   get feature F0
@@ -17,12 +17,12 @@ press Save to mouse
   get feature F3
   get feature F0
   get feature F3
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=36 DPI shift=5 Report rate=500 Effect=Static <Color FFD000> Speed=74 (off) [Revert (off)] [Save to mouse (off)]
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI Shift=5 Report rate=500 Effect=Static <Color FFD000> Speed=74 (off) [Revert (off)] [Save to mouse (off)]
 check mode 1 as saved: yellow, 500 Hz, the 2000 DPI level the default, the rest as it was
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI=36 DPI shift=5 Report rate=500 Effect=Static <Color FFD000> Speed=74 (off) [Revert (off)] [Save to mouse (off)]
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 DPI Shift=5 Report rate=500 Effect=Static <Color FFD000> Speed=74 (off) [Revert (off)] [Save to mouse (off)]
 mode 3 picked on the mouse, then the screen loads again
   get feature F0
   get feature F5
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI=20 DPI shift=5 Report rate=1k Effect=Breathe <Your color> Speed=84 [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI Shift=5 Report rate=1k Effect=Breathe <Your color> Speed=84 [Revert (off)] [Save to mouse (off)]
 pick View Bindings
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click (no Macro…) Right button=Right click (no Macro…) Wheel click=Middle click (no Macro…) Wheel tilt left=Back (no Macro…) Wheel tilt right=Forward (no Macro…) Ring finger (G6)=DPI shift (no Macro…) G7=DPI cycle (no Macro…) G8=Cycle profile (no Macro…) [Revert (off)] [Save to mouse (off)] G9=1 (no Macro…) G10=2 (no Macro…) G11=3 (no Macro…) G12=4 (no Macro…) G13=5 (no Macro…) G14=6 (no Macro…) G15=DPI up (no Macro…) G16=Default DPI (no Macro…) G17=Forward (no Macro…) G18=DPI down (no Macro…) G19=E (no Macro…) G20=Back (no Macro…)
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click (no Macro…) Right button=Right click (no Macro…) Wheel click=Middle click (no Macro…) Wheel tilt left=Back (no Macro…) Wheel tilt right=Forward (no Macro…) Ring finger (G6)=DPI Shift (no Macro…) G7=DPI cycle (no Macro…) G8=Cycle profile (no Macro…) [Revert (off)] [Save to mouse (off)] G9=1 (no Macro…) G10=2 (no Macro…) G11=3 (no Macro…) G12=4 (no Macro…) G13=5 (no Macro…) G14=6 (no Macro…) G15=DPI up (no Macro…) G16=Default DPI (no Macro…) G17=Forward (no Macro…) G18=DPI down (no Macro…) G19=E (no Macro…) G20=Back (no Macro…)

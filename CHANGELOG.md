@@ -4,6 +4,21 @@
 
 ### Changed
 
+- Mice: the DPI stages, their DPI and DPI Shift share one row, **DPI**. Click the stage in use again to type its DPI (the up and down keys change it by a step) or set it with the slider that opens below. Right-click a stage to assign DPI Shift to it; a diamond marks the one that has it. A mouse without stages G-Lite can edit keeps its DPI slider, and the G300 and G600 their DPI Shift slider.
+
+### Fixed
+
+- Mice with two lights on 0x8070 (the G502 HERO, G502 LIGHTSPEED, G502 Proteus Spectrum and G Pro Wireless): the screen and the backups showed the profile's DPI lights' effect as the mouse's light, rather than the logo's. They now show the logo's, as found on a real G502 HERO by [PeriHub](https://github.com/hex-dump/perihub). Saving was not affected.
+
+## [0.1.19-beta] - 2026-12-11
+
+### Added
+
+- PRO X 2 LIGHTSPEED (USB 0AF7): a headset screen, through its dongle, with sidetone (and Test sidetone, as on the PRO X Wireless), the equalizer (five bands from −12 to +12 dB, and G HUB's presets Flat, Bass Boost, Team Chat, Shooter and MOBA) and Turn off after, and its battery in the device list (charging on its cable), by @Fofonew (#41). Changes apply at once and the headset keeps them; the equalizer is written once a band is let go. Its report lists the dongle's and the headset's features and settings. Built from [HeadsetControl](https://github.com/Sapd/HeadsetControl) and [Solaar](https://github.com/pwr-Solaar/Solaar)'s notes, and Solaar's dump of a real one. Tried on a real one (@Fofonew's): the screen shows what the headset holds, and the sidetone, the equalizer and Turn off after work (the headset keeps them after a power cycle, and reading the battery every minute doesn't keep it awake).
+
+### Changed
+
+- Device reports: the A50 X's and the PRO X 2's show the battery the device list shows, rather than a dash.
 - GLite.exe's details: g-lite.org as its company (Task Manager's Startup apps shows it as the publisher, instead of com.csmarvz), a copyright line, and GLite.exe as its original file name.
 
 ## [0.1.18-beta] - 2026-12-11

@@ -146,7 +146,7 @@ The control endpoint may be the USB DAC or wireless dongle rather than the heads
 | PRO USB family | 046D:0AA7 | HID++ adapter implementation | [H]; do not advertise battery on wired-only hardware |
 | PRO X variants | 046D:0AAA / 0ABA | HID++ family | [H]; G-Lite tested 0ABA wireless dongle in existing repo |
 | PRO X 2 HID++ variants | 046D:0AFB / 0AFC | HID++ family | [H]; retail/connection association needs capture |
-| PRO X 2 Centurion variant | 046D:0AF7 | Centurion 64-byte prefix 51 | [H]; separate feature namespace |
+| PRO X 2 Centurion variant | 046D:0AF7 | Centurion 64-byte prefix 51, through the dongle's bridge | [prox2.md](prox2.md) |
 | ASTRO A50 Gen 4 implementation | **9886:002C** | ASTRO proprietary FF32, interface 6 | [H]; VID differs from Logitech |
 | ASTRO A50 Gen 5 | 046D:0B1C | Proprietary report 02 / FF32, interface 8 | [H]; not HID++, not Centurion |
 | ASTRO A20 X | 046D:0B34, issue-reported | Unknown in this pass | [HeadsetControl issue search](https://github.com/Sapd/HeadsetControl/issues?q=A20+X), lead |

@@ -476,12 +476,13 @@ abstract class DevicePage : Control, IPage
 
     void Collect(Action<string, string> done)
     {
-        if (found.IsA50X)
+        if (found.IsA50X || found.IsProX2)
         {
             var device = found;
             var screen = GetType().Name;
             string centurionText = null;
-            RunOnDevice(hidpp => centurionText = Report.PlainHidReport(device, screen) + A50XProtocol.Report(hidpp),
+            RunOnDevice(hidpp => centurionText = Report.PlainHidReport(device, screen)
+                + (device.IsProX2 ? ProX2Protocol.Report((ProX2Dongle)hidpp) : A50XProtocol.Report(hidpp)),
                 () => done(centurionText, null), message => done(null, message));
             return;
         }

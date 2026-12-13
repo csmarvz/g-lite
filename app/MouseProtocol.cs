@@ -389,7 +389,7 @@ static class MouseProtocol
     {
         if (!Valid(profile)) return "damaged, can't be restored";
         var stages = StagesOf(profile);
-        var light = Decode(profile.Skip(LightRecordsAt + LightRecordLength).Take(LightRecordLength).ToArray());
+        var light = Decode(profile.Skip(LightRecordsAt).Take(LightRecordLength).ToArray());
         int defaultStage = profile[DefaultStageAt], interval = profile[ReportIntervalAt];
         return (defaultStage < stages.Length ? stages[defaultStage] + " DPI" : "DPI stages")
             + (light == null ? "" : ", " + EffectById(light.Effect).Name)
@@ -898,7 +898,6 @@ static class MouseProtocol
             catch (HidppError) { }
         }
         catch (HidppError) { }
-        int logo = -1;
         try
         {
             byte lightFeature = hidpp.FeatureIndex(0x8070);
@@ -908,7 +907,6 @@ static class MouseProtocol
             for (int zone = 0; zone < zones; zone++)
             {
                 var info = hidpp.Call(lightFeature, 1, (byte)zone, 0xFF, 0);
-                if (ReadUInt16BigEndian(info, 1) == 2) logo = zone;
                 var map = new Dictionary<int, int>();
                 for (int effect = 0; effect < info[3]; effect++)
                     map[ReadUInt16BigEndian(hidpp.Call(lightFeature, 2, (byte)zone, (byte)effect, 0xFF, 0), 2)] = effect;
@@ -917,7 +915,6 @@ static class MouseProtocol
         }
         catch (NotSupportedException) { }
         catch (HidppError) { state.Zones.Clear(); }
-        if (logo < 0) logo = state.Zones.Count - 1;
         if (state.Zones.Count == 0)
         {
             try
@@ -1022,9 +1019,11 @@ static class MouseProtocol
                             state.Sleep = state.Profile[TimeoutsAt] | state.Profile[TimeoutsAt + 1] << 8;
                             state.PowerOff = state.Profile[TimeoutsAt + 2] | state.Profile[TimeoutsAt + 3] << 8;
                         }
-                        if (logo >= 0 && logo < 2)
-                            state.Light = Decode(
-                                state.Profile.Skip(LightRecordsAt + LightRecordLength * logo).Take(LightRecordLength).ToArray());
+                        // The logo's record is the one at 0xD0, though the logo is 0x8070 zone 1: PeriHub saw it on a wired G502 HERO
+                        // (0xD0 lit the logo, 0xDB the DPI lights) and a G502 LIGHTSPEED (its #28), logirgb on a G502 SE HERO, and
+                        // libhidpp names 0xD0 the logo effect (PeriHub's docs/protocols/logitech-onboard-profiles.md).
+                        if (state.Zones.Count > 0)
+                            state.Light = Decode(state.Profile.Skip(LightRecordsAt).Take(LightRecordLength).ToArray());
                         else if ((state.Format == 4 || state.Format == 5) && state.Clusters.Count > 0)
                         {
                             state.Light = DecodeRgb(state.Profile.Skip(LightRecordsAt).Take(LightRecordLength).ToArray());

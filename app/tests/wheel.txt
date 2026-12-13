@@ -40,23 +40,23 @@ open
   8100 fn5  01 01 00 10
   8100 fnB
   8070 fn0
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=off Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=off Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 watch, off
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=off Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=off Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 press Invert scrolling
   2121 fn1
   2121 fn2  04
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=on Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=on Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 watch, on
   2121 fn1
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=on Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=on Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 power cycle, then watch
   2121 fn1
   2121 fn2  04
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=on Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=on Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 press Invert scrolling
   2121 fn1
   2121 fn2
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=off Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=off Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 watch, off
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 DPI=30 DPI shift=1600 Report rate=1k Invert scrolling=off Effect=Cycle [Revert (off)] [Save to mouse (off)] Brightness=100 Speed=63
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Invert scrolling=off Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]

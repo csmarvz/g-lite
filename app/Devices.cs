@@ -132,9 +132,10 @@ static class Devices
             string kind = known != null ? known[1] : name.ToUpper().Contains("SPEAKER") ? "device" : "headset";
             // The G510 takes its feature reports on its vendor collection (usage page FF00, MI_01&COL02 in its report), the G19 on
             // its MI_01&COL02 too (G19Control; FF00 in LGS's device files), the G600 and the G300 on usage page FF80 (LGS's device
-            // files; the G300's from PeriHub, which was used on Windows), the A50 X and A50 Gen 5 on FF32 (docs/research/a50x.md).
+            // files; the G300's from PeriHub, which was used on Windows), the A50 X and A50 Gen 5 on FF32 (docs/research/a50x.md), the
+            // PRO X 2 LIGHTSPEED on FFA0 (docs/research/prox2.md).
             int vendorPage = pid == "C22D" || pid == "C22E" || pid == "C229" ? 0xFF00 : pid == "C24A" || pid == "C246" ? 0xFF80
-                : pid == "0B0B" || pid == "0B1C" ? 0xFF32 : 0;
+                : pid == "0B0B" || pid == "0B1C" ? 0xFF32 : pid == "0AF7" ? 0xFFA0 : 0;
             var vendor = vendorPage != 0
                 ? paths.FirstOrDefault(path =>
                 {
@@ -146,9 +147,10 @@ static class Devices
             var device = new FoundDevice
             {
                 Key = "plain|" + pid, Path = vendor ?? paths[0], HasVendorCollection = vendor != null,
-                Name = name, Kind = kind, Link = "USB", Index = 0xFF, Models = "USB " + pid, PlainHid = true
+                // The PRO X 2's dongle is its LIGHTSPEED receiver, as the PRO X Wireless's is (relabelled in ScanPort).
+                Name = name, Kind = kind, Link = pid == "0AF7" ? "LIGHTSPEED" : "USB", Index = 0xFF, Models = "USB " + pid, PlainHid = true
             };
-            if (device.IsA50X) CenturionBattery(device);
+            if (device.IsA50X || device.IsProX2) CenturionBattery(device);
             plain.Add(device);
         }
         return plain;
@@ -480,6 +482,12 @@ static class Devices
 
     public static FoundDevice ReadBattery(FoundDevice device)
     {
+        // A PRO X 2 that's off reads -1 while its dongle answers: a rescan wouldn't find more, and it's read again on the next turn.
+        if (device.IsProX2)
+        {
+            var reading = new FoundDevice { Name = device.Name, Path = device.Path };
+            return ProX2Battery(reading) ? reading : null;
+        }
         if (device.IsA50X)
         {
             var reading = new FoundDevice { Name = device.Name, Path = device.Path };
@@ -508,6 +516,7 @@ static class Devices
     // it (AstroBar, dockcue; docs/research/a50x.md).
     static void CenturionBattery(FoundDevice device)
     {
+        if (device.IsProX2) { ProX2Battery(device); return; }
         try
         {
             using (var baseStation = new A50XBaseStation(device.Path, true))
@@ -519,6 +528,26 @@ static class Devices
             }
         }
         catch (Exception) { }
+    }
+
+    // The PRO X 2 LIGHTSPEED's 0x0104 fn 0, through the dongle's bridge: `<percent> <percent> <state>`, 1 and 2 charging (Solaar,
+    // HeadsetControl). The bridge is asked first, so a headset that's off doesn't hold up the scan. Returns whether the dongle answered,
+    // the headset on or not.
+    static bool ProX2Battery(FoundDevice device)
+    {
+        try
+        {
+            using (var dongle = new ProX2Dongle(device.Path, true))
+            {
+                if (!dongle.HeadsetConnected()) return true;
+                var reply = dongle.CallUnlogged(dongle.FeatureIndex(ProX2Protocol.Battery), 0);
+                if (reply[0] > 100) return true;
+                device.Battery = reply[0];
+                device.Charging = reply[2] == 1 || reply[2] == 2;
+                return true;
+            }
+        }
+        catch (Exception) { return false; }
     }
 
     static void Battery(ScanProbe probe, FoundDevice device, Func<int, byte> featureIndexOf)
