@@ -234,7 +234,12 @@ class MacrosView : Control
     {
         if (keyData == Keys.Escape && confirmDeleteButton.Visible) { AskDelete(false); return true; }
         if (keyData == Keys.Escape && bindPanel.Visible) { bindPanel.Visible = false; bindButton.Focus(); return true; }
-        if (keyData == Keys.Escape && Visible && steps.Capturing == StepList.CaptureMode.None) { Close(); return true; }
+        // Esc in a delay being edited (the steps hold the focus without having it) goes to its box, which cancels the edit.
+        if (keyData == Keys.Escape && Visible && steps.Capturing == StepList.CaptureMode.None && !(steps.ContainsFocus && !steps.Focused))
+        {
+            Close();
+            return true;
+        }
         return base.ProcessCmdKey(ref message, keyData);
     }
 
@@ -420,7 +425,8 @@ class MacrosView : Control
         // A Sequence's second part joins the first when it's no longer one.
         if (kind == Macros.Kind.Sequence)
         {
-            if (!standard && press.Count > 0 && release.Count > 0) press.Add(DelayStep(standardDelay));
+            if (!standard && press.Count > 0 && release.Count > 0 && press[press.Count - 1][0] != 0x40 && release[0][0] != 0x40)
+                press.Add(DelayStep(standardDelay));
             press.AddRange(release);
             release.Clear();
         }
@@ -621,8 +627,16 @@ class MacrosView : Control
         if (asking && number <= 0) return;
         if (!asking && !confirmDeleteButton.Visible) return;
         foreach (var button in new[] { backButton, deleteButton, revertButton, bindButton }) button.Visible = !asking;
+        bool answering = cancelDeleteButton.Focused || confirmDeleteButton.Focused;
+        if (asking)
+        {
+            bindPanel.Visible = false;
+            StopCapture();
+        }
         cancelDeleteButton.Visible = confirmDeleteButton.Visible = asking;
-        if (asking) cancelDeleteButton.Focus(); else deleteButton.Focus();
+        // Back to Delete only from Cancel or Esc: a click on another macro keeps the focus where it went.
+        if (asking) cancelDeleteButton.Focus();
+        else if (answering) (deleteButton.Enabled ? (Control)deleteButton : listBox).Focus();
     }
 
     void Revert()
@@ -761,7 +775,7 @@ class MacroListBox : DrawnControl
 
     protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Hover(e.Location); }
 
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = -1; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = -1; Cursor = Cursors.Default; Invalidate(); }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -854,7 +868,7 @@ class StepList : DrawnControl
         delayBox.LostFocus += (s, e) => EndDelayEdit(true);
     }
 
-    // The first part's title is the view's, above the list.
+    // A Sequence's parts each under their title; one part without a title for the other types.
     public void Show(List<byte[]> press, List<byte[]> release)
     {
         rows.Clear();
@@ -995,7 +1009,6 @@ class StepList : DrawnControl
         }
     }
 
-    // The row and part at a point.
     // A part's title, clickable: its text with room around it, above its first row.
     RectangleF TitleBox(Row row, RectangleF box, Graphics graphics)
     {
@@ -1003,6 +1016,7 @@ class StepList : DrawnControl
         return new RectangleF(0, box.Top - (TitleHeight - 3) * DpiScale, width + 12 * DpiScale, (TitleHeight - 6) * DpiScale);
     }
 
+    // The row and part at a point.
     Part Hit(Point point, out Row row)
     {
         row = null;
@@ -1049,7 +1063,7 @@ class StepList : DrawnControl
         if (capturing == CaptureMode.Record) { Focus(); RecordClick(e.Button, true); return; }
         EndEdit();
         Focus();
-        if (PartPicked != null)
+        if (PartPicked != null && e.Button == MouseButtons.Left)
         {
             bool released = false;
             foreach (var pair in Placed())
