@@ -1272,6 +1272,7 @@ class FakeMouse : Hidpp
             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" +
             "183FE1FFFEABFD1B586400000000000000000000000019FEABFD0000000FA06400000000000000000000000000FFFF");
         foreach (var sector in new[] { 0x0003, 0x0004, 0x0005 }) mouse.Sectors[sector] = (byte[])mouse.Sectors[0x0002].Clone();
+        Unused(mouse, 6);
         return mouse;
     }
 
@@ -1307,7 +1308,14 @@ class FakeMouse : Hidpp
         MouseProtocol.WriteChecksum(profile);
         mouse.Sectors[0x0001] = profile;
         mouse.Sectors[0x0101] = (byte[])profile.Clone();
+        Unused(mouse, 2);
         return mouse;
+    }
+
+    // The sectors from first to 000F, all FF, as a G305 X SUPERLIGHT reads its unused ones (docs/reports/g305xsuperlight-40bb.txt).
+    static void Unused(FakeMouse mouse, int first)
+    {
+        for (int sector = first; sector <= 0x0F; sector++) mouse.Sectors[sector] = Enumerable.Repeat((byte)0xFF, 255).ToArray();
     }
 
     int[] Stages

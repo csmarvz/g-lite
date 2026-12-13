@@ -727,11 +727,21 @@ static class MouseProtocol
             .ToList();
     }
 
+    // A sector the mouse refuses to read, or whose macro jumps to one, isn't free; nor one whose bytes only happen to parse as steps:
+    // each must be a step macro format 1 is known to have (docs/macros-plan.md).
+    static readonly byte[] KnownSteps = { 0x01, 0x02, 0x03, 0x20, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46 };
+
     static bool Reusable(Func<int, byte[]> readSector, int sector)
     {
-        var data = readSector(sector);
-        return data.All(value => value == 0xFF) || data.All(value => value == 0x00)
-            || Valid(data) && global::Macros.Steps(readSector, sector, 0) != null;
+        try
+        {
+            var data = readSector(sector);
+            if (data.All(value => value == 0xFF) || data.All(value => value == 0x00)) return true;
+            if (!Valid(data)) return false;
+            var steps = global::Macros.Steps(readSector, sector, 0);
+            return steps != null && steps.Count > 0 && steps.All(step => KnownSteps.Contains(step[0]));
+        }
+        catch (HidppError) { return false; }
     }
 
     // Writes the new macros in want's buttons to free sectors, each backed up first by backup, and puts pointers to them in their

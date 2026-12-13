@@ -36,10 +36,10 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick DPI stage 1200
   8100 fnC  01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
 press Save to P1
   8100 fn2
   8100 fn5  00 01
@@ -130,15 +130,15 @@ press Save to P1
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick Effect Breathe
   8071 fn5  01 03 05
   8071 fn1  00 02 0B C8 FF 13 88 00 63 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Breathe <Your color> Brightness=99 Speed=79 Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Breathe <Your color> Brightness=99 Speed=79 Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
 press Color FF2020
   8071 fn5  01 03 05
   8071 fn1  00 02 FF 20 20 13 88 00 63 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Breathe <Color FF2020> Brightness=99 Speed=79 Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Breathe <Color FF2020> Brightness=99 Speed=79 Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
 press Save to P1
   8100 fn2
   8100 fn5  00 01
@@ -229,7 +229,7 @@ press Save to P1
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Breathe <Color FF2020> Brightness=99 Speed=79 Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=Breathe <Color FF2020> Brightness=99 Speed=79 Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 opened records 01 0B C7 FD 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 01 05 63 7E 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
 after a DPI save records 01 0B C7 FD 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 01 05 63 7E 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
 after Breathe records 0A FF 20 20 13 88 00 63 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 0A FF 20 20 13 88 00 31 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
@@ -271,7 +271,7 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick Onboard profile P2
   8100 fn2
   8100 fn3  00 02
@@ -312,10 +312,10 @@ pick Onboard profile P2
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=- Brightness=100 (off) Speed=0 (off) Startup effect=on Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=- Brightness=100 (off) Speed=0 (off) Startup effect=on Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 pick DPI stage 1200
   8100 fnC  01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=- Brightness=100 (off) Speed=0 (off) Startup effect=on Onboard profile=P2 [Revert] [Save to P2]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=- Brightness=100 (off) Speed=0 (off) Startup effect=on Onboard profile=P2 [Revert] [Save to P2]
 press Save to P2
   8100 fn2
   8100 fn5  00 02
@@ -406,7 +406,7 @@ press Save to P2
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=- Brightness=100 (off) Speed=0 (off) Startup effect=on Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 (marked 800) Report rate=1k Effect=- Brightness=100 (off) Speed=0 (off) Startup effect=on Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 P2 18 3F E1 FF FE AB FD 1B 58 64 00, 19 FE AB FD 00 00 00 0F A0 64 00, flags 00, profile valid
 open
   2202 fn2
@@ -446,10 +446,10 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick DPI stage 1600
   8100 fnC  02
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert] [Save to P1]
 press Save to P1
   8100 fn2
   8100 fn5  00 01
@@ -540,5 +540,5 @@ press Save to P1
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Effect=Static <Your color> Brightness=99 Speed=0 (off) Startup effect=on Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 rate bytes 03 03 02

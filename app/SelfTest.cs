@@ -806,6 +806,28 @@ static class SelfTest
         Check(MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]).Contains(7)
             && !MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1], new[] { Hex("00070000") }).Contains(7),
             "a sector a button being saved points to isn't free");
+        // Format 7, experimental: only a sector that reads empty or holds a macro from its start is free. 0006 empty, 0007 a macro,
+        // 0008 FF then data with a CRC, 0009 a macro jumping to a sector the mouse refuses, 000A other data with a CRC; a G-shift
+        // pointer at 0x70 keeps 000B, which holds another macro.
+        var macroMouse = FakeMouse.G305XSuperlight();
+        Func<string, byte[]> emptyOrMacro = hex =>
+        {
+            var data = Enumerable.Repeat((byte)0xFF, 255).ToArray();
+            Hex(hex).CopyTo(data, 0);
+            MouseProtocol.WriteChecksum(data);
+            return data;
+        };
+        macroMouse.Sectors[7] = emptyOrMacro("430004440004FF");
+        macroMouse.Sectors[8] = emptyOrMacro("FF0102030405");
+        macroMouse.Sectors[9] = emptyOrMacro("4300046000200000");
+        macroMouse.Sectors[10] = emptyOrMacro("0303000020032003");
+        macroMouse.Sectors[11] = emptyOrMacro("430005440005FF");
+        Hex("000B0000").CopyTo(macroMouse.Sectors[1], 0x70);
+        MouseProtocol.WriteChecksum(macroMouse.Sectors[1]);
+        var macroState = MouseProtocol.Read(macroMouse);
+        var macroFree = MouseProtocol.FreeSectors(macroMouse, macroState, macroMouse.Sectors[1]);
+        Check(macroState.SavesMacros && macroState.MacrosExperimental && macroFree.SequenceEqual(new[] { 6, 7, 12, 13, 14, 15 }),
+            "on format 7 only an empty sector or one holding a macro is free, and the G-shift layer at 0x70 counts");
         // The kinds' bodies (PeriHub's steps, docs/macros-plan.md), and the model's list in settings.txt: G HUB's tap of A added once,
         // named by what it presses, and the Bindings view naming macros by the list.
         var keyDownA = Hex("430004"); var keyUpA = Hex("440004");
