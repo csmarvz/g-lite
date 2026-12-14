@@ -36,7 +36,6 @@ Items 3 and 4 need reports more than code: ask for them in [#11](https://github.
 
 ## Mouse screen
 
-- DPI: let a value be typed (2111, say), in the steps the mouse takes.
 - Sleep after and Turn off after on formats 6 to 8: the timeouts are at 0x2C and 0x2E there (seconds, little endian; lomm-web, and OpenGMice on a G305 X), where formats 1 to 5 have them at 0x1C. The G305 X SUPERLIGHT's profiles hold 60 and 300 (docs/reports/g305xsuperlight-40bb.txt), the same as its 0x8071 power settings. `MouseProtocol.TimeoutsAt` and `UsesTimeouts` by format.
 - Dim lights after and Lights off after (0x1C and 0x1E) are shown only on a mouse with a battery whose factory profile sets them: a wired mouse with lighting may have them too. On a G705 the lights dimmed and went off at the times saved, and the mouse slept as they went off.
 - The G705's Color wave in G HUB isn't in its 0x8071 list (00, 01, 0A, 15): G-Lite could draw it over the four 0x8081 LEDs, live only, if that's how G HUB does it.

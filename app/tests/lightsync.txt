@@ -40,19 +40,19 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Off Brightness=100 (off) [Revert (off)] [Save to mouse (off)] Speed=0 (off) Startup effect=on
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Off Brightness=100 (off) Speed=0 (off) Startup effect=on [Revert (off)] [Save to mouse (off)]
 pick Effect Static
   8071 fn5  01 03 05
   8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Static <Color FFFFFF> Brightness=100 [Revert] [Save to mouse] Speed=0 (off) Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Static <Color FFFFFF> Brightness=100 Speed=0 (off) Startup effect=on [Revert] [Save to mouse]
 press Color FF2020
   8071 fn5  01 03 05
   8071 fn1  00 01 FF 20 20 02 00 00 00 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Static <Color FF2020> Brightness=100 [Revert] [Save to mouse] Speed=0 (off) Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Static <Color FF2020> Brightness=100 Speed=0 (off) Startup effect=on [Revert] [Save to mouse]
 slide Brightness 50
   8071 fn5  01 03 05
   8071 fn1  00 01 7F 10 10 02 00 00 00 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Static <Color FF2020> Brightness=50 [Revert] [Save to mouse] Speed=0 (off) Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Static <Color FF2020> Brightness=50 Speed=0 (off) Startup effect=on [Revert] [Save to mouse]
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -147,21 +147,21 @@ press Save to mouse
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Static <Color FF2020> Brightness=50 [Revert (off)] [Save to mouse (off)] Speed=0 (off) Startup effect=on
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Static <Color FF2020> Brightness=50 Speed=0 (off) Startup effect=on [Revert (off)] [Save to mouse (off)]
 pick Effect Each LED
   8071 fn5  01 03 05
   8071 fn1  00 01 7F 10 10 02 00 00 00 00 00 00 01
   8081 fn1  01 7F 10 10 02 7F 10 10 03 7F 10 10 03 7F 10 10
   8081 fn7
-  = status "Each LED applied to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Each LED LED=Left <Color FF2020> [Revert (off)] [Save to mouse (off)] Brightness=50 Speed=0 (off) Startup effect=on
+  = status "Each LED applied to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Each LED LED=Left <Color FF2020> Brightness=50 Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
 pick LED Middle
-  = status "Each LED applied to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Each LED LED=Middle <Color FF2020> [Revert (off)] [Save to mouse (off)] Brightness=50 Speed=0 (off) Startup effect=on
+  = status "Each LED applied to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Each LED LED=Middle <Color FF2020> Brightness=50 Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
 press Color 3080FF
   8071 fn5  01 03 05
   8071 fn1  00 01 7F 10 10 02 00 00 00 00 00 00 01
   8081 fn1  01 7F 10 10 02 18 40 7F 03 7F 10 10 03 7F 10 10
   8081 fn7
-  = status "Each LED applied to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Each LED LED=Middle <Color 3080FF> [Revert (off)] [Save to mouse (off)] Brightness=50 Speed=0 (off) Startup effect=on
+  = status "Each LED applied to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Each LED LED=Middle <Color 3080FF> Brightness=50 Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
 after Static records 01 7F 10 10 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 01 3F 08 08 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
 after Each LED: LEDs 1=7F1010 2=18407F 3=7F1010, frames 2, records 01 7F 10 10 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 01 3F 08 08 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 3, profile valid
 open
@@ -206,10 +206,12 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Static <Color FF2020> Brightness=50 [Revert (off)] [Save to mouse (off)] Speed=0 (off) Startup effect=on
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Static <Color FF2020> Brightness=50 Speed=0 (off) Startup effect=on [Revert (off)] [Save to mouse (off)]
+pick DPI stage 3200
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) DPI=62 Report rate=1k Effect=Static <Color FF2020> Brightness=50 Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
 slide DPI 50
   2201 fn3  00 0A 28
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Static <Color FF2020> Brightness=50 [Revert] [Save to mouse] Speed=0 (off) Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Static <Color FF2020> Brightness=50 Speed=0 (off) [Revert] [Save to mouse] Startup effect=on
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -304,11 +306,11 @@ press Save to mouse
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Static <Color FF2020> Brightness=50 [Revert (off)] [Save to mouse (off)] Speed=0 (off) Startup effect=on
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Static <Color FF2020> Brightness=50 Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
 pick Effect Breathe
   8071 fn5  01 03 05
   8071 fn1  00 04 FF 20 20 13 88 00 32 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Breathe <Color FF2020> Brightness=50 [Revert] [Save to mouse] Speed=79 Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Breathe <Color FF2020> Brightness=50 Speed=79 [Revert] [Save to mouse] Startup effect=on
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -403,11 +405,11 @@ press Save to mouse
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Breathe <Color FF2020> Brightness=50 [Revert (off)] [Save to mouse (off)] Speed=79 Startup effect=on
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Breathe <Color FF2020> Brightness=50 Speed=79 [Revert (off)] [Save to mouse (off)] Startup effect=on
 pick Effect Cycle
   8071 fn5  01 03 05
   8071 fn1  00 02 00 00 00 00 00 13 88 32 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Cycle Brightness=50 [Revert] [Save to mouse] Speed=79 Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Cycle Brightness=50 Speed=79 [Revert] [Save to mouse] Startup effect=on
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -502,11 +504,11 @@ press Save to mouse
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Cycle Brightness=50 [Revert (off)] [Save to mouse (off)] Speed=79 Startup effect=on
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Cycle Brightness=50 Speed=79 [Revert (off)] [Save to mouse (off)] Startup effect=on
 press Startup effect
   8071 fn0  FF FF
   8071 fn3  01 00 01 02
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Cycle Brightness=50 [Revert (off)] [Save to mouse (off)] Speed=79 Startup effect=off
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Cycle Brightness=50 Speed=79 [Revert (off)] [Save to mouse (off)] Startup effect=off
 opened records 01 7F 10 10 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 01 3F 08 08 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
 after a DPI save records 01 7F 10 10 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 01 3F 08 08 02 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
 cluster 00 02 00 00 00 00 00 13 88 32 00 00 01, startup effect 2, records 03 00 00 00 00 00 13 88 32 00 00, 00 00 00 00 00 00 00 00 00 00 00, 03 00 00 00 00 00 13 88 19 00 00, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
@@ -552,10 +554,12 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 DPI=62 DPI shift=400 Report rate=1k Effect=Off Brightness=100 (off) [Revert (off)] [Save to mouse (off)] Speed=0 (off) Startup effect=off
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Off Brightness=100 (off) Speed=0 (off) Startup effect=off [Revert (off)] [Save to mouse (off)]
+pick DPI stage 3200
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) DPI=62 Report rate=1k Effect=Off Brightness=100 (off) Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=off
 slide DPI 50
   2201 fn3  00 0A 28
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Off Brightness=100 (off) [Revert] [Save to mouse] Speed=0 (off) Startup effect=off
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Off Brightness=100 (off) Speed=0 (off) [Revert] [Save to mouse] Startup effect=off
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -650,5 +654,5 @@ press Save to mouse
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 DPI=50 DPI shift=400 Report rate=1k Effect=Off Brightness=100 (off) [Revert (off)] [Save to mouse (off)] Speed=0 (off) Startup effect=off
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 400) DPI=50 Report rate=1k Effect=Off Brightness=100 (off) Speed=0 (off) [Revert (off)] [Save to mouse (off)] Startup effect=off
 records 00 00 00 00 00 00 00 00 00 00 00, 00 00 00 00 00 00 00 00 00 00 00, 00 FF FF FF FF FF FF FF FF FF FF, 00 00 00 00 00 00 00 00 00 00 00, control 0, profile valid
