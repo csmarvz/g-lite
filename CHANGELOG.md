@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Battery icons in the tray, by @Fofonew (#42): turn on **Battery icons** in Settings, under Tray, and add one for each device you want. Each has its colour while charging and three thresholds, a colour at or below a level; any of them can be off. Three styles: a number, a number on a square, or a battery. Pointing at one shows its device, and a click opens G-Lite on it. G-Lite's logo stays, or hides while a battery icon shows. Any device whose battery G-Lite reads as a percentage can have one.
+
 ### Changed
 
 - Mice: the DPI stages, their DPI and DPI Shift share one row, **DPI**. Click the stage in use again to type its DPI (the up and down keys change it by a step) or set it with the slider that opens below. Right-click a stage to assign DPI Shift to it; a diamond marks the one that has it. A mouse without stages G-Lite can edit keeps its DPI slider, and the G300 and G600 their DPI Shift slider.

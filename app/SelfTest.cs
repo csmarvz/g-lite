@@ -586,6 +586,16 @@ static class SelfTest
         catch (TimeoutException) { timedOut = true; }
         Check(!offHeadset.HeadsetConnected() && timedOut, "a PRO X 2 that's off says so");
         Check(new FoundDevice { Name = "G Pro Wireless Gaming Mouse" }.SettingsKey == "gprowireless", "profile names for a device");
+        // A battery icon takes the lowest threshold its level is at or below, the charging colour while charging, else none (the taskbar's ink).
+        var batteryIcon = BatteryIcon.FromText("G915|30D050|40:FF8000,20:FF2020");
+        Check(batteryIcon.ColorFor(15, false) == 0xFF2020 && batteryIcon.ColorFor(20, false) == 0xFF2020 && batteryIcon.ColorFor(21, false) == 0xFF8000
+            && batteryIcon.ColorFor(41, false) == null && batteryIcon.ColorFor(15, true) == 0x30D050
+            && BatteryIcon.FromText(batteryIcon.ToText()).ToText() == batteryIcon.ToText() && BatteryIcon.FromText("G915|30D050|").ColorFor(5, false) == null
+            && BatteryIcon.FromText("G915|off|20:off,40:FF8000").ColorFor(15, true) == 0xFF8000
+            && BatteryIcon.FromText("G915|off|20:off,40:FF8000").ToText() == "G915|off|20:off,40:FF8000,60:off"
+            && BatteryIcon.FromText("G915|off|0:FF2020,100:30D050").ColorFor(0, false) == 0xFF2020
+            && BatteryIcon.FromText("G915|off|0:FF2020,100:30D050").ColorFor(100, false) == 0x30D050
+            && BatteryIcon.FromText("G915|30D050|33:FF2020") == null && BatteryIcon.FromText("G915") == null, "battery icon thresholds and text");
         var layout = KeyLayout.Load("g515-tkl.json");
         Check(layout.Name == "G515 LIGHTSPEED TKL" && layout.Rows.Length == 9 && layout.Rows[8].EndsWith("→"), "keyboard model loads");
         var game = new Blocks();

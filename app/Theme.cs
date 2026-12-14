@@ -83,6 +83,12 @@ static class Theme
 
     public static Color FromHex(int value) { return Color.FromArgb(value >> 16 & 0xFF, value >> 8 & 0xFF, value & 0xFF); }
 
+    // Dark or white text on a colour, whichever reads.
+    public static Color TextOn(Color fill)
+    {
+        return 0.299 * fill.R + 0.587 * fill.G + 0.114 * fill.B > 150 ? FromHex(0x111111) : FromHex(0xFFFFFF);
+    }
+
     static Color Mix(Color from, Color to, double amount)
     {
         return Color.FromArgb((int)(from.R + (to.R - from.R) * amount), (int)(from.G + (to.G - from.G) * amount),
@@ -113,6 +119,6 @@ static class Theme
         // Another accent: a tint of it under picked things, close to G-Lite's own, and dark or white text on it, whichever reads.
         Accent = accent.Value;
         AccentBackground = Mix(Background, Accent, light ? 0.16 : 0.14);
-        OnAccent = 0.299 * Accent.R + 0.587 * Accent.G + 0.114 * Accent.B > 150 ? FromHex(0x111111) : FromHex(0xFFFFFF);
+        OnAccent = TextOn(Accent);
     }
 }
