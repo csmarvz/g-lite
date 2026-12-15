@@ -5,7 +5,8 @@
 ### Added
 
 - G9: Save to mouse and its onboard profiles, as on the G9x: DPI stages, report rate, colour and buttons written into the profile it runs, after a backup, and P1 to P3 in the footer to switch profiles. Built from a real G9's report, which matched cvuchener's g500 notes and libratbag's layout; tried on a real one: DPI, report rate, colour, saving and switching profiles. The colour is now saved like the G9x's, no longer sent again when the mouse comes back.
-- G9x, G9, G500 and G500s: the screen follows the DPI and the profile the mouse's own buttons pick, which these mice don't announce: it reads them once a second while it shows. Tried on a G9.
+- G700 and G700s on their cable: Save to mouse and their onboard profiles, as on the G9x: DPI stages, report rate and buttons written into the profile they run, after a backup. Built from the G700 layout in cvuchener's g500 notes, libratbag and PeriHub, and an LGS capture of a G700s save that matches the G9x's sequence. Untried on a real one. Through their receiver they stay live only.
+- G9x, G9, G500, G500s, and the G700 and G700s on their cable: the screen follows the DPI and the profile the mouse's own buttons pick, which these mice don't announce: it reads them once a second while it shows. Tried on a G9.
 
 ### Changed
 

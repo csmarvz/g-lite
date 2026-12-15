@@ -1510,6 +1510,20 @@ class FakeG9x : Hidpp
         return mouse;
     }
 
+    // A G700s on its cable: the G500s's DPI units, its pages in the G700 layout (modes of an X byte, a Y byte and two LED bytes from 0,
+    // the default mode at 20, the interval at 24, buttons from 35), with libratbag's defaults for the unknown bytes 21–23 and 25–34.
+    public static FakeG9x G700s()
+    {
+        var mouse = G500s();
+        mouse.Pages[2] = Page("08082211101022122020222240401222000012210180011002012C025864FFBC000931"
+            + "8101008102008104008108008110008F00008F00008F00008F00008F00008F00008F00008F0000");
+        mouse.Pages[3] = Page("10102211202022124040222200001222000012210080011001012C025864FFBC000931"
+            + "8101008102008104008108008110008F00008F00008F00008F00008F00008F00008F00008F0000");
+        mouse.Pages[4] = Page("08082211000012220000122200001222000012210080011008012C025864FFBC000931"
+            + "8101008102008104008108008110008F00008F00008F00008F00008F00008F00008F00008F0000");
+        return mouse;
+    }
+
     // A G9 as a real one read (docs/reports/g9-c048-20261215-0741.txt): a one-byte 0x63 (0x80 + dpi / 200), on profile 2 (page 3),
     // its pages' first 56 bytes: LGS's three profiles, two macros (on page 7) on the thumb buttons of pages 3 and 4.
     public static FakeG9x G9()

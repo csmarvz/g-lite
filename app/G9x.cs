@@ -11,10 +11,20 @@ class G9xModel
         G500 = new G9xModel(17, 400, 5700, false, true),
         G500s = new G9xModel(1, 50, 8200, false, true);
 
-    // The G700 and G700s have the G500's and G500s's sensors, but another profile layout (4-byte modes, 13 buttons from 35) and
-    // memory commands nobody has confirmed (g500 doc/hidpp10.md marks 0xA0 and 0xA1 "?"): live DPI and rate only, no pages read or
-    // written.
-    public static readonly G9xModel G700 = new G9xModel(17, 400, 5700, false, false), G700s = new G9xModel(1, 50, 8200, false, false);
+    // The G700 and G700s have the G500's and G500s's sensors, but another profile layout (g500 doc/profile/g700s.md, libratbag's
+    // _hidpp10_profile_700, PeriHub's notes): five 4-byte modes from 0 (an X byte, a Y byte, two LED bytes), the default mode at 20,
+    // the interval at 24, thirteen buttons from 35. On their cable they're saved with the G9x's sequence, which an LGS capture of a
+    // G700s save shows byte for byte at index 00 (docs/research/more-references.md). Through their receiver, live DPI and rate only.
+    public static readonly G9xModel G700 = G700Layout(new G9xModel(17, 400, 5700, false, true)),
+        G700s = G700Layout(new G9xModel(1, 50, 8200, false, true)),
+        G700Wireless = new G9xModel(17, 400, 5700, false, false), G700sWireless = new G9xModel(1, 50, 8200, false, false);
+
+    static G9xModel G700Layout(G9xModel model)
+    {
+        model.ByteAxes = true; model.StagesAt = 0; model.StageLength = 4; model.DefaultStageAt = 20; model.ReportIntervalAt = 24;
+        model.ButtonsAt = 35;
+        return model;
+    }
 
     // The G9 (docs/G9x.md, "A real G9"): one-byte DPI codes, 0x80 + dpi / 200 (index 0 is off, so 200 is 0x81; a real one's LGS
     // profiles read 0x82, 0x84, 0x88: 400, 800, 1600; libratbag's 0x80 for 200 comes from its 2017 "G9: remove DPI 0", which dropped
@@ -30,6 +40,9 @@ class G9xModel
     public readonly int Max;
     public readonly bool Light, Pages;
     public bool OneByte { get; private set; }
+    // A mode's X and Y as one byte each (the G700s), not two big-endian bytes each (the G9x).
+    public bool ByteAxes { get; private set; }
+    public int StagesAt { get; private set; }
     public int StageLength { get; private set; }
     public int DefaultStageAt { get; private set; }
     public int ReportIntervalAt { get; private set; }
@@ -39,7 +52,7 @@ class G9xModel
     G9xModel(int rawPerStep, int dpiPerStep, int max, bool light, bool pages)
     {
         this.rawPerStep = rawPerStep; this.dpiPerStep = dpiPerStep; Max = max; Light = light; Pages = pages;
-        StageLength = G9xRegisters.StageLength; DefaultStageAt = G9xRegisters.DefaultStageAt;
+        StagesAt = G9xRegisters.StagesAt; StageLength = G9xRegisters.StageLength; DefaultStageAt = G9xRegisters.DefaultStageAt;
         ReportIntervalAt = G9xRegisters.ReportIntervalAt; ButtonsAt = G9xRegisters.ButtonsAt; ButtonCount = G9xRegisters.ButtonCount;
     }
 
@@ -224,9 +237,9 @@ static class G9xRegisters
     public static int[] StagesOf(byte[] page, G9xModel model)
     {
         return Enumerable.Range(0, StageCount)
-            .Select(stage => StagesAt + model.StageLength * stage)
-            .Select(at => model.OneByte ? page[at] : page[at] << 8 | page[at + 1])
-            .TakeWhile(raw => raw != 0 && raw != (model.OneByte ? 0xFF : 0xFFFF))
+            .Select(stage => model.StagesAt + model.StageLength * stage)
+            .Select(at => model.OneByte || model.ByteAxes ? page[at] : page[at] << 8 | page[at + 1])
+            .TakeWhile(raw => raw != 0 && raw != (model.OneByte || model.ByteAxes ? 0xFF : 0xFFFF))
             .Select(model.Dpi)
             .ToArray();
     }
@@ -381,8 +394,9 @@ static class G9xRegisters
         {
             int stageDpi = index == stage ? want.Dpi : want.StageDpi(index, stages[index]);
             if (index != stage && stageDpi == stages[index]) continue;
-            int raw = model.DpiToRaw(stageDpi), stageAt = StagesAt + model.StageLength * index;
+            int raw = model.DpiToRaw(stageDpi), stageAt = model.StagesAt + model.StageLength * index;
             if (model.OneByte) { page[stageAt] = (byte)raw; continue; }
+            if (model.ByteAxes) { page[stageAt] = page[stageAt + 1] = (byte)raw; continue; }
             page[stageAt] = page[stageAt + 2] = (byte)(raw >> 8);
             page[stageAt + 1] = page[stageAt + 3] = (byte)raw;
         }

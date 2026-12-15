@@ -1633,19 +1633,33 @@ static class SelfTest
         new G9xMouse(G9xModel.G9).ReadRunning(g9Mouse, out followedDpi, out followedProfile);
         new G9xMouse(G9xModel.G9x).ReadRunning(new FakeG9x(), out g9xFollowedDpi, out g9xFollowedProfile);
         Check(followedDpi == 2000 && followedProfile == 2 && g9xFollowedDpi == 800 && g9xFollowedProfile == 0
-            && new G9xMouse(G9xModel.G9).Pages && !new G9xMouse(G9xModel.G700s).Pages,
-            "the G9 and G9x read the DPI and profile their buttons picked, for the screen to follow; the G700s isn't followed");
-        var g700s = FakeG9x.G500s();
-        var g700sState = G9xRegisters.Read(g700s,
-            new FoundDevice { Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c07c&mi_01" }.G500Model);
-        Check(g700sState.Dpi == 800 && g700sState.Dpis.Last() == 8200 && g700sState.Profile == null
-            && !g700sState.Writable && g700sState.Stages.Length == 0
+            && new G9xMouse(G9xModel.G9).Pages && !new G9xMouse(G9xModel.G700sWireless).Pages,
+            "the G9 and G9x read the DPI and profile their buttons picked, for the screen to follow; the G700s through its receiver isn't followed");
+        var g700sFound = new FoundDevice { Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c07c&mi_01" };
+        var g700s = FakeG9x.G700s();
+        var g700sState = G9xRegisters.Read(g700s, g700sFound.G500Model);
+        var g700sBefore = (byte[])g700s.Pages[2].Clone();
+        var g700sButtons = (byte[][])g700sState.Buttons.Clone();
+        g700sButtons[5] = FakeHidpp.Hex("90030000");
+        new G9xMouse(g700sFound.G500Model).Save(g700s, g700sState, g700sBefore,
+            new MouseSettings { Dpi = 6400, Stage = 3, Buttons = g700sButtons });
+        var g700sChanged = Enumerable.Range(0, 510).Where(offset => g700s.Pages[2][offset] != g700sBefore[offset]).ToArray();
+        var g700sWireless = FakeG9x.G700s();
+        var g700sWirelessState = G9xRegisters.Read(g700sWireless,
+            new FoundDevice { Hidpp10 = true, Index = 1, WirelessId = 0x102A, Path = @"\\?\hid#vid_046d&pid_c531&mi_01" }.G500Model);
+        Check(g700sState.Dpi == 800 && g700sState.Dpis.Last() == 8200 && g700sState.Writable && g700sState.Buttons.Length == 13
+            && g700sState.Stages.SequenceEqual(new[] { 400, 800, 1600, 3200 }) && g700sState.Stage == 1
+            && G9xRegisters.Describe(g700sBefore, G9xModel.G700s) == "800 DPI, 500 Hz"
+            && g700sChanged.SequenceEqual(new[] { 12, 13, 20, 50, 51 }) && g700s.Pages[2][12] == 128 && g700s.Pages[2][13] == 128
+            && g700s.Pages[2][20] == 3 && g700s.Pages[2][50] == 0x83 && g700s.Pages[2][51] == 0x04
+            && g700s.Writes.SequenceEqual(new[] { "erase 2:0", "copy 2:0", "copy 2:128" })
+            && g700sWirelessState.Profile == null && !g700sWirelessState.Writable && g700sWirelessState.Stages.Length == 0
+            && g700sWireless.Writes.Count == 0
             && new FoundDevice { Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c06b" }.G500Model == G9xModel.G700
-            && new FoundDevice { Hidpp10 = true, Index = 1, WirelessId = 0x102A, Path = @"\\?\hid#vid_046d&pid_c531&mi_01" }.G500Model
-                == G9xModel.G700s
             && new FoundDevice { Hidpp10 = true, Index = 1, WirelessId = 0x1023, Path = @"\\?\hid#vid_046d&pid_c531&mi_01" }.IsG500
             && !new FoundDevice { Hidpp10 = true, Index = 1, Path = @"\\?\hid#vid_046d&pid_c531&mi_01" }.IsG500,
-            "the G700 and G700s on a cable read their DPI with the G500's and G500s's units, and never read or write a profile page");
+            "the G700 and G700s on a cable read and save the G700 layout (a mode's X and Y bytes, the default mode at 20, the buttons "
+            + "from 35) in the G500's and G500s's units; through their receiver they never read or write a profile page");
         var g9xReport = Report.Registers(new FakeG9x(),
             new FoundDevice { Name = "G9x Laser Mouse", Kind = "mouse", Link = "USB", Hidpp10 = true }, "MousePage");
         Check(g9xReport.Contains("long 63=22 00 22 00 80 01") && g9xReport.Contains("page 02, current") && g9xReport.Contains("page 04"),

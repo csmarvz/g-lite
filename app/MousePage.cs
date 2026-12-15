@@ -1347,7 +1347,7 @@ class MousePage : DevicePage
         if (current.Dpi != dpi) Send();
     }
 
-    // A HID++ 1.0 mouse with profile pages (the G9x, G9, G500 and G500s, all wired) sends no event when its buttons change the DPI
+    // A HID++ 1.0 mouse with profile pages (the G9x, G9, G500, G500s, and the G700 and G700s on their cable) sends no event when its buttons change the DPI
     // or the profile: while the screen shows, 0x63 and 0x0F are read every second and followed as an 0x8100 mouse's events are, a
     // profile switched dropping unsaved edits as there. One read at a time, and none after a failed one until the screen shows again.
     void Follow()

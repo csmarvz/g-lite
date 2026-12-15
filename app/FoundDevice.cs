@@ -93,8 +93,8 @@ class FoundDevice
     {
         get
         {
-            if (WirelessId == 0x1023) return G9xModel.G700;
-            if (WirelessId == 0x102A) return G9xModel.G700s;
+            if (WirelessId == 0x1023) return G9xModel.G700Wireless;
+            if (WirelessId == 0x102A) return G9xModel.G700sWireless;
             var pid = Regex.Match(Path ?? "", "PID_([0-9A-F]{4})", RegexOptions.IgnoreCase).Groups[1].Value.ToUpperInvariant();
             return pid == "C24E" ? G9xModel.G500s : pid == "C06B" ? G9xModel.G700 : pid == "C07C" ? G9xModel.G700s : G9xModel.G500;
         }

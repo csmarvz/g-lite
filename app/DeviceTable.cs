@@ -45,7 +45,7 @@ class DeviceTable
             Fake = found => FakeG9x.G9() },
         new DeviceTable { Matches = found => found.IsG500, Screen = typeof(MousePage),
             Make = (found, fake) => new MousePage(found, fake, new G9xMouse(found.G500Model)),
-            Fake = found => FakeG9x.G500s() },
+            Fake = found => found.G500Model.ByteAxes ? FakeG9x.G700s() : FakeG9x.G500s() },
         new DeviceTable { Matches = found => found.IsG600, Screen = typeof(MousePage),
             Make = (found, fake) => new MousePage(found, fake, new G600Mouse()),
             Fake = found => new FakeG600() },
