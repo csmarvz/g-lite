@@ -936,11 +936,13 @@ class ColorRow
 
     void Pick(int color) { if (Picked != null) Picked(color); }
 
-    void Choose()
+    void Choose() { Ask(parent.FindForm(), color, Pick); }
+
+    // Windows' colour dialog, opened at a colour.
+    public static void Ask(Form form, int current, Action<int> picked)
     {
-        var form = parent.FindForm();
-        using (var dialog = new ColorDialog { FullOpen = true, Color = Color.FromArgb(color | unchecked((int)0xFF000000)) })
-            if (dialog.ShowDialog(form) == DialogResult.OK) Pick(dialog.Color.ToArgb() & 0xFFFFFF);
+        using (var dialog = new ColorDialog { FullOpen = true, Color = Theme.FromHex(current) })
+            if (dialog.ShowDialog(form) == DialogResult.OK) picked(dialog.Color.ToArgb() & 0xFFFFFF);
         form.Activate();
     }
 

@@ -240,6 +240,8 @@ class TrayTip : Form
 
     void Tick()
     {
+        // A battery icon leaves the tray when its device sleeps.
+        if (!Tray.Visible) { Dismiss(); return; }
         var now = DateTime.UtcNow;
         if (Cursor.Position != anchor && (now - movedAt).TotalMilliseconds > 250) { Dismiss(); return; }
         if (!Visible && (now - firstAt).TotalMilliseconds < 400) return;

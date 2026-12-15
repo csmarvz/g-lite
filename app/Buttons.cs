@@ -229,7 +229,8 @@ static class Bindings
                     "Wheel tilt left", "Wheel tilt right", "Wheel down", "Wheel up"
                 }
             // The G9x's slots, from the bindings LGS restores (docs/G9x.md): Back, Forward, Off, Scroll left and right, DPI up and down.
-            : found.IsG9x
+            // The G9's ten are the same (docs/reports/g9-c048-20261215-0741.txt).
+            : found.IsG9x || found.IsG9
                 ? new[]
                 {
                     "Left button", "Right button", "Wheel click", "Thumb, back", "Thumb, front", "Button 6", "Wheel tilt left",
@@ -246,8 +247,9 @@ static class Bindings
     {
         var order = Enumerable.Range(0, count).ToArray();
         if (found.IsG604 && count == 16) order = new[] { 0, 1, 2, 14, 13, 11, 12, 10, 9, 3, 4, 5, 6, 7, 8 };
-        // The G9x has nine controls; slots 5 and 10 to 12 are Off in every profile LGS writes.
-        if (found.IsG9x && count == G9xRegisters.ButtonCount) order = new[] { 0, 1, 2, 6, 7, 8, 9, 3, 4 };
+        // The G9x and G9 have nine controls; slots 5 and 10 to 12 (the G9's ten end at 9) are Off in every profile LGS writes.
+        if ((found.IsG9x && count == G9xRegisters.ButtonCount) || (found.IsG9 && count == G9xModel.G9.ButtonCount))
+            order = new[] { 0, 1, 2, 6, 7, 8, 9, 3, 4 };
         return FrontFirst(Names(found, count), order);
     }
 

@@ -574,6 +574,17 @@ class Swatch : DrawnControl
 {
     public Color? Fill;
     public bool On;
+    // An empty square with a diagonal line: the colour is off.
+    public bool Off;
+
+    // RRGGBB, or null for off.
+    public void Show(int? color)
+    {
+        Off = color == null;
+        Fill = color == null ? (Color?)null : Theme.FromHex(color.Value);
+        AccessibleDescription = color == null ? "Off" : color.Value.ToString("X6");
+        Invalidate();
+    }
 
     public Swatch() { AccessibleRole = AccessibleRole.PushButton; }
 
@@ -595,7 +606,10 @@ class Swatch : DrawnControl
         var fill = Fill ?? (Pressed ? Theme.ButtonPressed : Ui.Mix(Theme.Button, Theme.ButtonHover, Lit));
         bool ring = Focused && ShowFocusCues && Enabled;
         Ui.Fill(graphics, box, 4 * DpiScale, Ui.Mix(Under, fill, fade), ring ? Theme.Text : Ui.Mix(Under, Theme.Border, fade));
-        if (Fill == null)
+        if (Off)
+            using (var pen = new Pen(Ui.Mix(Under, Theme.Dim, fade), 1.5f * DpiScale))
+                graphics.DrawLine(pen, box.Left + 3 * DpiScale, box.Bottom - 3 * DpiScale, box.Right - 3 * DpiScale, box.Top + 3 * DpiScale);
+        else if (Fill == null)
             Icons.Draw(graphics, "plus",
                 new RectangleF(Width / 2f - 7 * DpiScale, Height / 2f - 7 * DpiScale, 14 * DpiScale, 14 * DpiScale),
                 Ui.Mix(Under, Theme.Dim, fade));

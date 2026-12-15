@@ -64,6 +64,7 @@ Controls.cs
 Rows.cs
 DeviceList.cs
 Tray.cs
+TrayBattery.cs
 Screen.cs
 LiveEffects.cs
 Services.cs
