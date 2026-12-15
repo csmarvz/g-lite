@@ -99,7 +99,7 @@ class MainWindow : Form
         settingsButton.Click += (s, e) => ShowSettings();
         settingsButton.TabIndex = 102;
         bottom -= 40;
-        scanButton = Ui.Add(side, new FlatButton { Style = ButtonStyle.Ghost, Icon = "refresh", Text = "Scan for devices" },
+        scanButton = Ui.Add(side, new FlatButton { Style = ButtonStyle.Ghost, Icon = "refresh", Text = "Scan devices" },
             10, bottom, SidebarInnerWidth, 36);
         scanButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         scanButton.Click += (s, e) => Rescan();
@@ -528,7 +528,7 @@ class MainWindow : Form
     void Apply(List<FoundDevice> list)
     {
         scanning = false;
-        scanButton.Text = "Scan for devices";
+        scanButton.Text = "Scan devices";
         scanButton.Enabled = true;
         empty.Searching(false);
         var keys = new HashSet<string>(list.Select(device => device.Key));
@@ -1095,7 +1095,7 @@ class MainWindow : Form
                     menu.Items.Add(row);
                 }
                 if (panel.Listed.Count > 0) menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add("Scan for devices", null, (s, e) => panel.Rescan());
+                menu.Items.Add("Scan devices", null, (s, e) => panel.Rescan());
                 menu.Items.Add("Settings", null, (s, e) => panel.OpenSettings());
                 menu.Items.Add("Quit G-Lite", null, (s, e) => { icons.Hide(); panel.Quit(); });
                 float scale = WindowHelpers.At(Cursor.Position);
