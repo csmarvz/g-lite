@@ -880,6 +880,7 @@ class StepList : DrawnControl
                 foreach (var key in keys) Send(key, false);
                 foreach (var bit in buttons) Record(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit }, false);
             }
+            if (value == CaptureMode.Record && capturing != CaptureMode.Record) wheelRest = 0;
             capturing = value;
             if (value != CaptureMode.Replace) replacing = null;
             hovered = null;
@@ -1371,8 +1372,7 @@ class StepList : DrawnControl
         base.OnMouseWheel(e);
         if (capturing == CaptureMode.Key && HeldModifiers() != 0 && e.Delta != 0)
         {
-            var notch = new byte[] { 0x20, (byte)(e.Delta > 0 ? 0x01 : 0xFF) };
-            CaptureWithModifiers(notch, notch);
+            CaptureWithModifiers(new byte[] { 0x20, (byte)(e.Delta > 0 ? 0x01 : 0xFF) }, null);
             return;
         }
         if (capturing == CaptureMode.Record)
@@ -1446,7 +1446,7 @@ class StepList : DrawnControl
     }
 
     // + Key with Ctrl, Shift or Alt held and a click or a wheel notch on the steps: the modifiers down, the click (down and up) or
-    // the notch, the modifiers up, as Ctrl+click and Ctrl+scroll need.
+    // the notch (upStep null: one step), the modifiers up, as Ctrl+click and Ctrl+scroll need.
     void CaptureWithModifiers(byte[] downStep, byte[] upStep)
     {
         int modifiers = HeldModifiers();
@@ -1456,7 +1456,8 @@ class StepList : DrawnControl
             var modifiersDown = new byte[] { 0x43, (byte)modifiers, 0x00 };
             var modifiersUp = new byte[] { 0x44, (byte)modifiers, 0x00 };
             Captured(modifiersDown, modifiersUp, true, -1);
-            Captured(downStep, upStep, downStep == upStep ? (bool?)true : null, -1);
+            if (upStep == null) Captured(downStep, downStep, true, -1);
+            else Captured(downStep, upStep, null, -1);
             Captured(modifiersDown, modifiersUp, false, -1);
         }
         if (CaptureEnded != null) CaptureEnded();

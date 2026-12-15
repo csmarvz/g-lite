@@ -93,7 +93,9 @@ class G9xMouse : IMouse
 
     public bool Pages { get { return model.Pages; } }
 
-    // The bindings Unbind gives back (G9xModel.DefaultButtons); null when not known.
+    // No factory profile: the bindings LGS makes a profile with (G9xModel.DefaultButtons); null when not known.
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count) { return DefaultButtons; }
+
     public byte[][] DefaultButtons
     {
         get
@@ -106,7 +108,7 @@ class G9xMouse : IMouse
         }
     }
 
-    public List<int> FreePages(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return G9xMacros.FreePages(hidpp, state, now, model); }
+    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return G9xMacros.FreePages(hidpp, state, now, model); }
 
     public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
     {
@@ -227,6 +229,13 @@ class G5Mouse : IMouse
     }
     public string Describe(byte[] profile) { return ""; }
     public int DefaultStage(byte[] profile) { return 0; }
+    // No onboard macros on this mouse.
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count) { return null; }
+    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
+    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
+    }
 }
 
 static class G9xRegisters
@@ -377,7 +386,8 @@ static class G9xRegisters
     // The button's 3 bytes for a binding, or null when the mouse has nothing for it.
     public static byte[] ButtonEntry(byte[] binding)
     {
-        if (binding == null || binding.Length < 4) return null;
+        // A new macro (Macros.IsNew, longer) not placed yet has no entry: written, it would point to page 0.
+        if (binding == null || binding.Length != 4) return null;
         if (binding[0] == 0x80 && binding[1] == 0x00) return new byte[] { 0x8F, 0x00, 0x00 };
         if (binding[0] == 0x80 && binding[1] == 0x01) return new byte[] { 0x81, binding[3], binding[2] };
         if (binding[0] == 0x80 && binding[1] == 0x02) return new byte[] { 0x82, binding[2], binding[3] };
@@ -610,29 +620,38 @@ static class G9xMacros
     }
 
     // The steps here for a macro format 1 body, ending FF; null when one has no like here (the horizontal wheel, a consumer key
-    // not pressed and released at once).
+    // not pressed and released at once). After a repeat (02, 03), what is still held is let go: LGS releases Ctrl there in a real
+    // G9's zoom macros, so the steps after a repeat run once the button is let go, and the editor keeps none after one.
     public static byte[] FromBody(byte[] body)
     {
         var steps = Macros.Parse(body);
         if (steps == null) return null;
         var bytes = new List<byte>();
+        var heldKeys = new List<byte>();
+        int heldModifiers = 0, heldButtons = 0;
+        bool repeats = false;
         for (int i = 0; i < steps.Count; i++)
         {
             var step = steps[i];
             switch (step[0])
             {
-                case 0x01: case 0x02: case 0x03: bytes.Add(step[0]); break;
+                case 0x01: bytes.Add(step[0]); break;
+                case 0x02: case 0x03: bytes.Add(step[0]); repeats = true; break;
                 case 0x20: bytes.AddRange(new byte[] { 0x24, step[1] }); break;
                 case 0x40: bytes.AddRange(new byte[] { 0x43, step[1], step[2] }); break;
-                case 0x41: bytes.AddRange(new byte[] { 0x40, step[2], step[1] }); break;
-                case 0x42: bytes.AddRange(new byte[] { 0x41, step[2], step[1] }); break;
+                case 0x41: bytes.AddRange(new byte[] { 0x40, step[2], step[1] }); heldButtons |= step[1] << 8 | step[2]; break;
+                case 0x42: bytes.AddRange(new byte[] { 0x41, step[2], step[1] }); heldButtons &= ~(step[1] << 8 | step[2]); break;
                 case 0x43:
                     if (step[1] != 0) bytes.AddRange(new byte[] { 0x22, step[1] });
                     if (step[2] != 0) bytes.AddRange(new byte[] { 0x20, step[2] });
+                    heldModifiers |= step[1];
+                    if (step[2] != 0 && !heldKeys.Contains(step[2])) heldKeys.Add(step[2]);
                     break;
                 case 0x44:
                     if (step[2] != 0) bytes.AddRange(new byte[] { 0x21, step[2] });
                     if (step[1] != 0) bytes.AddRange(new byte[] { 0x23, step[1] });
+                    heldModifiers &= ~step[1];
+                    heldKeys.Remove(step[2]);
                     break;
                 case 0x45:
                     if (i + 1 >= steps.Count || steps[i + 1][0] != 0x46 || steps[i + 1][1] != step[1] || steps[i + 1][2] != step[2]) return null;
@@ -643,18 +662,24 @@ static class G9xMacros
                 default: return null;
             }
         }
+        if (repeats)
+        {
+            foreach (var key in heldKeys) bytes.AddRange(new byte[] { 0x21, key });
+            if (heldButtons != 0) bytes.AddRange(new byte[] { 0x41, (byte)heldButtons, (byte)(heldButtons >> 8) });
+            if (heldModifiers != 0) bytes.AddRange(new byte[] { 0x23, (byte)heldModifiers });
+        }
         bytes.Add(0xFF);
         return bytes.ToArray();
     }
 
-    static bool Points(byte[] binding) { return Macros.IsMacro(binding) && binding[1] >= 2 && binding[1] <= 16 && binding[3] == 0; }
+    static bool PointsToPage(byte[] binding) { return Macros.IsMacro(binding) && binding[1] >= 2 && binding[1] <= 16 && binding[3] == 0; }
 
     // Each macro the bindings point to, by Macros.Key, as a macro format 1 body; one that can't be read or turned is left out.
     public static Dictionary<string, byte[]> Read(Hidpp device, byte[][] bindings)
     {
         var bodies = new Dictionary<string, byte[]>();
         var pages = new Dictionary<int, byte[]>();
-        foreach (var binding in bindings.Where(Points))
+        foreach (var binding in bindings.Where(PointsToPage))
         {
             byte[] page;
             try
@@ -671,30 +696,78 @@ static class G9xMacros
     }
 
     // The pages new macros can take: 2 to 16 (the flash), out of the directory, that no button of a profile in it points to, nor
-    // one of kept (the bindings about to be saved), and that read all FF. now: the running profile as just read.
+    // one of kept (the bindings about to be saved), nor a jump of their macros, and that read all FF or hold only macros (Reusable).
+    // now: the running profile as just read.
     public static List<int> FreePages(Hidpp device, MouseProtocol.State state, byte[] now, G9xModel model, IEnumerable<byte[]> kept = null)
     {
         var directory = G9xRegisters.ReadPage(device, 1);
         if (!G9xRegisters.Valid(directory)) throw new RefusedException("The mouse's profile list is damaged, not touching it");
-        var used = new HashSet<int>(G9xRegisters.DirectoryPages(directory)) { state.Sector };
+        var used = new HashSet<int>(G9xRegisters.DirectoryPages(directory)) { 0, 1, state.Sector };
+        var pages = new Dictionary<int, byte[]> { { state.Sector, now } };
+        Func<int, byte[]> readPage = number =>
+        {
+            byte[] page;
+            if (!pages.TryGetValue(number, out page)) pages[number] = page = G9xRegisters.ReadPage(device, number);
+            return page;
+        };
+        // Each pointer is a page and an offset in words.
+        var pointers = new Queue<int[]>();
         foreach (int profile in used.Where(page => page >= 2 && page <= 16).ToList())
         {
-            var page = profile == state.Sector ? now : G9xRegisters.ReadPage(device, profile);
-            for (int i = 0; i < model.ButtonCount; i++)
+            var page = readPage(profile);
+            for (int at = model.ButtonsAt; at < model.ButtonsAt + G9xRegisters.ButtonLength * model.ButtonCount; at += G9xRegisters.ButtonLength)
+                if (page[at] < 0x80) pointers.Enqueue(new int[] { page[at], page[at + 1] });
+        }
+        if (kept != null) foreach (var binding in kept.Where(Macros.IsMacro)) pointers.Enqueue(new int[] { binding[1], binding[2] });
+        var followed = new HashSet<int>();
+        while (pointers.Count > 0)
+        {
+            var pointer = pointers.Dequeue();
+            used.Add(pointer[0]);
+            if (pointer[0] < 2 || pointer[0] > 16 || !followed.Add(pointer[0] << 8 | pointer[1])) continue;
+            List<byte[]> steps;
+            try { steps = Steps(readPage(pointer[0]), pointer[1] * 2); }
+            catch (HidppError) { continue; }
+            if (steps == null) continue;
+            // A jump's target page is used too, whatever its offset's unit (the references don't say).
+            foreach (var step in steps)
             {
-                byte type = page[model.ButtonsAt + G9xRegisters.ButtonLength * i];
-                if (type < 0x80) used.Add(type);
+                if (step[0] == 0x44 || step[0] == 0x45) pointers.Enqueue(new int[] { step[1], step[2] });
+                if (step[0] == 0x61) pointers.Enqueue(new int[] { step[3], step[4] });
             }
         }
-        if (kept != null) foreach (var binding in kept.Where(Macros.IsMacro)) used.Add(binding[1]);
         var free = new List<int>();
         for (int number = 2; number <= 16; number++)
         {
             if (used.Contains(number)) continue;
-            try { if (G9xRegisters.ReadPage(device, number).All(value => value == 0xFF)) free.Add(number); }
+            try { if (Reusable(readPage(number))) free.Add(number); }
             catch (HidppError) { }
         }
         return free;
+    }
+
+    // A page that reads all FF, or holds only macros (each from an even offset to its FF, FF between them, every step a known one,
+    // the CRC valid), as G-Lite and LGS write them: once nothing points to them, it can take new ones, as the HID++ 2.0 mice's sectors
+    // do. A profile page left out of the directory (a real G9 has two) doesn't parse so: its first bytes are a colour, or FF 00.
+    static bool Reusable(byte[] page)
+    {
+        if (page.All(value => value == 0xFF)) return true;
+        if (!G9xRegisters.Valid(page)) return false;
+        for (int offset = 0; offset < G9xRegisters.PageSize - 2; )
+        {
+            if (page[offset] == 0xFF) { offset++; continue; }
+            if (offset % 2 != 0) return false;
+            var steps = Steps(page, offset);
+            if (steps == null || steps.Count == 0 || !steps.All(step => Known(step[0]))) return false;
+            offset += steps.Sum(step => step.Length) + 1;
+        }
+        return true;
+    }
+
+    static bool Known(byte code)
+    {
+        return (code >= 0x01 && code <= 0x03) || (code >= 0x20 && code <= 0x24) || (code >= 0x40 && code <= 0x45) || code == 0x60
+            || code == 0x61 || code >= 0x80;
     }
 
     // Writes the new macros in buttons (Macros.IsNew) to free pages, each backed up first by backup, and puts their entries
@@ -704,6 +777,8 @@ static class G9xMacros
     {
         if (!buttons.Any(Macros.IsNew)) return;
         if (!state.SavesMacros) throw new RefusedException("This mouse can't save macros");
+        // Before anything is written: writing a page loads the profile read again (0x0F), which would hide a switch made since.
+        G9xRegisters.CheckRunning(device, state);
         var turned = new byte[buttons.Length][];
         for (int i = 0; i < buttons.Length; i++)
         {
@@ -713,11 +788,13 @@ static class G9xMacros
             turned[i] = Macros.NewBinding(steps);
         }
         var pages = Macros.Place(turned, FreePages(device, state, now, model, buttons), G9xRegisters.PageSize);
-        backup(pages.ToDictionary(pair => pair.Key.ToString("X4"), pair => G9xRegisters.ReadPage(device, pair.Key)));
+        // A reused page held macros nothing points to: on a failed write it gets them back.
+        var previous = pages.ToDictionary(pair => pair.Key, pair => G9xRegisters.ReadPage(device, pair.Key));
+        backup(previous.ToDictionary(pair => pair.Key.ToString("X4"), pair => pair.Value));
         foreach (var pair in pages)
         {
             MouseProtocol.WriteChecksum(pair.Value);
-            G9xRegisters.StorePage(device, state, pair.Key, pair.Value, Enumerable.Repeat((byte)0xFF, G9xRegisters.PageSize).ToArray());
+            G9xRegisters.StorePage(device, state, pair.Key, pair.Value, previous[pair.Key]);
         }
         for (int i = 0; i < buttons.Length; i++)
         {

@@ -229,4 +229,11 @@ class G300Mouse : IMouse
     }
     public string Describe(byte[] profile) { return "profile " + (profile[0] - FirstProfileReport + 1); }
     public int DefaultStage(byte[] profile) { return DefaultStageOf(profile); }
+    // No onboard macros on this mouse.
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count) { return null; }
+    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
+    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
+    }
 }

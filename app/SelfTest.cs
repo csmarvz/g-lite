@@ -1791,9 +1791,9 @@ static class SelfTest
         g9MacroButtons[6] = Macros.NewBinding(Hex("2001FF"));
         Dictionary<string, byte[]> g9MacroBackup = null;
         var g9Free = G9xMacros.FreePages(g9MacroMouse, g9MacroState, g9MacroBefore, G9xModel.G9);
-        var g9Mouse9 = new G9xMouse(G9xModel.G9);
-        g9Mouse9.PlaceMacros(g9MacroMouse, g9MacroState, g9MacroBefore, g9MacroButtons, sectors => g9MacroBackup = sectors);
-        g9Mouse9.Save(g9MacroMouse, g9MacroState, g9MacroBefore, new MouseSettings { Dpi = 1200, Stage = 0, Buttons = g9MacroButtons });
+        var g9MacroDriver = new G9xMouse(G9xModel.G9);
+        g9MacroDriver.PlaceMacros(g9MacroMouse, g9MacroState, g9MacroBefore, g9MacroButtons, sectors => g9MacroBackup = sectors);
+        g9MacroDriver.Save(g9MacroMouse, g9MacroState, g9MacroBefore, new MouseSettings { Dpi = 1200, Stage = 0, Buttons = g9MacroButtons });
         Check(g9Free.SequenceEqual(Enumerable.Range(8, 9)) && g9MacroBackup != null && g9MacroBackup.Keys.SequenceEqual(new[] { "0008" })
             && g9MacroButtons[9].SequenceEqual(Hex("00080200")) && g9MacroButtons[8].SequenceEqual(Hex("00080200"))
             && g9MacroButtons[6].SequenceEqual(Hex("00080000"))
@@ -1806,6 +1806,20 @@ static class SelfTest
             && G9xMacros.FreePages(g9MacroMouse, g9MacroState, g9MacroMouse.Pages[3], G9xModel.G9).SequenceEqual(Enumerable.Range(9, 8)),
             "the G9 places new macros in the first free page (a macro used twice written once, each at an even offset), backed up, "
             + "before the profile that points to them by page and offset in words; LGS's page 7 stays");
+        // A page holding only macros nothing points to is reused; a profile page out of the directory isn't, nor a page a kept
+        // binding's macro jumps to.
+        var g9Pages = FakeG9x.G9();
+        g9Pages.Pages[8] = (byte[])g9Pages.Pages[7].Clone();
+        g9Pages.Pages[9] = (byte[])g9Pages.Pages[2].Clone();
+        g9Pages.Pages[11] = FakeG9x.Page("440C00FF");
+        var g9PagesState = G9xRegisters.Read(g9Pages, G9xModel.G9);
+        Check(G9xMacros.FreePages(g9Pages, g9PagesState, g9Pages.Pages[3], G9xModel.G9, new[] { Hex("000B0000") })
+                .SequenceEqual(new[] { 8, 10, 13, 14, 15, 16 })
+            && G9xRegisters.ButtonEntry(Macros.NewBinding(Hex("2001FF"))) == null
+            && G9xMacros.FromBody(Hex("430100" + "20FF" + "400094" + "400008" + "02" + "FF")).SequenceEqual(Hex("220124FF4300944300080223" + "01FF"))
+            && G9xMacros.FromBody(Hex("43013101440131FF")).SequenceEqual(Hex("220120310121312301FF")),
+            "the G9 reuses a page of macros nothing points to, not a stale profile page nor a jump's target; a macro not placed has no "
+            + "entry; a repeat releases what it still holds, as LGS's zoom macros do");
         // What MousePage.Follow reads every second: the DPI and the running profile's place, set by the mouse's own buttons.
         int followedDpi, followedProfile, g9xFollowedDpi, g9xFollowedProfile;
         g9Mouse.Registers[0x63] = FakeHidpp.Hex("8A0080");
