@@ -128,6 +128,18 @@ abstract class DevicePage : Control, IPage
         return headerMacrosButton;
     }
 
+    // Macros on a binding's dropdown, picked another way than through its submenu (as the traces do): the macros as a menu.
+    protected void ShowMacroMenu(ToolStripItem[] items, Control anchor)
+    {
+        var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
+        menu.BackColor = Theme.Card;
+        menu.ForeColor = Theme.Text;
+        menu.Items.AddRange(items);
+        menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+        if (Ui.Popped != null) { Ui.Popped(menu); return; }
+        menu.Show(anchor, new Point(0, anchor.Height + (int)(2 * Ui.DpiScale)));
+    }
+
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);

@@ -784,11 +784,39 @@ static class G915Lighting
     // The profile with its first count buttons (the G keys) as its factory copy has them; the rest stays.
     public static byte[] FactoryButtons(Hidpp hidpp, int sector, byte[] profile, int count)
     {
-        var rom = MouseProtocol.ReadSector(hidpp, 0x100 + sector, profile.Length);
-        var buttons = ReadButtons(rom, count);
+        return WithButtons(profile, ReadFactoryButtons(hidpp, sector, profile.Length, count));
+    }
+
+    public static byte[][] ReadFactoryButtons(Hidpp hidpp, int sector, int size, int count)
+    {
+        var buttons = ReadButtons(MouseProtocol.ReadSector(hidpp, 0x100 + sector, size), count);
         if (buttons.Any(binding => binding.All(value => value == 0xFF)))
             throw new RefusedException("Couldn't read the keyboard's factory G keys");
-        return WithButtons(profile, buttons);
+        return buttons;
+    }
+
+    // Macro format 1 (0x8100 fn 0 byte 2), as on the mice, with more than the directory's sector and one profile (byte 6).
+    public static bool TakesMacros(Hidpp hidpp)
+    {
+        var info = hidpp.Call(hidpp.FeatureIndex(0x8100), 0);
+        return info[2] == 1 && info[6] > 2;
+    }
+
+    // The sectors free for new macros: those no profile of the directory nor its macros use, in either layer (G1-G5 at 0x20, G-shift
+    // at 0x60, where G HUB puts a second copy of each macro, docs/G815-G915.md), as on a mouse of format 4.
+    public static List<int> FreeMacroSectors(Hidpp hidpp, int sector, byte[] profile, IEnumerable<byte[]> kept = null)
+    {
+        var info = hidpp.Call(hidpp.FeatureIndex(0x8100), 0);
+        if (info[2] != 1) throw new RefusedException("This keyboard can't save macros");
+        return MouseProtocol.FreeSectors(hidpp, sector, profile.Length, info[6], false, profile, kept);
+    }
+
+    // Writes the new macros among buttons to free sectors, after backup gets those sectors as they were, and puts pointers to them
+    // in buttons' place: before the profile that points to them is written, as on a mouse.
+    public static void PlaceMacros(Hidpp hidpp, int sector, byte[] profile, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        if (!buttons.Any(Macros.IsNew)) return;
+        MouseProtocol.WriteMacros(hidpp, FreeMacroSectors(hidpp, sector, profile, buttons), profile.Length, buttons, backup);
     }
 
     // The lighting and idle times of the factory copy of the profile at `sector` (0101 for 0001 on the G915 TKL), into a copy of

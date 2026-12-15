@@ -699,16 +699,22 @@ static class MouseProtocol
     // profile on the mouse points there any more.
     public static List<int> FreeSectors(Hidpp hidpp, State state, byte[] now, IEnumerable<byte[]> kept = null)
     {
-        var sectors = new Dictionary<int, byte[]> { { state.Sector, now } };
+        return FreeSectors(hidpp, state.Sector, state.SectorSize, state.SectorCount, State.WideFormat(state.Format), now, kept);
+    }
+
+    // The same from the running sector, the sector size and count (0x8100 fn 0) and the layout: the G815's profile is format 4's.
+    public static List<int> FreeSectors(Hidpp hidpp, int running, int sectorSize, int sectorCount, bool wide, byte[] now,
+        IEnumerable<byte[]> kept = null)
+    {
+        var sectors = new Dictionary<int, byte[]> { { running, now } };
         Func<int, byte[]> readSector = sector =>
         {
             byte[] data;
-            if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, state.SectorSize);
+            if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, sectorSize);
             return data;
         };
-        bool wide = State.WideFormat(state.Format);
         var directory = readSector(0x0000);
-        var used = new HashSet<int> { 0x0000, state.Sector };
+        var used = new HashSet<int> { 0x0000, running };
         for (int i = 0; i + 1 < directory.Length - 2; i += 4)
         {
             int sector = ReadUInt16BigEndian(directory, i);
@@ -728,7 +734,7 @@ static class MouseProtocol
         if (kept != null)
             foreach (var binding in kept.Where(global::Macros.IsMacro))
                 used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
-        return Enumerable.Range(1, Math.Min(state.SectorCount, 0x100) - 1)
+        return Enumerable.Range(1, Math.Min(sectorCount, 0x100) - 1)
             .Where(sector => !used.Contains(sector) && (!wide || Reusable(readSector, sector)))
             .ToList();
     }
@@ -756,8 +762,13 @@ static class MouseProtocol
     {
         if (!buttons.Any(global::Macros.IsNew)) return;
         if (!state.SavesMacros) throw new RefusedException("This mouse can't save macros");
-        var sectors = global::Macros.Place(buttons, FreeSectors(hidpp, state, now, buttons.ToList()), state.SectorSize);
-        backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadOrUnwritten(hidpp, pair.Key, state.SectorSize)));
+        WriteMacros(hidpp, FreeSectors(hidpp, state, now, buttons.ToList()), state.SectorSize, buttons, backup);
+    }
+
+    public static void WriteMacros(Hidpp hidpp, List<int> free, int sectorSize, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        var sectors = global::Macros.Place(buttons, free, sectorSize);
+        backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadOrUnwritten(hidpp, pair.Key, sectorSize)));
         foreach (var pair in sectors)
         {
             WriteChecksum(pair.Value);

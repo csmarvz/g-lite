@@ -222,9 +222,9 @@ static class Macros
             byte[] pointer;
             if (!placed.TryGetValue(key, out pointer))
             {
-                if (steps.Length > sectorSize - 2) throw new RefusedException("A macro is too long for the mouse's memory");
+                if (steps.Length > sectorSize - 2) throw new RefusedException("A macro is too long for the onboard memory");
                 if (offset + steps.Length > sectorSize - 2) { free++; offset = 0; }
-                if (free >= freeSectors.Count) throw new RefusedException("Not enough free memory on the mouse for the macros");
+                if (free >= freeSectors.Count) throw new RefusedException("Not enough free onboard memory for the macros");
                 int sector = freeSectors[free];
                 if (!sectors.ContainsKey(sector)) sectors[sector] = Enumerable.Repeat((byte)0xFF, sectorSize).ToArray();
                 steps.CopyTo(sectors[sector], offset);
