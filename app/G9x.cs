@@ -475,7 +475,8 @@ static class G9xRegisters
     public static void StorePage(Hidpp device, MouseProtocol.State state, int number, byte[] page, byte[] previous)
     {
         if (!state.Flash || !state.Writable || number < 2 || number > 16) throw new RefusedException("Saving isn't supported on this mouse");
-        if (page.Length != PageSize || !Valid(page)) throw new RefusedException("Refusing to write a profile with a bad checksum");
+        string what = number == state.Sector ? "profile" : "page of macros";
+        if (page.Length != PageSize || !Valid(page)) throw new RefusedException("Refusing to write a " + what + " with a bad checksum");
         byte pageNumber = (byte)number;
         device.Register(0x80, 0x0F, 0xFF);
         bool erased = false;
@@ -503,11 +504,11 @@ static class G9xRegisters
                 throw new IOException("Saving failed halfway (" + ex.Message
                     + "). The mouse is on its factory profile: restore the backup from Backups, or replug it and save again.", ex);
             }
-            throw new IOException("Saving failed (" + ex.Message + "), so the profile as it was is back on the mouse.", ex);
+            throw new IOException("Saving failed (" + ex.Message + "), so the " + what + " as it was is back on the mouse.", ex);
         }
         device.Register(0x80, 0x0F, 0x00, state.Current[0]);
         if (!ReadPage(device, pageNumber).SequenceEqual(page))
-            throw new IOException("The profile on the mouse didn't read back the same after saving");
+            throw new IOException("The " + what + " on the mouse didn't read back the same after saving");
     }
 
     static void WritePage(Hidpp device, byte pageNumber, byte[] page, Action erasing)

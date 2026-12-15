@@ -186,19 +186,41 @@ static class Report
         for (int entry = 0; entry + 2 < 510 && directory[entry] != 0xFF && pageNumbers.Count < 17; entry += 3)
             if (directory[entry] >= 2 && directory[entry] < 32) pageNumbers.Add(directory[entry]);
         int currentPage = current != null && current[0] == 0 && current[1] < 16 ? G9xRegisters.Entry(directory, current[1]) : -1;
-        foreach (var pageNumber in pageNumbers)
+        Action<int, byte[], string> show = (pageNumber, page, note) =>
         {
-            var page = pageNumber == 1 ? directory : ReadPage(device, pageNumber);
-            if (page == null) break;
             text.AppendLine();
-            text.AppendLine("page " + pageNumber.ToString("X2") + (G9xRegisters.Valid(page) ? "" : ", bad checksum")
-                + (pageNumber == currentPage ? ", current" : ""));
+            text.AppendLine("page " + pageNumber.ToString("X2") + (G9xRegisters.Valid(page) ? "" : ", bad checksum") + note);
             for (int offset = 0; offset < 512; offset += 16)
             {
                 var row = page.Skip(offset).Take(16).ToArray();
                 if (offset > 0 && offset < 496 && (row.All(value => value == 0xFF) || row.All(value => value == 0))) continue;
                 text.AppendLine(offset.ToString("X3") + "=" + Hex(row, " "));
             }
+        };
+        foreach (var pageNumber in pageNumbers)
+        {
+            var page = pageNumber == 1 ? directory : ReadPage(device, pageNumber);
+            if (page == null) return text.ToString();
+            show(pageNumber, page, pageNumber == currentPage ? ", current" : "");
+        }
+        // The flash's other pages (2 to 16): the macros the buttons point to (LGS put a G9's on page 7, which the directory doesn't
+        // list), profiles left out of the directory; those all FF in one line.
+        var empty = new List<string>();
+        for (int pageNumber = 2; pageNumber <= 16; pageNumber++)
+        {
+            if (pageNumbers.Contains(pageNumber)) continue;
+            byte[] page;
+            // A page refused is skipped; a timeout ends the list.
+            try { page = G9xRegisters.ReadPage(device, pageNumber); }
+            catch (HidppError) { continue; }
+            catch (TimeoutException) { break; }
+            if (page.All(value => value == 0xFF)) empty.Add(pageNumber.ToString("X2"));
+            else show(pageNumber, page, ", not listed");
+        }
+        if (empty.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine("pages all FF: " + string.Join(" ", empty));
         }
         return text.ToString();
     }

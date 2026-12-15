@@ -69,6 +69,8 @@ class MacrosView : Control
     public Func<byte[], string> BoundTo { set { listBox.BoundTo = value; } }
     // The longest body one sector holds, with its CRC.
     public int MaxLength = 253;
+    // A body's size as the device stores it, which MaxLength counts in: the G9x family's steps are longer (G9xMacros.FromBody).
+    public Func<byte[], int> StoredLength = macroBody => macroBody.Length;
     // On a mouse whose macros nobody has seen play (formats 6 to 8), said where the view opens.
     public bool Experimental
     {
@@ -550,7 +552,7 @@ class MacrosView : Control
         }
         Store();
         ShowSteps();
-        if (body.Length > MaxLength) StopCapture();
+        if (StoredLength(body) > MaxLength) StopCapture();
     }
 
     // Bind's list above Bind; opening it starts with no button picked.
@@ -743,8 +745,9 @@ class MacrosView : Control
         if (!bindButton.Enabled) bindPanel.Visible = false;
         // Revert: on once the macro differs from what it was when picked.
         revertButton.Enabled = pickedBody != null && (nameField.Box.Text.Trim() != pickedName || !body.SequenceEqual(pickedBody));
-        sizeLabel.Text = body.Length + (body.Length == 1 ? " byte" : " bytes") + (body.Length > MaxLength ? ", more than the " + MaxLength + " a macro can take" : "");
-        sizeLabel.ForeColor = body.Length > MaxLength ? Theme.Error : Theme.Dim;
+        int size = StoredLength(body);
+        sizeLabel.Text = size + (size == 1 ? " byte" : " bytes") + (size > MaxLength ? ", more than the " + MaxLength + " a macro can take" : "");
+        sizeLabel.ForeColor = size > MaxLength ? Theme.Error : Theme.Dim;
         sizeLabel.Left = steps.Right - sizeLabel.Width;
     }
 }

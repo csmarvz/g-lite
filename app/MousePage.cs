@@ -1340,6 +1340,13 @@ class MousePage : DevicePage
         macrosButton.On = true;
         macrosButton.Invalidate();
         macrosView.MaxLength = state.SectorSize - 2;
+        // A step the G9x family has no like for (the horizontal wheel) leaves the size as macro format 1's: the save refuses it.
+        bool pageMacros = state.PageMacros;
+        macrosView.StoredLength = macroBody =>
+        {
+            var stored = pageMacros ? G9xMacros.FromBody(macroBody) : null;
+            return stored != null ? stored.Length : macroBody.Length;
+        };
         macrosView.ShowStatus(statusText, statusWarn);
         macrosView.Open(showBody);
         CountFree();

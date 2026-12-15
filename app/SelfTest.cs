@@ -1860,8 +1860,12 @@ static class SelfTest
             + "from 35) in the G500's and G500s's units; through their receiver they never read or write a profile page, nor a profile that doesn't start its page");
         var g9xReport = Report.Registers(new FakeG9x(),
             new FoundDevice { Name = "G9x Laser Mouse", Kind = "mouse", Link = "USB", Hidpp10 = true }, "MousePage");
-        Check(g9xReport.Contains("long 63=22 00 22 00 80 01") && g9xReport.Contains("page 02, current") && g9xReport.Contains("page 04"),
-            "the G9x report has its registers and profile pages");
+        var g9Report = Report.Registers(FakeG9x.G9(),
+            new FoundDevice { Name = "G9 Laser Mouse", Kind = "mouse", Link = "USB", Hidpp10 = true }, "MousePage");
+        Check(g9xReport.Contains("long 63=22 00 22 00 80 01") && g9xReport.Contains("page 02, current") && g9xReport.Contains("page 04")
+            && g9Report.Contains("page 07, not listed" + Environment.NewLine + "000=22 01 20 31 01 23 01 21 31 FF 22 01 20 34 01 21")
+            && g9Report.Contains("pages all FF: 08 09 0A 0B 0C 0D 0E 0F 10"),
+            "the G9x and G9 reports have their registers, profile pages and the other pages (the G9's macros on page 7)");
         Check(new[] { "g515-tkl.json", "g915-tkl.json", "g915.json", "g512-x-75.json" }.All(x => KeyLayout.Load(x).Rows.Length > 5),
             "the key layouts load");
         var g915 = new FakeG915();
