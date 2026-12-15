@@ -50,7 +50,11 @@ class MacrosView : Control
     public Func<int> BindProfile;
     public event Action<int> BindProfilePicked;
     readonly StatusLine statusLine;
+    // Bind: its list in the steps' place, and the profiles, Cancel and Save in the footer's.
     readonly BindPanel bindPanel;
+    readonly FlatButton bindCancelButton, bindSaveButton;
+    readonly SegmentedPicker bindProfiles;
+    bool binding, settingProfiles;
     readonly FlatButton cancelDeleteButton, confirmDeleteButton;
     // A button of the running profile uses the macro: Delete is Unbind. unsavedBinding: a button's binding to it isn't on the mouse
     // yet (an edit, or a bind not saved), and Bind is Save.
@@ -125,7 +129,7 @@ class MacrosView : Control
         kindPicker.Anchor = right;
         kindPicker.Picked += index => SetKind((Macros.Kind)index);
 
-        // The type's hint (or the capture's) under the picker, one line.
+        // The type's hint under the picker, one line.
         hint = Ui.Text(this, "", 296, 92, () => Theme.Dim, 9f);
         hint.AutoSize = false;
         hint.AutoEllipsis = true;
@@ -197,30 +201,29 @@ class MacrosView : Control
         bindButton.Click += (s, e) =>
         {
             if (unsavedBinding) { if (SaveAsked != null) SaveAsked(); }
-            else if (bindPanel.Visible) bindPanel.Visible = false;
             else ShowBind(true);
         };
-        bindPanel = Ui.Add(this, new BindPanel(), 236, 300, 400, 200);
-        bindPanel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        bindPanel = Ui.Add(this, new BindPanel { AccessibleName = "Bind list" }, steps.Left, steps.Top, steps.Width, steps.Height);
+        bindPanel.Anchor = steps.Anchor;
         bindPanel.Visible = false;
-        // A click anywhere but the list or Bind closes it, outside the view too.
-        var clicks = new ClickOutside(() => BeginInvoke((Action)(() => bindPanel.Visible = false)), bindPanel, bindButton);
-        bindPanel.VisibleChanged += (s, e) =>
-        {
-            if (bindPanel.Visible) Application.AddMessageFilter(clicks); else Application.RemoveMessageFilter(clicks);
-        };
-        // The Save button's rounded corners show its parent's colour: the panel's card, not the view's.
-        Ui.Style(bindPanel, () => bindPanel.BackColor = Theme.Card);
         bindPanel.Picked += slot => { bindSlot = slot; ShowBind(false); };
-        bindPanel.SaveAsked += () =>
+        bindCancelButton = Ui.Add(this, new FlatButton { Text = "Cancel", AccessibleName = "Cancel binding" }, 488, 613, 72, 32);
+        bindCancelButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        bindCancelButton.Visible = false;
+        bindCancelButton.Click += (s, e) => EndBind();
+        bindSaveButton = Ui.Add(this, new FlatButton { Style = ButtonStyle.Primary, Text = "Save" }, 568, 613, 68, 32);
+        bindSaveButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        bindSaveButton.Visible = false;
+        bindSaveButton.Click += (s, e) =>
         {
             int slot = bindSlot;
-            bindPanel.Visible = false;
-            bindButton.Focus();
+            EndBind();
             if (slot >= 0 && BindSaved != null) BindSaved(slot, Body());
         };
-        bindPanel.CloseAsked += () => { bindPanel.Visible = false; bindButton.Focus(); };
-        bindPanel.ProfilePicked += index => { if (BindProfilePicked != null) BindProfilePicked(index); };
+        bindProfiles = Ui.Add(this, new SegmentedPicker { AccessibleName = "Onboard profile" }, 300, 613, 144, 32);
+        bindProfiles.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        bindProfiles.Visible = false;
+        bindProfiles.Picked += index => { if (!settingProfiles && BindProfilePicked != null) BindProfilePicked(index); };
         emptyLabel = Ui.Text(this, "Pick a macro, or New to make one.", 248, 20, () => Theme.Dim, 9.75f);
 
         editor.AddRange(new Control[] { nameLabel, nameField, typeLabel, kindPicker, standardToggle, standardLabel, delayField, delayUnit,
@@ -239,7 +242,7 @@ class MacrosView : Control
             e.Graphics.DrawLine(pen, 0, 0, Width, 0);
             e.Graphics.DrawLine(pen, 0, footer, Width, footer);
             e.Graphics.DrawLine(pen, divider, 0, divider, footer);
-            if (steps.Visible) e.Graphics.DrawLine(pen, divider, steps.Top - 1, Width, steps.Top - 1);
+            if (steps.Visible || bindPanel.Visible) e.Graphics.DrawLine(pen, divider, steps.Top - 1, Width, steps.Top - 1);
         }
         // Recording: the steps' area outlined in red, on its lines, 2 px.
         if (!steps.Visible || steps.Capturing != StepList.CaptureMode.Record) return;
@@ -266,7 +269,7 @@ class MacrosView : Control
     protected override bool ProcessCmdKey(ref Message message, Keys keyData)
     {
         if (keyData == Keys.Escape && confirmDeleteButton.Visible) { AskDelete(false); return true; }
-        if (keyData == Keys.Escape && bindPanel.Visible) { bindPanel.Visible = false; bindButton.Focus(); return true; }
+        if (keyData == Keys.Escape && binding) { EndBind(); return true; }
         // Esc in a delay being edited (the steps hold the focus without having it) goes to its box, which cancels the edit.
         if (keyData == Keys.Escape && Visible && steps.Capturing == StepList.CaptureMode.None && !(steps.ContainsFocus && !steps.Focused))
         {
@@ -283,7 +286,7 @@ class MacrosView : Control
     {
         listBox.Invalidate();
         ShowDelete();
-        if (bindPanel.Visible) ShowBind(false);
+        if (binding) ShowBind(false);
     }
 
     // Opens on the macro with this body, or the first.
@@ -303,7 +306,7 @@ class MacrosView : Control
     {
         if (!Visible) return;
         AskDelete(false);
-        bindPanel.Visible = false;
+        EndBind();
         StopCapture();
         Cover(false);
         Visible = false;
@@ -343,7 +346,7 @@ class MacrosView : Control
     void Pick(MacroList.Entry entry)
     {
         AskDelete(false);
-        bindPanel.Visible = false;
+        EndBind();
         StopCapture();
         showing = false;
         number = entry == null ? 0 : entry.Number;
@@ -489,6 +492,7 @@ class MacrosView : Control
 
     void StartCapture(StepList.CaptureMode capture)
     {
+        EndBind();
         steps.Capturing = capture;
         steps.Focus();
         ShowCapture();
@@ -505,14 +509,11 @@ class MacrosView : Control
         var capture = steps.Capturing;
         recordButton.Text = capture == StepList.CaptureMode.Record ? "Stop" : "Record";
         recordButton.Invalidate();
-        ShowHint();
     }
 
     void ShowHint()
     {
-        hint.Text = steps.Capturing == StepList.CaptureMode.Record ? "Recording keys, Esc, and clicks and the wheel on the steps. Stop to end."
-            : steps.Capturing == StepList.CaptureMode.Replace ? "Press a key, or click or scroll on the steps. Click elsewhere to cancel."
-            : forever ? "Plays the steps over and over until the profile changes."
+        hint.Text = forever ? "Plays the steps over and over until the profile changes."
             : KindHints[(int)kind];
     }
 
@@ -576,28 +577,64 @@ class MacrosView : Control
             at = downAt;
         }
     }
-    // Bind's list above Bind; opening it starts with no button picked.
+    // Bind: the buttons in the steps' place, under BIND <NAME> TO, and the profiles, Cancel and Save in the footer; opening it starts
+    // with no button picked. Save and Cancel go back to the steps.
     void ShowBind(bool opening)
     {
         if (BindRows == null) return;
         if (opening)
         {
             StopCapture();
+            steps.EndEdit();
             bindSlot = -1;
         }
         var rows = BindRows(Body());
-        if (rows == null || rows.Count == 0) { bindPanel.Visible = false; return; }
+        if (rows == null || rows.Count == 0) { EndBind(); return; }
         string name = nameField.Box.Text.Trim();
         int slot = rows.Any(row => row.Slot == bindSlot) ? bindSlot : -1;
-        bindPanel.Show("BIND " + (name == "" ? "THE MACRO" : name.ToUpperInvariant()) + " TO", rows, slot,
-            BindProfiles == null ? new string[0] : BindProfiles(), BindProfile == null ? -1 : BindProfile(),
-            SaveText == null ? "Save" : SaveText(), slot >= 0 && CanSave != null && CanSave());
-        bindPanel.SetBounds(bindButton.Right - bindPanel.Width, bindButton.Top - (int)(8 * Ui.DpiScale) - bindPanel.Height,
-            bindPanel.Width, bindPanel.Height);
+        bindPanel.Show(rows, slot);
+        stepsTitle.Text = "BIND " + (name == "" ? "THE MACRO" : name.ToUpperInvariant()) + " TO";
+        // Save at the footer's right end, then Cancel and the profiles, as the screen's footer has them.
+        string saveText = SaveText == null ? "Save" : SaveText();
+        bindSaveButton.Text = saveText;
+        bindSaveButton.AccessibleName = saveText;
+        bindSaveButton.Enabled = slot >= 0 && CanSave != null && CanSave();
+        int gap = (int)(8 * Ui.DpiScale);
+        int saveWidth = TextRenderer.MeasureText(saveText, Ui.Get(9.75f, Ui.Semibold)).Width + (int)(28 * Ui.DpiScale);
+        bindSaveButton.SetBounds(bindButton.Right - saveWidth, bindButton.Top, saveWidth, bindButton.Height);
+        bindCancelButton.Left = bindSaveButton.Left - gap - bindCancelButton.Width;
+        var profileNames = BindProfiles == null ? new string[0] : BindProfiles();
+        settingProfiles = true;
+        bindProfiles.Items = profileNames;
+        bindProfiles.Index = BindProfile == null ? -1 : BindProfile();
+        settingProfiles = false;
+        int pickerWidth = (int)((profileNames.Length > 3 ? 36 : 48) * Math.Max(1, profileNames.Length) * Ui.DpiScale);
+        bindProfiles.SetBounds(bindCancelButton.Left - gap - pickerWidth, bindButton.Top, pickerWidth, bindButton.Height);
+        bindProfiles.Visible = profileNames.Length > 1;
+        bindProfiles.Invalidate();
+        bindSaveButton.Invalidate();
         if (!opening) return;
-        bindPanel.Visible = true;
-        bindPanel.BringToFront();
+        binding = true;
+        steps.Visible = sizeLabel.Visible = false;
+        foreach (var button in new[] { backButton, deleteButton, revertButton, bindButton }) button.Visible = false;
+        bindPanel.Visible = bindCancelButton.Visible = bindSaveButton.Visible = true;
         bindPanel.Focus();
+        Invalidate();
+    }
+
+    void EndBind()
+    {
+        if (!binding) return;
+        binding = false;
+        bool focused = bindPanel.ContainsFocus || bindCancelButton.Focused || bindSaveButton.Focused || bindProfiles.ContainsFocus;
+        bindPanel.Visible = bindCancelButton.Visible = bindSaveButton.Visible = bindProfiles.Visible = false;
+        stepsTitle.Text = "STEPS";
+        bool editing = number > 0;
+        steps.Visible = sizeLabel.Visible = editing;
+        foreach (var button in new[] { deleteButton, revertButton, bindButton }) button.Visible = editing;
+        backButton.Visible = true;
+        if (focused) (bindButton.Visible ? (Control)bindButton : listBox).Focus();
+        Invalidate();
     }
 
     // A click row's menu (its steps given, at a point in the steps), to change its button (41 and 42 with its bit, PeriHub on a G502 HERO).
@@ -655,6 +692,7 @@ class MacrosView : Control
 
     void AddDelay()
     {
+        EndBind();
         if (standard) SetStandard(false);
         standardToggle.Checked = false;
         Target.Add(DelayStep(standardDelay));
@@ -707,7 +745,7 @@ class MacrosView : Control
         bindButton.Enabled = press.Count + release.Count > 0 && (!unsavedBinding || CanSave == null || CanSave());
         bindButton.AccessibleName = unsavedBinding ? "Save the macro to its buttons" : "Bind to a button";
         bindButton.Invalidate();
-        if (unsavedBinding) bindPanel.Visible = false;
+        if (unsavedBinding) EndBind();
         if (!deleteButton.Enabled || confirmDeleteButton.Text != deleteButton.Text) AskDelete(false);
     }
 
@@ -716,13 +754,10 @@ class MacrosView : Control
     {
         if (asking && number <= 0) return;
         if (!asking && !confirmDeleteButton.Visible) return;
+        if (asking) EndBind();
         foreach (var button in new[] { backButton, deleteButton, revertButton, bindButton }) button.Visible = !asking;
         bool answering = cancelDeleteButton.Focused || confirmDeleteButton.Focused;
-        if (asking)
-        {
-            bindPanel.Visible = false;
-            StopCapture();
-        }
+        if (asking) StopCapture();
         confirmDeleteButton.Text = bound ? "Unbind" : "Delete";
         confirmDeleteButton.AccessibleName = bound ? "Unbind the macro" : "Delete the macro";
         cancelDeleteButton.AccessibleName = bound ? "Cancel unbinding" : "Cancel deleting";
@@ -762,7 +797,7 @@ class MacrosView : Control
         // The type is picked while the macro is empty: its steps aren't moved from one type's parts to another's.
         kindPicker.Enabled = press.Count + release.Count == 0;
         ShowDelete();
-        if (!bindButton.Enabled) bindPanel.Visible = false;
+        if (!bindButton.Enabled) EndBind();
         // Revert: on once the macro differs from what it was when picked.
         revertButton.Enabled = pickedBody != null && (nameField.Box.Text.Trim() != pickedName || !body.SequenceEqual(pickedBody));
         int size = StoredLength(body);
@@ -1639,99 +1674,70 @@ class IconText : Control
     }
 }
 
-// Bind's list: a row per button of the mouse, with what it does now; one picked at a time, marked until saved. × at the top, the
-// onboard profiles and Save at the bottom.
+// Bind's list, in the steps' place: a row per button with what it does now, one picked at a time, marked until saved; rows as the
+// steps' are, with the same scroll bar in the same margin.
 class BindPanel : DrawnControl
 {
     public class Row { public int Slot; public string Name, Now; public bool Off; }
     List<Row> rows = new List<Row>();
-    string title = "";
-    int picked = -1, hovered = -1, focusedRow = -1;
-    readonly FlatButton saveButton, closeButton;
-    readonly SegmentedPicker profiles;
-    bool showing;
-    public event Action<int> Picked, ProfilePicked;
-    public event Action SaveAsked, CloseAsked;
+    int picked = -1, hovered = -1, focusedRow = -1, scroll;
+    readonly ThinBar bar;
+    public event Action<int> Picked;
 
-    const int TitleHeight = 32, RowHeight = 36, FooterHeight = 52;
-    static int Scaled(int units) { return (int)(units * DpiScale); }
+    // As StepList's rows.
+    const int RowHeight = 34, RowGap = 2, EndRoom = 8;
 
     public BindPanel()
     {
-        saveButton = new FlatButton { Style = ButtonStyle.Primary, Text = "Save" };
-        Controls.Add(saveButton);
-        saveButton.Click += (s, e) => { if (SaveAsked != null) SaveAsked(); };
-        closeButton = new FlatButton { Style = ButtonStyle.Ghost, Icon = "close", AccessibleName = "Close the list" };
-        Controls.Add(closeButton);
-        closeButton.Click += (s, e) => { if (CloseAsked != null) CloseAsked(); };
-        profiles = new SegmentedPicker { AccessibleName = "Onboard profile" };
-        Controls.Add(profiles);
-        profiles.Picked += index => { if (!showing && ProfilePicked != null) ProfilePicked(index); };
+        Cursor = Cursors.Default;
+        bar = new ThinBar(this, () => scroll, () => Content, ScrollTo) { Strip = StepList.BarRoom };
+    }
+
+    int Content { get { return (int)((2 * EndRoom + rows.Count * (RowHeight + RowGap)) * DpiScale); } }
+
+    void ScrollTo(int to)
+    {
+        scroll = Math.Max(0, Math.Min(to, Content - Height));
+        Invalidate();
     }
 
     protected override bool Clicks { get { return false; } }
 
-    public void Show(string newTitle, List<Row> newRows, int pickedSlot, string[] profileNames, int profileIndex, string saveText,
-        bool canSave)
+    public void Show(List<Row> newRows, int pickedSlot)
     {
-        title = newTitle;
-        AccessibleName = "Bind list";
         rows = newRows;
         picked = pickedSlot;
         if (focusedRow >= rows.Count) focusedRow = -1;
-        Height = Scaled(TitleHeight + FooterHeight + 4) + rows.Count * Scaled(RowHeight);
-        saveButton.Text = saveText;
-        saveButton.Enabled = canSave;
-        int saveWidth = TextRenderer.MeasureText(saveText, Ui.Get(9.75f, Ui.Semibold)).Width + Scaled(28);
-        int buttonTop = Height - Scaled(FooterHeight) + Scaled(10);
-        saveButton.SetBounds(Width - Scaled(12) - saveWidth, buttonTop, saveWidth, Scaled(32));
-        // × in the title's row, as far from the top as from the right.
-        closeButton.SetBounds(Width - Scaled(5 + 26), Scaled(5), Scaled(26), Scaled(26));
-        // The footer's profile picker, sized as the screen's, next to Save.
-        showing = true;
-        profiles.Items = profileNames;
-        profiles.Index = profileIndex;
-        showing = false;
-        profiles.Visible = profileNames.Length > 1;
-        int pickerWidth = Scaled((profileNames.Length > 3 ? 36 : 48) * Math.Max(1, profileNames.Length));
-        profiles.SetBounds(saveButton.Left - Scaled(8) - pickerWidth, buttonTop, pickerWidth, Scaled(32));
-        profiles.Invalidate();
-        Invalidate();
+        ScrollTo(scroll);
     }
 
     RectangleF RowBounds(int index)
     {
-        return new RectangleF(Scaled(1), Scaled(TitleHeight) + index * Scaled(RowHeight), Width - Scaled(2), Scaled(RowHeight));
+        return new RectangleF(0, (EndRoom + index * (RowHeight + RowGap)) * DpiScale - scroll, Width - StepList.BarRoom * DpiScale,
+            RowHeight * DpiScale);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var graphics = Begin(e);
-        var box = new RectangleF(0, 0, Width - 1, Height - 1);
-        Ui.Fill(graphics, box, 8 * DpiScale, Theme.Card, Theme.Border);
-        Ui.Draw(graphics, title, Ui.Get(8.25f, Ui.Semibold), new RectangleF(Scaled(16), 0, Width - Scaled(16 + 40), Scaled(TitleHeight)), Theme.Dim,
-            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         var font = Ui.Get(9.75f, Ui.Regular);
         var small = Ui.Get(9f, Ui.Regular);
+        float inset = 12 * DpiScale;
         for (int i = 0; i < rows.Count; i++)
         {
             var row = RowBounds(i);
+            if (row.Bottom < 0 || row.Top > Height) continue;
             bool on = rows[i].Slot == picked;
             bool lit = (i == hovered || (i == focusedRow && Focused)) && !rows[i].Off;
-            if (on || lit)
-                using (var brush = new SolidBrush(on ? Theme.AccentBackground : Theme.Button)) graphics.FillRectangle(brush, row);
-            var nowColor = Theme.Dim;
+            Ui.Fill(graphics, new RectangleF(row.X + 0.5f, row.Y + 0.5f, row.Width - 1, row.Height - 1), 4 * DpiScale,
+                on ? Theme.AccentBackground : lit ? Theme.Button : Theme.Card, on ? Theme.Accent : Theme.Border);
             float nowWidth = Math.Min(row.Width / 2, TextRenderer.MeasureText(graphics, rows[i].Now, small, Size.Empty, TextFormatFlags.NoPadding).Width + 4);
-            Ui.Draw(graphics, rows[i].Now, small, new RectangleF(row.Right - Scaled(16) - nowWidth, row.Top, nowWidth, row.Height), nowColor,
+            Ui.Draw(graphics, rows[i].Now, small, new RectangleF(row.Right - inset - nowWidth, row.Top, nowWidth, row.Height), Theme.Dim,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
-            Ui.Draw(graphics, rows[i].Name, font, new RectangleF(Scaled(16), row.Top, row.Width - nowWidth - Scaled(40), row.Height),
+            Ui.Draw(graphics, rows[i].Name, font, new RectangleF(inset, row.Top, row.Width - nowWidth - 3 * inset, row.Height),
                 rows[i].Off ? Theme.Dim : Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
-        using (var pen = new Pen(Theme.Border))
-        {
-            float line = Height - Scaled(FooterHeight);
-            graphics.DrawLine(pen, 0, line, Width, line);
-        }
+        bar.Paint(graphics);
     }
 
     int RowAt(Point point)
@@ -1750,18 +1756,34 @@ class BindPanel : DrawnControl
     {
         base.OnMouseDown(e);
         Focus();
+        if (bar.MouseDown(e)) return;
         if (e.Button == MouseButtons.Left) Pick(RowAt(e.Location));
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        int index = RowAt(e.Location);
+        if (bar.MouseMove(e)) return;
+        Hover(e.Location);
+    }
+
+    void Hover(Point point)
+    {
+        int index = RowAt(point);
         Cursor = index >= 0 && !rows[index].Off ? Cursors.Hand : Cursors.Default;
         if (index != hovered) { hovered = index; Invalidate(); }
     }
 
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = -1; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); bar.MouseUp(); }
+
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); bar.MouseLeave(); hovered = -1; Invalidate(); }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        ScrollTo(scroll - e.Delta / 120 * (int)((RowHeight + RowGap) * DpiScale));
+        Hover(e.Location);
+    }
 
     protected override bool IsInputKey(Keys keyData)
     {
@@ -1775,7 +1797,14 @@ class BindPanel : DrawnControl
         {
             int step = e.KeyCode == Keys.Down ? 1 : -1, index = focusedRow;
             do index += step; while (index >= 0 && index < rows.Count && rows[index].Off);
-            if (index >= 0 && index < rows.Count) focusedRow = index;
+            if (index >= 0 && index < rows.Count)
+            {
+                focusedRow = index;
+                // The row reached scrolled into view.
+                var row = RowBounds(index);
+                if (row.Top < 0) ScrollTo(scroll + (int)Math.Floor(row.Top));
+                else if (row.Bottom > Height) ScrollTo(scroll + (int)Math.Ceiling(row.Bottom - Height));
+            }
             Invalidate();
             e.Handled = true;
         }

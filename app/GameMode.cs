@@ -406,8 +406,7 @@ sealed class KeyCatcher : IDisposable
 }
 
 // While the Game view waits for a key: a click anywhere but its field cancels (every key is taken, Esc too). Most of the window takes
-// no focus (labels, the picture, blank space), so the field wouldn't lose it. Also Bind's list in the Onboard macros view (the list and
-// its Bind button, children included).
+// no focus (labels, the picture, blank space), so the field wouldn't lose it.
 sealed class ClickOutside : IMessageFilter
 {
     readonly Control[] fields;
