@@ -68,6 +68,8 @@ class G9xMouse : IMouse
 
     public G9xMouse(G9xModel model) { this.model = model; }
 
+    public bool Pages { get { return model.Pages; } }
+
     public EffectInfo[] Effects { get { return G9xRegisters.Effects; } }
     public ButtonAction[] Actions
     {

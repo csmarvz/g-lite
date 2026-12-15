@@ -1215,7 +1215,8 @@ class MousePage : DevicePage
         if (state != null && state.SaveOnly && dirty) ClearStatus();
         else base.Shown();
         if (showingButtons) StartSpy();
-        if (!Manual && mouse is G9xMouse) follow.Start();
+        var g9xMouse = mouse as G9xMouse;
+        if (!Manual && g9xMouse != null && g9xMouse.Pages) follow.Start();
     }
 
     // The logo's control goes back to the mouse a second after the light was set last (HidppMouse.SetLight), or when the screen
@@ -1346,20 +1347,25 @@ class MousePage : DevicePage
         if (current.Dpi != dpi) Send();
     }
 
-    // A HID++ 1.0 mouse (the G9x family) sends no event when its buttons change the DPI or the profile: while the screen shows,
-    // it's read every second (two short register reads), and followed as an 0x8100 mouse's events are.
+    // A HID++ 1.0 mouse with profile pages (the G9x, G9, G500 and G500s, all wired) sends no event when its buttons change the DPI
+    // or the profile: while the screen shows, 0x63 and 0x0F are read every second and followed as an 0x8100 mouse's events are, a
+    // profile switched dropping unsaved edits as there. One read at a time, and none after a failed one until the screen shows again.
     void Follow()
     {
         var g9xMouse = mouse as G9xMouse;
-        if (g9xMouse == null || state == null || sent == null || dpiDragged || Busy) return;
+        if (g9xMouse == null || state == null || sent == null || dpiDragged || Busy || following) return;
         int dpi = 0, profile = -1, startedAt = sequence;
+        following = true;
         RunOnDevice(hidpp => g9xMouse.ReadRunning(hidpp, out dpi, out profile), () =>
         {
+            following = false;
             if (startedAt != sequence || state == null) return;
             if (state.Current != null && profile >= 0 && profile != state.Current[0]) { Load(); return; }
             if (dpi != sent.Dpi) Followed(dpi, Array.IndexOf(state.Stages, dpi));
-        }, message => { });
+        }, message => { following = false; follow.Stop(); });
     }
+
+    bool following;
 
     // A wireless device sends 0x1D4B (wireless device status) event 0 when it reconnects, after a sleep, and wants its software
     // settings again; Solaar re-applies its settings on it. The index is looked up only then, so the mouse's read sends nothing more.

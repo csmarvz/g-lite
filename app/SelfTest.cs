@@ -1627,6 +1627,14 @@ static class SelfTest
         var g9OnThird = G9xRegisters.Read(g9Mouse, G9xModel.G9);
         Check(g9Mouse.Registers[0x0F][1] == 0x02 && g9OnThird.Sector == 4 && g9OnThird.Stages.SequenceEqual(new[] { 400, 800, 1600 }),
             "the G9 runs a profile by its place in the directory");
+        // What MousePage.Follow reads every second: the DPI and the running profile's place, set by the mouse's own buttons.
+        int followedDpi, followedProfile, g9xFollowedDpi, g9xFollowedProfile;
+        g9Mouse.Registers[0x63] = FakeHidpp.Hex("8A0080");
+        new G9xMouse(G9xModel.G9).ReadRunning(g9Mouse, out followedDpi, out followedProfile);
+        new G9xMouse(G9xModel.G9x).ReadRunning(new FakeG9x(), out g9xFollowedDpi, out g9xFollowedProfile);
+        Check(followedDpi == 2000 && followedProfile == 2 && g9xFollowedDpi == 800 && g9xFollowedProfile == 0
+            && new G9xMouse(G9xModel.G9).Pages && !new G9xMouse(G9xModel.G700s).Pages,
+            "the G9 and G9x read the DPI and profile their buttons picked, for the screen to follow; the G700s isn't followed");
         var g700s = FakeG9x.G500s();
         var g700sState = G9xRegisters.Read(g700s,
             new FoundDevice { Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c07c&mi_01" }.G500Model);
