@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- G9: Save to mouse and its onboard profiles, as on the G9x: DPI stages, report rate, colour and buttons written into the profile it runs, after a backup, and P1 to P3 in the footer to switch profiles. Built from a real G9's report, which matched cvuchener's g500 notes and libratbag's layout; tried on a real one: DPI, report rate, colour, saving and switching profiles. The colour is now saved like the G9x's, no longer sent again when the mouse comes back.
+- G9x, G9, G500 and G500s: the screen follows the DPI and the profile the mouse's own buttons pick, which these mice don't announce: it reads them once a second while it shows. Tried on a G9.
+
 ### Changed
 
 - Mice: the DPI stages, their DPI and DPI Shift share one row, **DPI**. Click the stage in use again to type its DPI (the up and down keys change it by a step) or set it with the slider that opens below. Right-click a stage to assign DPI Shift to it; a diamond marks the one that has it. A mouse without stages G-Lite can edit keeps its DPI slider, and the G300 and G600 their DPI Shift slider.

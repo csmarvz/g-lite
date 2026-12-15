@@ -74,7 +74,7 @@ The preset you picked on each device is picked again when G-Lite starts, and set
 | G300, G300s | USB | Untested | The active profile's DPI levels (250 to 2500), report rate, colour (eight) and buttons, saved to the mouse with backups. Nothing changes until you save. Built from PeriHub, which saved on a G300. See [docs/G300.md](docs/G300.md). |
 | G600 | USB | Untested | The active mode's DPI levels (200 to 8200), report rate, lighting, DPI Shift and 20 buttons, saved to the mouse with backups. Nothing changes until you save. See [docs/G600.md](docs/G600.md). |
 | G500 and G500s | USB | Untested | DPI and DPI stage (up to 8200 on the G500s), report rate, profiles and switching between them, button bindings (named Button 4 to 13 until a report tells which is which), saving to the mouse, backups and restoring them. They save like the G9x. See [docs/G9x.md](docs/G9x.md). |
-| G5, G9, G700 and G700s | USB | Untested | DPI (from the G5's four settings, the G9's 200–3200, or 200–5700 / 8200 on the G700 and G700s), report rate and the G9's colour, set while G-Lite runs, and profiles. Not saved to the mouse. The G700 and G700s on their cable or through their receiver. See [docs/G9x.md](docs/G9x.md). |
+| G5, G9, G700 and G700s | USB | Untested | DPI (from the G5's four settings, the G9's 200–3200, or 200–5700 / 8200 on the G700 and G700s), report rate and the G9's colour, set while G-Lite runs. Not saved to the mouse, except on the G9: Save to mouse writes its DPI stages, report rate, colour and buttons into the profile it runs, and its profiles can be switched (tried on a real one). The G700 and G700s on their cable or through their receiver. See [docs/G9x.md](docs/G9x.md). |
 
 ### Headsets
 

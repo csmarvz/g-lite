@@ -21,7 +21,7 @@ They don't say whether a device is HID++ 1.0 or 2.0, and don't give DPI steps, r
 
 ### G9x
 
-From `Resources\G9X\Manifest\Device_Manifest.xml`, which covers the G9 (C048), G9x (C066) and G9x Call of Duty (C249). G-Lite supports the two G9x only: the G9 uses another profile layout (see [G9x.md](G9x.md)).
+From `Resources\G9X\Manifest\Device_Manifest.xml`, which covers the G9 (C048), G9x (C066) and G9x Call of Duty (C249). The G9 uses another profile layout (see [G9x.md](G9x.md)).
 
 - Probes on usage page 0xFF00, usages 1 and 2: the same short and long collections G-Lite uses.
 - Backlight type `g9x`, default colour `#FF9B00` (orange, as on profile 5 after a reset).

@@ -21,7 +21,7 @@ Reports from G-Lite's Report button, kept as they were sent, so the facts in the
 | [g733-0ab5.txt](g733-0ab5.txt) | G733 (USB 0AB5), a user's, through its receiver, G HUB running | U1 37.00, build 0131 | 2026-12-05 | [TODO.md](../TODO.md) item 1 |
 | [g604-4085.txt](g604-4085.txt) | G604 (4085, Bluetooth B024), a user's, through its receiver, in host mode (G HUB running) | MPM 21.01, build 0014 | 2026-12-04 | [G604.md](../G604.md), `FakeMouse.G604` in `app/Fake.cs` |
 | [g9x-c066.txt](g9x-c066.txt) | G9x Laser Mouse (USB C066), HID++ 1.0, three profiles from LGS, two macros on profile 3 | 58.02, build 0018 | 2026-12-04 | [G9x.md](../G9x.md), `FakeG9x` in `app/Fake.cs` |
-| [g9-c048-20261215-0741.txt](g9-c048-20261215-0741.txt) | G9 Laser Mouse (USB C048), HID++ 1.0, three profiles from a German LGS, two macros on profile 2 | 50.00, build 0029 | 2026-12-15 | [G9x.md](../G9x.md#a-real-g9) |
+| [g9-c048-20261215-0741.txt](g9-c048-20261215-0741.txt) | G9 Laser Mouse (USB C048), HID++ 1.0, three profiles from a German LGS, two macros on profiles 2 and 3 | 50.00, build 0029 | 2026-12-15 | [G9x.md](../G9x.md#a-real-g9) |
 | [g502lightspeed-407f.txt](g502lightspeed-407f.txt) | G502 LIGHTSPEED (407F, USB C08D), through its receiver | MPM 17.00, build 0008 | 2026-11-10 | `Bindings` and `ButtonSpy` in `app/Buttons.cs` |
 | [g203lightsync-c092.txt](g203lightsync-c092.txt) | G203 LIGHTSYNC (USB C092), a user's | U1 52.00, build 0010 | 2026-12-01 | [G203.md](../G203.md), `FakeMouse.G203Lightsync` in `app/Fake.cs` |
 | [g305-4074.txt](g305-4074.txt) | G305 (4074), through its receiver | RQM 68.02, build 0021 | 2026-11-19 | `FakeMouse.G305` in `app/Fake.cs`, [adding-a-device.md](../adding-a-device.md), [G305.md](../G305.md) |

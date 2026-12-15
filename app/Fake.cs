@@ -1510,11 +1510,31 @@ class FakeG9x : Hidpp
         return mouse;
     }
 
-    // A G5 or G9: a one-byte 0x63 (0x80 + index) and no profile memory; the G9 has the G9x's colour light (0x57), the G5 none.
-    public static FakeG9x Short(byte resolution, bool light)
+    // A G9 as a real one read (docs/reports/g9-c048-20261215-0741.txt): a one-byte 0x63 (0x80 + dpi / 200), on profile 2 (page 3),
+    // its pages' first 56 bytes: LGS's three profiles, two macros (on page 7) on the thumb buttons of pages 3 and 4.
+    public static FakeG9x G9()
     {
         var mouse = new FakeG9x();
-        if (!light) mouse.Registers.Remove(0x57);
+        mouse.Registers[0x0F] = FakeHidpp.Hex("000100");
+        mouse.Registers[0x51] = FakeHidpp.Hex("221100");
+        mouse.Registers[0x57] = FakeHidpp.Hex("00FF00");
+        mouse.Registers[0x63] = FakeHidpp.Hex("860080");
+        mouse.Registers[0x64] = FakeHidpp.Hex("010000");
+        mouse.Registers[0xF1] = FakeHidpp.Hex("015000");
+        mouse.Pages[2] = Page("FF0000008222118422128822220012220012210021A202810100810200810400"
+            + "8108008110008F0000814000818000830400830800" + "8F0000");
+        mouse.Pages[3] = Page("00FF00008622118822128A22220012220012210021A201810100810200810400"
+            + "0700000705008F0000814000818000830400830800" + "8F0000");
+        mouse.Pages[4] = Page("0000FF008222118422128822220012220012210121A202810100810200810400"
+            + "070A00070F008F0000814000818000830400830800" + "8F0000");
+        return mouse;
+    }
+
+    // A G5: a one-byte 0x63 (0x80 + index), no colour light and no profile memory.
+    public static FakeG9x Short(byte resolution)
+    {
+        var mouse = new FakeG9x();
+        mouse.Registers.Remove(0x57);
         mouse.Registers.Remove(0x0F);
         mouse.Registers[0x63] = new byte[] { resolution, 0, 0 };
         mouse.Pages.Clear();
@@ -2504,7 +2524,7 @@ static class DemoDevices
                 Firmware = "MPM 16.01, build 0020",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 } },
             new FoundDevice { Key = "demo|g9", Name = "G9 Laser Mouse", Kind = "mouse",
-                Link = "USB", Index = 0, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c048&mi_01&col04", Firmware = "31.01, build 0012" },
+                Link = "USB", Index = 0, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c048&mi_01&col04", Firmware = "50.00, build 0029" },
             new FoundDevice { Key = "demo|g700s", Name = "G700s Gaming Mouse", Kind = "mouse",
                 Link = "Wireless", Index = 1, WirelessId = 0x102A, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c531&mi_01&col02",
                 Models = "Wireless 102A", Firmware = "79.02, build 0016" },

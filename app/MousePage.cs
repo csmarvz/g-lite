@@ -126,7 +126,7 @@ class MousePage : DevicePage
     bool shiftDragged;
     int sequence;
     readonly Timer debounce = new Timer { Interval = 120 }, watch = new Timer { Interval = 5000 },
-        ledRelease = new Timer { Interval = 1000 };
+        ledRelease = new Timer { Interval = 1000 }, follow = new Timer { Interval = 1000 };
     readonly Toggle invert, startupToggle, demoToggle, shutdownToggle;
     // The power-on settings the mouse has, as read (StartupEffect), a setting null when the mouse wouldn't say; null before. Kept on
     // the mouse, apart from Save to mouse.
@@ -363,6 +363,7 @@ class MousePage : DevicePage
         powerOffs = Rows.Dropdown(power, powerOffRow, "Turn off after");
         powerOffs.Picked += index => { current.PowerOff = powerOffChoices[index]; Changed(true); };
         watch.Tick += (s, e) => Watch();
+        follow.Tick += (s, e) => Follow();
         if (!Manual) watch.Start();
 
         viewPick = Ui.Add(this, new SegmentedPicker { Items = new[] { "Settings", "Bindings" }, AccessibleName = "View", Visible = false },
@@ -1214,6 +1215,7 @@ class MousePage : DevicePage
         if (state != null && state.SaveOnly && dirty) ClearStatus();
         else base.Shown();
         if (showingButtons) StartSpy();
+        if (!Manual && mouse is G9xMouse) follow.Start();
     }
 
     // The logo's control goes back to the mouse a second after the light was set last (HidppMouse.SetLight), or when the screen
@@ -1234,6 +1236,7 @@ class MousePage : DevicePage
     public override void Hidden()
     {
         stages.EndEdit(true);
+        follow.Stop();
         ledRelease.Stop();
         ReleaseLogo();
         StopSpy();
@@ -1302,6 +1305,7 @@ class MousePage : DevicePage
         if (disposing)
         {
             watch.Dispose();
+            follow.Dispose();
             StopEditClicks();
             ledRelease.Stop();
             ledRelease.Dispose();
@@ -1323,15 +1327,37 @@ class MousePage : DevicePage
         int dpi = 0, stage = -1, startedAt = sequence;
         RunOnDevice(hidpp => MouseProtocol.ReadDpiAndStage(hidpp, state, out dpi, out stage), () =>
         {
-            if (startedAt != sequence || dpi == 0 || dpiDragged) return;
-            foreach (var set in new[] { sent, stored })
-                if (set != null) { set.Dpi = dpi; set.Stage = stage; }
-            // The mouse runs the stage as saved; one edited here gets its edit sent.
-            bool edited = stage >= 0 && stage < state.Stages.Length && current.StageDpi(stage, state.Stages[stage]) != state.Stages[stage];
-            current.Stage = stage;
-            current.Dpi = edited ? current.StageDpi(stage, dpi) : dpi;
-            RefreshControls();
-            if (current.Dpi != dpi) Send();
+            if (startedAt != sequence) return;
+            Followed(dpi, stage);
+        }, message => { });
+    }
+
+    // The mouse's DPI buttons moved it to dpi (stage, or -1).
+    void Followed(int dpi, int stage)
+    {
+        if (dpi == 0 || dpiDragged) return;
+        foreach (var set in new[] { sent, stored })
+            if (set != null) { set.Dpi = dpi; set.Stage = stage; }
+        // The mouse runs the stage as saved; one edited here gets its edit sent.
+        bool edited = stage >= 0 && stage < state.Stages.Length && current.StageDpi(stage, state.Stages[stage]) != state.Stages[stage];
+        current.Stage = stage;
+        current.Dpi = edited ? current.StageDpi(stage, dpi) : dpi;
+        RefreshControls();
+        if (current.Dpi != dpi) Send();
+    }
+
+    // A HID++ 1.0 mouse (the G9x family) sends no event when its buttons change the DPI or the profile: while the screen shows,
+    // it's read every second (two short register reads), and followed as an 0x8100 mouse's events are.
+    void Follow()
+    {
+        var g9xMouse = mouse as G9xMouse;
+        if (g9xMouse == null || state == null || sent == null || dpiDragged || Busy) return;
+        int dpi = 0, profile = -1, startedAt = sequence;
+        RunOnDevice(hidpp => g9xMouse.ReadRunning(hidpp, out dpi, out profile), () =>
+        {
+            if (startedAt != sequence || state == null) return;
+            if (state.Current != null && profile >= 0 && profile != state.Current[0]) { Load(); return; }
+            if (dpi != sent.Dpi) Followed(dpi, Array.IndexOf(state.Stages, dpi));
         }, message => { });
     }
 

@@ -16,20 +16,50 @@ class G9xModel
     // written.
     public static readonly G9xModel G700 = new G9xModel(17, 400, 5700, false, false), G700s = new G9xModel(1, 50, 8200, false, false);
 
+    // The G9 (docs/G9x.md, "A real G9"): one-byte DPI codes, 0x80 + dpi / 200 (index 0 is off, so 200 is 0x81; a real one's LGS
+    // profiles read 0x82, 0x84, 0x88: 400, 800, 1600; libratbag's 0x80 for 200 comes from its 2017 "G9: remove DPI 0", which dropped
+    // the list's 0 and so shifted every code), in short 0x63 and in 3-byte modes. Its 56-byte profile (g500 doc/profile/g9.md,
+    // libratbag): the default mode at 19 (0-based, as hidpp reads it and the real one's pages hold), the interval at 22, ten buttons
+    // from 23. Its colour is the G9x's register 0x57, as g9led (GPL-3.0, facts only) sets it.
+    public static readonly G9xModel G9 = new G9xModel(1, 200, 3200, true, true)
+    {
+        OneByte = true, StageLength = 3, DefaultStageAt = 19, ReportIntervalAt = 22, ButtonsAt = 23, ButtonCount = 10
+    };
+
     readonly int rawPerStep, dpiPerStep;
     public readonly int Max;
     public readonly bool Light, Pages;
+    public bool OneByte { get; private set; }
+    public int StageLength { get; private set; }
+    public int DefaultStageAt { get; private set; }
+    public int ReportIntervalAt { get; private set; }
+    public int ButtonsAt { get; private set; }
+    public int ButtonCount { get; private set; }
 
     G9xModel(int rawPerStep, int dpiPerStep, int max, bool light, bool pages)
     {
         this.rawPerStep = rawPerStep; this.dpiPerStep = dpiPerStep; Max = max; Light = light; Pages = pages;
+        StageLength = G9xRegisters.StageLength; DefaultStageAt = G9xRegisters.DefaultStageAt;
+        ReportIntervalAt = G9xRegisters.ReportIntervalAt; ButtonsAt = G9xRegisters.ButtonsAt; ButtonCount = G9xRegisters.ButtonCount;
     }
 
-    public int Dpi(int raw) { return (int)Math.Round(raw * (double)dpiPerStep / rawPerStep / 50) * 50; }
+    public int Dpi(int raw)
+    {
+        if (OneByte) return (raw & 0x80) != 0 && (raw & 0x7F) * dpiPerStep <= Max ? (raw & 0x7F) * dpiPerStep : 0;
+        return (int)Math.Round(raw * (double)dpiPerStep / rawPerStep / 50) * 50;
+    }
 
-    public int DpiToRaw(int dpi) { return (int)Math.Round(Math.Max(200, Math.Min(Max, dpi)) * (double)rawPerStep / dpiPerStep); }
+    public int DpiToRaw(int dpi)
+    {
+        if (OneByte) return 0x80 | (int)Math.Round(Math.Max(200, Math.Min(Max, dpi)) / (double)dpiPerStep);
+        return (int)Math.Round(Math.Max(200, Math.Min(Max, dpi)) * (double)rawPerStep / dpiPerStep);
+    }
 
-    public int[] Dpis() { return Enumerable.Range(0, (Max - 200) / 50 + 1).Select(step => 200 + 50 * step).ToArray(); }
+    public int[] Dpis()
+    {
+        int step = OneByte ? dpiPerStep : 50;
+        return Enumerable.Range(0, (Max - 200) / step + 1).Select(index => 200 + step * index).ToArray();
+    }
 }
 
 class G9xMouse : IMouse
@@ -49,6 +79,16 @@ class G9xMouse : IMouse
     public void SendDpi(Hidpp hidpp, MouseProtocol.State state, MouseSettings want, MouseSettings sent)
     {
         if (sent == null || want.Dpi != sent.Dpi) G9xRegisters.SetDpi(hidpp, want.Dpi, model);
+    }
+
+    // The DPI and the running profile's place in the directory (-1 when not by index, or without pages), as the mouse's buttons left them.
+    public void ReadRunning(Hidpp hidpp, out int dpi, out int profile)
+    {
+        dpi = G9xRegisters.ReadDpi(hidpp, model);
+        profile = -1;
+        if (!model.Pages) return;
+        var current = hidpp.Register(0x81, 0x0F);
+        if (current[0] == 0x00) profile = current[1];
     }
 
     public void SetLight(Hidpp hidpp, MouseProtocol.State state, MouseLight light)
@@ -78,37 +118,28 @@ class G9xMouse : IMouse
     }
 
     public string Describe(byte[] profile) { return G9xRegisters.Describe(profile, model); }
-    public int DefaultStage(byte[] profile) { return profile[G9xRegisters.DefaultStageAt]; }
+    public int DefaultStage(byte[] profile) { return profile[model.DefaultStageAt]; }
 }
 
-// The G5 and G9: short register 0x63 holds 0x80 + an index into the mouse's DPI list, 0x64 the report interval in ms.
-// From cvuchener's g500 docs (commands/63-resolution.md, 64-usbrate.md) and hidpp's sensors (GPL-3.0, facts only).
-// Live only: the G5 has no profile memory, and nobody has confirmed how a G9 writes its pages.
+// The G5: short register 0x63 holds 0x80 + an index into its DPI list, 0x64 the report interval in ms. From cvuchener's g500 docs
+// (commands/63-resolution.md, 64-usbrate.md) and hidpp's sensors (GPL-3.0, facts only). Live only: it has no profile memory.
 class G5Mouse : IMouse
 {
-    // The G9's index 0 is "off", so its 200 DPI is index 1 (a real one's LGS profiles read 0x82, 0x84, 0x88: 400, 800, 1600,
-    // docs/reports/g9-c048-20261215-0741.txt; libratbag's 0x80 for 200 comes from its 2017 "G9: remove DPI 0", which
-    // dropped the list's 0 and so shifted every code). Its colour is the G9x's register 0x57, as g9led (GPL-3.0, facts only) sets it.
-    public static G5Mouse G5() { return new G5Mouse(new[] { 400, 800, 1600, 2000 }, 0, false); }
-    public static G5Mouse G9() { return new G5Mouse(Enumerable.Range(1, 16).Select(step => 200 * step).ToArray(), 1, true); }
+    public static G5Mouse G5() { return new G5Mouse(); }
 
-    readonly int[] dpis;
-    readonly int firstIndex;
-    readonly bool light;
-
-    G5Mouse(int[] dpis, int firstIndex, bool light) { this.dpis = dpis; this.firstIndex = firstIndex; this.light = light; }
+    readonly int[] dpis = { 400, 800, 1600, 2000 };
 
     public int Dpi(int raw)
     {
-        int index = (raw & 0x7F) - firstIndex;
-        return (raw & 0x80) != 0 && index >= 0 && index < dpis.Length ? dpis[index] : 0;
+        int index = raw & 0x7F;
+        return (raw & 0x80) != 0 && index < dpis.Length ? dpis[index] : 0;
     }
 
     public int DpiToRaw(int dpi)
     {
         int index = Array.IndexOf(dpis, dpi);
         if (index < 0) throw new RefusedException("This mouse has no " + dpi + " DPI setting");
-        return 0x80 | index + firstIndex;
+        return 0x80 | index;
     }
 
     public EffectInfo[] Effects { get { return G9xRegisters.Effects; } }
@@ -121,11 +152,6 @@ class G5Mouse : IMouse
         state.Dpi = Dpi(hidpp.Register(0x81, 0x63)[0]);
         int interval = hidpp.Register(0x81, 0x64)[0];
         state.Rate = interval > 0 ? 1000 / interval : 0;
-        if (light)
-        {
-            state.Light = G9xRegisters.Light(hidpp.Register(0x81, 0x57));
-            state.Zones[0] = new Dictionary<int, int> { { 0x00, 0 }, { 0x01, 1 } };
-        }
         return state;
     }
 
@@ -136,8 +162,7 @@ class G5Mouse : IMouse
 
     public void SetLight(Hidpp hidpp, MouseProtocol.State state, MouseLight newLight)
     {
-        if (!light) throw new RefusedException("This mouse has no colour light");
-        G9xRegisters.SetLight(hidpp, newLight);
+        throw new RefusedException("This mouse has no colour light");
     }
     public void ReleaseLight(Hidpp hidpp) { }
     public void SetRate(Hidpp hidpp, int hz) { G9xRegisters.SetRate(hidpp, hz); }
@@ -197,8 +222,9 @@ static class G9xRegisters
     public static int[] StagesOf(byte[] page, G9xModel model)
     {
         return Enumerable.Range(0, StageCount)
-            .Select(stage => page[StagesAt + StageLength * stage] << 8 | page[StagesAt + 1 + StageLength * stage])
-            .TakeWhile(raw => raw != 0 && raw != 0xFFFF)
+            .Select(stage => StagesAt + model.StageLength * stage)
+            .Select(at => model.OneByte ? page[at] : page[at] << 8 | page[at + 1])
+            .TakeWhile(raw => raw != 0 && raw != (model.OneByte ? 0xFF : 0xFFFF))
             .Select(model.Dpi)
             .ToArray();
     }
@@ -221,8 +247,7 @@ static class G9xRegisters
         {
             ProfileOk = true, Flash = model.Pages, Effects = Effects, Rates = Rates, Dpis = model.Dpis()
         };
-        var resolution = device.Register(0x83, 0x63);
-        state.Dpi = model.Dpi(resolution[0] | resolution[1] << 8);
+        state.Dpi = ReadDpi(device, model);
         int interval = device.Register(0x81, 0x64)[0];
         state.Rate = interval > 0 ? 1000 / interval : 0;
         if (model.Light)
@@ -246,8 +271,9 @@ static class G9xRegisters
                 if (state.ProfileOk)
                 {
                     state.Stages = StagesOf(profile, model);
-                    state.ButtonCount = ButtonCount;
-                    state.Buttons = Enumerable.Range(0, ButtonCount).Select(i => Binding(profile, ButtonsAt + ButtonLength * i)).ToArray();
+                    state.ButtonCount = model.ButtonCount;
+                    state.Buttons = Enumerable.Range(0, model.ButtonCount)
+                        .Select(i => Binding(profile, model.ButtonsAt + ButtonLength * i)).ToArray();
                 }
                 // Only when every entry is a page G-Lite can read and write: Run counts by place in the directory, and a profile
                 // picked that the screen can't show would leave no way back.
@@ -258,6 +284,13 @@ static class G9xRegisters
         catch (HidppError) { }
         state.Stage = Array.IndexOf(state.Stages, state.Dpi);
         return state;
+    }
+
+    public static int ReadDpi(Hidpp device, G9xModel model)
+    {
+        if (model.OneByte) return model.Dpi(device.Register(0x81, 0x63)[0]);
+        var resolution = device.Register(0x83, 0x63);
+        return model.Dpi(resolution[0] | resolution[1] << 8);
     }
 
     // 0x0F takes the profile's place in the directory, as the mouse's own profile buttons count them.
@@ -315,6 +348,7 @@ static class G9xRegisters
     public static void SetDpi(Hidpp device, int dpi, G9xModel model)
     {
         int raw = model.DpiToRaw(dpi);
+        if (model.OneByte) { device.Register(0x80, 0x63, (byte)raw); return; }
         var resolution = new byte[16];
         Array.Copy(device.Register(0x83, 0x63), resolution, 6);
         resolution[0] = resolution[2] = (byte)raw;
@@ -328,7 +362,7 @@ static class G9xRegisters
     {
         if (!Valid(page)) return "damaged, can't be restored";
         var stages = StagesOf(page, model);
-        int defaultStage = page[DefaultStageAt], interval = page[ReportIntervalAt];
+        int defaultStage = page[model.DefaultStageAt], interval = page[model.ReportIntervalAt];
         var dpi = defaultStage < stages.Length ? stages[defaultStage] + " DPI" : "DPI stages";
         return interval > 0 ? dpi + ", " + 1000 / interval + " Hz" : dpi;
     }
@@ -339,27 +373,28 @@ static class G9xRegisters
         var stages = StagesOf(page, model);
         if (stages.Length == 0) throw new RefusedException("The profile on the mouse has no DPI stages, not touching it");
         int stage = want.Stage >= 0 && want.Stage < stages.Length ? want.Stage : Array.IndexOf(stages, want.Dpi);
-        if (stage < 0) stage = Math.Min((int)page[DefaultStageAt], stages.Length - 1);
-        // The picked stage takes Dpi; the others are rewritten only when edited (MouseSettings.StageDpis).
+        if (stage < 0) stage = Math.Min((int)page[model.DefaultStageAt], stages.Length - 1);
+        // The picked stage takes Dpi; the others are rewritten only when edited (MouseSettings.StageDpis). A stage's LED bytes stay.
         for (int index = 0; index < stages.Length; index++)
         {
             int stageDpi = index == stage ? want.Dpi : want.StageDpi(index, stages[index]);
             if (index != stage && stageDpi == stages[index]) continue;
-            int raw = model.DpiToRaw(stageDpi), stageAt = StagesAt + StageLength * index;
+            int raw = model.DpiToRaw(stageDpi), stageAt = StagesAt + model.StageLength * index;
+            if (model.OneByte) { page[stageAt] = (byte)raw; continue; }
             page[stageAt] = page[stageAt + 2] = (byte)(raw >> 8);
             page[stageAt + 1] = page[stageAt + 3] = (byte)raw;
         }
-        page[DefaultStageAt] = (byte)stage;
-        if (hz > 0) page[ReportIntervalAt] = (byte)(1000 / hz);
+        page[model.DefaultStageAt] = (byte)stage;
+        if (hz > 0) page[model.ReportIntervalAt] = (byte)(1000 / hz);
         if (want.Light != null && model.Light)
         {
             var color = want.Light.Effect == 0x01 ? MouseProtocol.Encode(want.Light) : new byte[3];
             Array.Copy(color, 0, page, ColorAt, 3);
         }
         if (want.Buttons != null)
-            for (int i = 0; i < Math.Min(ButtonCount, want.Buttons.Length); i++)
+            for (int i = 0; i < Math.Min(model.ButtonCount, want.Buttons.Length); i++)
             {
-                int at = ButtonsAt + ButtonLength * i;
+                int at = model.ButtonsAt + ButtonLength * i;
                 if (Binding(old, at).SequenceEqual(want.Buttons[i])) continue;
                 var entry = ButtonEntry(want.Buttons[i]);
                 if (entry == null) throw new RefusedException("This mouse's buttons can't do " + Bindings.Describe(want.Buttons[i]));
