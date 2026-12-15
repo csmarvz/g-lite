@@ -1777,7 +1777,7 @@ static class SelfTest
             zoomSteps.Show(Macros.Parse(Hex("43010020FF400094400008440100FF")), null);
             zoomRows = zoomSteps.RowsText();
         }
-        Check(zoomRows.Contains("Wheel Scroll down") && zoomRows.Contains("Delay 148 ms"), "the Onboard macros view draws a wheel step: " + zoomRows);
+        Check(zoomRows.Contains("Scroll down") && zoomRows.Contains("148 ms"), "the Onboard macros view draws a wheel step: " + zoomRows);
         var g9Defaults = new G9xMouse(G9xModel.G9).DefaultButtons;
         var g9xDefaults = new G9xMouse(G9xModel.G9x).DefaultButtons;
         Check(g9Defaults.Length == 10 && g9Defaults[3].SequenceEqual(Hex("80010008")) && g9Defaults[4].SequenceEqual(Hex("80010010"))
@@ -1793,7 +1793,7 @@ static class SelfTest
                 + "430100" + "20FF" + "440100" + "400032" + "430100" + "400032" + "440100" + "FF")), null);
             comboRows = comboSteps.RowsText();
         }
-        Check(comboRows == "Key Ctrl + Left click; Delay 50 ms; Key Ctrl + Scroll down; Delay 50 ms; Key Ctrl",
+        Check(comboRows == "Ctrl + Left click; 50 ms; Ctrl + Scroll down; 50 ms; Ctrl",
             "the Onboard macros view shows Ctrl held around a click or a notch as one row, and Ctrl alone as its own: " + comboRows);
         // Recording: modifiers around one key's tap fold into its step, released in either order; around two keys they stay.
         Func<string, string[], string> fold = (recorded, ups) =>

@@ -852,6 +852,57 @@ class TextField : DrawnControl
     }
 }
 
+// A whole number from Minimum to Maximum: only 0 to 9 typed or pasted; Up and Down, and the wheel over it, add or take 1.
+class NumberField : TextField
+{
+    public int Minimum, Maximum = int.MaxValue;
+
+    public NumberField()
+    {
+        Box.KeyPress += (s, e) => { if (!char.IsControl(e.KeyChar) && (e.KeyChar < '0' || e.KeyChar > '9')) e.Handled = true; };
+        Box.TextChanged += (s, e) =>
+        {
+            string digits = new string(Box.Text.Where(character => character >= '0' && character <= '9').ToArray());
+            if (digits == Box.Text) return;
+            int caret = Math.Min(Box.SelectionStart, digits.Length);
+            Box.Text = digits;
+            Box.SelectionStart = caret;
+        };
+        Box.KeyDown += (s, e) =>
+        {
+            int by = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0;
+            if (by == 0) return;
+            e.Handled = e.SuppressKeyPress = true;
+            Step(by);
+        };
+        // Handled, so the wheel doesn't also scroll what the field is in.
+        Box.MouseWheel += (s, e) =>
+        {
+            var handled = e as HandledMouseEventArgs;
+            if (handled != null) handled.Handled = true;
+            Step(Math.Sign(e.Delta));
+        };
+    }
+
+    // The number typed, within the limits (past Maximum, Maximum); null when empty.
+    public int? Value
+    {
+        get
+        {
+            if (Box.Text == "") return null;
+            long typed;
+            return !long.TryParse(Box.Text, out typed) ? Maximum : (int)Math.Max(Minimum, Math.Min(typed, Maximum));
+        }
+    }
+
+    void Step(int by)
+    {
+        int now = Value ?? Minimum;
+        Box.Text = Math.Max(Minimum, Math.Min(Maximum, (long)now + by)).ToString();
+        Box.SelectionStart = Box.Text.Length;
+    }
+}
+
 class Slider : DrawnControl
 {
     public int Max = 100, Value, Step = 5;
@@ -1018,9 +1069,8 @@ class ScrollPanel : Control
     // Room above the sheet, in pixels, that scrolls away with it (under a device screen's header line).
     public int TopPadding;
     public readonly Control Sheet = new Control();
-    // A drag of the bar: the pointer's height and the offset when it started, -1 when there's none.
-    int grabbedAt = -1, grabbedOffset;
-    bool overBar, scaling;
+    readonly ThinBar bar;
+    bool scaling;
 
     public ScrollPanel()
     {
@@ -1029,6 +1079,7 @@ class ScrollPanel : Control
         glide.Tick += (s, e) => Glide();
         Controls.Add(Sheet);
         Sheet.ControlAdded += (s, e) => WatchFocus(e.Control);
+        bar = new ThinBar(this, () => offset, () => content, ScrollTo);
     }
 
     protected override void OnBackColorChanged(EventArgs e)
@@ -1141,73 +1192,133 @@ class ScrollPanel : Control
         if (ShowBar) Invalidate();
     }
 
-    bool HasBar { get { return ShowBar && content > Height; } }
-
-    // The bar takes the panel's right 14 pixels (at 100%), wider than it's drawn, so it's easy to grab.
-    bool OnBar(Point point) { return HasBar && point.X >= Width - 14 * Ui.DpiScale; }
-
-    // The thumb's top and height, and how far it can move.
-    void Thumb(out float top, out float height, out float travel)
-    {
-        float margin = 6 * Ui.DpiScale, track = Height - 2 * margin;
-        height = Math.Max(24 * Ui.DpiScale, track * Height / content);
-        travel = track - height;
-        top = margin + travel * offset / (content - Height);
-    }
-
-    // A press on the bar is the bar's, not the panel's MouseDown. Off the thumb, the thumb jumps there first.
+    // A press on the bar is the bar's, not the panel's MouseDown.
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left || !OnBar(e.Location)) { base.OnMouseDown(e); return; }
-        float top, height, travel;
-        Thumb(out top, out height, out travel);
-        if (e.Y < top || e.Y > top + height)
-        {
-            ScrollTo((int)Math.Round((e.Y - 6 * Ui.DpiScale - height / 2) * (content - Height) / travel));
-        }
-        grabbedAt = e.Y;
-        grabbedOffset = offset;
-        Invalidate();
+        if (!ShowBar || !bar.MouseDown(e)) base.OnMouseDown(e);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (grabbedAt >= 0)
-        {
-            float top, height, travel;
-            Thumb(out top, out height, out travel);
-            if (travel > 0) ScrollTo(grabbedOffset + (int)Math.Round((e.Y - grabbedAt) * (content - Height) / travel));
-            // Moves keep coming while dragging, and Windows paints only when none is waiting: what scrolls into view would stay blank
-            // until the drag stops.
-            WindowHelpers.PaintPending(this);
-            return;
-        }
-        bool over = OnBar(e.Location);
-        if (over != overBar) { overBar = over; Invalidate(); }
+        if (ShowBar) bar.MouseMove(e);
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (grabbedAt >= 0) { grabbedAt = -1; Invalidate(); }
+        bar.MouseUp();
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        if (overBar) { overBar = false; Invalidate(); }
+        bar.MouseLeave();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
-        if (!HasBar) return;
+        if (ShowBar) bar.Paint(e.Graphics);
+    }
+}
+
+// The thin scroll bar of the views that scroll what's in them (ScrollPanel, the macros' list and steps): a thumb in a strip at the
+// owner's right (Strip, at 100%), shown when the content is taller than the owner, lit under the pointer and while dragged; a press
+// beside the thumb jumps there. The owner keeps its offset, passes the bar its mouse events and paints it.
+class ThinBar
+{
+    readonly Control owner;
+    readonly Func<int> offset, content;
+    readonly Action<int> scrollTo;
+    public int Strip = 14;
+    // A drag: the pointer's height and the offset when it started, -1 when there's none.
+    int grabbedAt = -1, grabbedOffset;
+    bool over;
+
+    public ThinBar(Control owner, Func<int> offset, Func<int> content, Action<int> scrollTo)
+    {
+        this.owner = owner;
+        this.offset = offset;
+        this.content = content;
+        this.scrollTo = scrollTo;
+    }
+
+    public bool Shown { get { return content() > owner.Height; } }
+
+    // The strip in pixels: wider than the thumb, so it's easy to grab.
+    public int Width { get { return (int)Math.Round(Strip * Ui.DpiScale); } }
+
+    bool On(Point point) { return Shown && point.X >= owner.Width - Width; }
+
+    // The thumb's top and height, and how far it can move.
+    void Thumb(out float top, out float height, out float travel)
+    {
+        int view = owner.Height, total = content();
+        float margin = 6 * Ui.DpiScale, track = view - 2 * margin;
+        height = Math.Max(24 * Ui.DpiScale, track * view / total);
+        travel = track - height;
+        top = margin + travel * offset() / (total - view);
+    }
+
+    // True when the press is the bar's.
+    public bool MouseDown(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left || !On(e.Location)) return false;
+        float top, height, travel;
+        Thumb(out top, out height, out travel);
+        if ((e.Y < top || e.Y > top + height) && travel > 0)
+            scrollTo((int)Math.Round((e.Y - 6 * Ui.DpiScale - height / 2) * (content() - owner.Height) / travel));
+        grabbedAt = e.Y;
+        grabbedOffset = offset();
+        owner.Invalidate();
+        return true;
+    }
+
+    // True while the thumb is dragged: the move is the bar's.
+    public bool MouseMove(MouseEventArgs e)
+    {
+        if (grabbedAt >= 0)
+        {
+            float top, height, travel;
+            Thumb(out top, out height, out travel);
+            if (travel > 0) scrollTo(grabbedOffset + (int)Math.Round((e.Y - grabbedAt) * (content() - owner.Height) / travel));
+            // Moves keep coming while dragging, and Windows paints only when none is waiting: what scrolls into view would stay blank
+            // until the drag stops.
+            WindowHelpers.PaintPending(owner);
+            return true;
+        }
+        bool nowOver = On(e.Location);
+        if (nowOver != over) { over = nowOver; owner.Invalidate(); }
+        return false;
+    }
+
+    // True when it ends a drag.
+    public bool MouseUp()
+    {
+        if (grabbedAt < 0) return false;
+        grabbedAt = -1;
+        owner.Invalidate();
+        return true;
+    }
+
+    public void MouseLeave()
+    {
+        if (!over) return;
+        over = false;
+        owner.Invalidate();
+    }
+
+    public void Paint(Graphics graphics)
+    {
+        if (!Shown) return;
         float scale = Ui.DpiScale, top, height, travel;
         Thumb(out top, out height, out travel);
-        var color = overBar || grabbedAt >= 0 ? Theme.Dim : Theme.Track;
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        Ui.Fill(e.Graphics, new RectangleF(Width - 9 * scale, top, 4 * scale, height), 2 * scale, color, color);
+        var color = over || grabbedAt >= 0 ? Theme.Dim : Theme.Track;
+        var smoothing = graphics.SmoothingMode;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        Ui.Fill(graphics, new RectangleF(owner.Width - (Width + 4 * scale) / 2, top, 4 * scale, height), 2 * scale, color, color);
+        graphics.SmoothingMode = smoothing;
     }
 }
 

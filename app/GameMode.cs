@@ -338,14 +338,17 @@ sealed class KeyCatcher : IDisposable
     // hook still calling it (G-Lite ended, 0xC000041D).
     static readonly HashSet<KeyCatcher> Hooked = new HashSet<KeyCatcher>();
     readonly Action<Keys, bool> pressed;
+    readonly Action<Keys> released;
     readonly HashSet<int> held = new HashSet<int>();
     IntPtr hook;
     bool finishing;
 
-    // pressed runs inside the hook, which must return quickly: callers post their work.
-    public KeyCatcher(Action<Keys, bool> keyPressed)
+    // pressed (each key down once, and whether it's extended) and released (its up, optional) run inside the hook, which must return
+    // quickly: callers post their work.
+    public KeyCatcher(Action<Keys, bool> keyPressed, Action<Keys> keyReleased = null)
     {
         pressed = keyPressed;
+        released = keyReleased;
         callback = OnKey;
         hook = SetWindowsHookEx(KeyboardLowLevel, callback, GetModuleHandle(null), 0);
         if (hook != IntPtr.Zero) Hooked.Add(this);
@@ -357,7 +360,7 @@ sealed class KeyCatcher : IDisposable
         try { return Handle(code, message, data); }
         catch (Exception ex)
         {
-            Log.Add("", "error", "Game mode key: " + ex.Message);
+            Log.Add("", "error", "Catching keys: " + ex.Message);
             Dispose();
             return CallNextHookEx(IntPtr.Zero, code, message, data);
         }
@@ -376,17 +379,21 @@ sealed class KeyCatcher : IDisposable
         }
         else
         {
-            held.Remove(info.VirtualKey);
+            if (held.Remove(info.VirtualKey) && released != null && !finishing) released((Keys)info.VirtualKey);
             if (finishing && held.Count == 0) Dispose();
         }
         return (IntPtr)1;
     }
 
-    // Ends once no key is held.
+    // Ends once no key is held, or after a second at most: an up the hook never sees (Ctrl + Alt + Del's, taken by the secure desktop)
+    // would leave it swallowing every key.
     public void Finish()
     {
         finishing = true;
-        if (held.Count == 0) Dispose();
+        if (held.Count == 0) { Dispose(); return; }
+        var limit = new Timer { Interval = 1000 };
+        limit.Tick += (s, e) => { limit.Dispose(); Dispose(); };
+        limit.Start();
     }
 
     public void Dispose()
