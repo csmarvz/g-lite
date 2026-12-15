@@ -812,6 +812,17 @@ static class SelfTest
             && free.First() == 7 && free.Count == 9
             && Macros.Place(new[] { asd, tapA }, new[] { 9 }, 255)[9].Skip(34).Take(10).SequenceEqual(Macros.NewBody(tapA)),
             "a new macro is G HUB's taps, placed once in the first free sector with its CRC, after a backup, at an even offset after another");
+        // A free sector never written, which a G305 refuses to read (error 02): backed up as all FF, then written.
+        var unwrittenMouse = FakeMouse.ProWireless();
+        unwrittenMouse.Sectors.Remove(7);
+        var unwrittenState = MouseProtocol.Read(unwrittenMouse);
+        var unwrittenButtons = Bindings.Copy(unwrittenState.Buttons);
+        unwrittenButtons[3] = (byte[])tapA.Clone();
+        Dictionary<string, byte[]> unwrittenBackup = null;
+        MouseProtocol.PlaceMacros(unwrittenMouse, unwrittenState, unwrittenMouse.Sectors[1], unwrittenButtons, sectors => unwrittenBackup = sectors);
+        Check(unwrittenButtons[3].SequenceEqual(Hex("00070000")) && unwrittenBackup["0007"].All(value => value == 0xFF)
+            && unwrittenMouse.Sectors[7].Take(10).SequenceEqual(Macros.NewBody(tapA)) && MouseProtocol.Valid(unwrittenMouse.Sectors[7]),
+            "a macro goes to a free sector the mouse refuses to read (never written, as on a G305), backed up as all FF");
         // Sector 7 now holds asd, which no profile points to yet: free, unless the buttons being saved point there (a preset's pointer).
         Check(MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]).Contains(7)
             && !MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1], new[] { Hex("00070000") }).Contains(7),

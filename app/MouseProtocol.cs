@@ -757,11 +757,23 @@ static class MouseProtocol
         if (!buttons.Any(global::Macros.IsNew)) return;
         if (!state.SavesMacros) throw new RefusedException("This mouse can't save macros");
         var sectors = global::Macros.Place(buttons, FreeSectors(hidpp, state, now, buttons.ToList()), state.SectorSize);
-        backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadSector(hidpp, pair.Key, state.SectorSize)));
+        backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadOrUnwritten(hidpp, pair.Key, state.SectorSize)));
         foreach (var pair in sectors)
         {
             WriteChecksum(pair.Value);
             WriteSector(hidpp, pair.Key, pair.Value);
+        }
+    }
+
+    // A sector never written reads as error 02 on a G305 (its directory did too before the first save; its free sector 0002 at a macro's
+    // save, 2026-12-15): it holds nothing to keep, so it's backed up as all FF. Any other error stops the save.
+    static byte[] ReadOrUnwritten(Hidpp hidpp, int sector, int size)
+    {
+        try { return ReadSector(hidpp, sector, size); }
+        catch (HidppError ex)
+        {
+            if (ex.Code != 2) throw;
+            return Enumerable.Repeat((byte)0xFF, size).ToArray();
         }
     }
 
