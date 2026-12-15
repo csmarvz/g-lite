@@ -1571,6 +1571,9 @@ class FakeG9x : Hidpp
             + "0700000705008F0000814000818000830400830800" + "8F0000");
         mouse.Pages[4] = Page("0000FF008222118422128822220012220012210121A202810100810200810400"
             + "070A00070F008F0000814000818000830400830800" + "8F0000");
+        // Its macros page, read from it: Ctrl+0x31 and Ctrl+0x34 held, Ctrl and the wheel down, then up, repeated while held.
+        mouse.Pages[7] = Page("2201203101230121 31FF2201203401213423 01FF220124FFA18002 2301FF22012401A1 80022301FF".Replace(" ", ""));
+        for (int number = 8; number <= 16; number++) mouse.Pages[number] = Enumerable.Repeat((byte)0xFF, 512).ToArray();
         return mouse;
     }
 

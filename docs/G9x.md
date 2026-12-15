@@ -94,7 +94,7 @@ Buttons, 3 bytes each:
 | `83 <special 2>` | 0x01 wheel left, 0x02 wheel right, 0x04 DPI up, 0x08 DPI down, 0x10 profile up, 0x20 profile down (and cycle variants 0x05, 0x09, 0x11, 0x21) |
 | `84 <usage 2>` | Consumer control |
 | `8F 00 00` | Off |
-| other | Macro: `<page> <offset in words>` (page 4 has `01 66 00`; in the 2026-12-04 report, profile 3's thumb buttons have `07 00 00` and `07 09 00`, on page 7) |
+| other | Macro: `<page> <offset in words>` (page 4 has `01 66 00`; in the 2026-12-04 report, profile 3's thumb buttons have `07 00 00` and `07 09 00`, on page 7). See Macros below |
 
 The slots, from what LGS restores on every profile: 1 left, 2 right, 3 middle, 4 back, 5 forward, 6 off, 7 and 8 scroll left and right (the wheel's tilt), 9 and 10 DPI up and down, 11 to 13 off. Profile 3 of the report has the tilt as mouse buttons `81 40 00` and `81 80 00`. The Bindings view shows nine (`Bindings.Order`), names the thumb buttons Thumb, front and Thumb, back (listed in that order, as on every mouse), and hides 6 and 11 to 13.
 
@@ -124,7 +124,31 @@ An LGS capture of a G700s save shows the same sequence byte for byte, and cvuche
 
 A test that writes no flash: upload a page to RAM page 0 only, then 0x0F `01 00 00` loads the profile from RAM. g500-control does this for live changes. If the G9x shows the uploaded profile, the upload works, and a replug undoes it.
 
-An erase that is cut off leaves a blank page. Before any of this: a backup of the page, as for the mice, and a safety rule like the others: never write page 0 or 1, only pages the directory lists.
+An erase that is cut off leaves a blank page. Before any of this: a backup of the page, as for the mice, and a safety rule like the others: never write page 0 or 1, only pages the directory lists, and for a new macro a page that reads all FF (Macros below).
+
+## Macros
+
+A button entry below 0x80 points to a macro: `<page> <offset in words> 00`. Its steps run to `FF` in that page, which ends with a CRC like a profile; LGS puts them after the profiles (page 7 on the G9 and G9x reports) and doesn't list that page in the directory. The opcodes, from libratbag (MIT) and cvuchener's hidpp (GPL-3.0, facts only), which agree:
+
+| Opcode | Step |
+|---|---|
+| `00` | nothing |
+| `01`, `02`, `03` | wait for the button's release; repeat while held; repeat forever |
+| `20`/`21 <usage>` | key down/up |
+| `22`/`23 <modifiers>` | modifiers down/up (bit 0 left Ctrl) |
+| `24 <signed>` | wheel, positive up |
+| `40`/`41 <bits LE16>` | mouse buttons down/up |
+| `42 <usage BE16>` | consumer key |
+| `43 <ms BE16>` | delay |
+| `44`, `45 <page> <offset>` | jump; jump if pressed |
+| `60 <x BE16> <y BE16>` | move the pointer |
+| `61 <ms BE16> <page> <offset>` | jump if released within the time |
+| `80`–`FE` | short delay: 8 + 4 × (op − 0x80) ms to 0x9F, 132 + 8 × (op − 0x9F) to 0xBF, 388 + 16 × (op − 0xBF) to 0xDF, 900 + 32 × (op − 0xDF) |
+| `FF` | end |
+
+A real G9's page 7 (2026-12-15, read for its report of the same day, which didn't include it) holds four LGS macros of 10 bytes, at word offsets 0, 5, 10 and 15: `22 01 20 31 01 23 01 21 31 FF` (Ctrl and key 0x31 held until the button is let go), the same with 0x34 (its key released before Ctrl), and `22 01 24 FF A1 80 02 23 01 FF` (Ctrl, a notch down, 148 and 8 ms, repeated while held: zoom out), the same with `24 01`. Its CRC is `F4 5C`, as computed.
+
+G-Lite (`G9xMacros`) shows them as macro format 1's steps ([macros-plan.md](macros-plan.md)) and saves a new one turned back: modifiers and a key as `22`/`20` and `21`/`23`, every delay as `43`, the wheel as `24`, a click as `40`/`41`; the horizontal wheel and a consumer key held aren't offered here. It goes to the first page from 2 to 16 that isn't in the directory, that no listed profile's button points to and that reads all FF (page 8 on that G9), written like a profile (backed up first) before the profile that points to it. Jumps aren't read (such a macro shows as Macro and is kept) or written. Unbind gives a button the binding LGS makes a profile with (`G9xModel.DefaultButtons`: the G9's and the G9x's from their reports; on the others Disabled). Tried on that G9: its macros read, new ones saved and played.
 
 ## Other mice this covers
 

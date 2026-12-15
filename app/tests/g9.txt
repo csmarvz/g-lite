@@ -67,17 +67,49 @@ open
   register 83 A2  03 E8
   register 83 A2  03 F0
   register 83 A2  03 F8
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 pick DPI stage 1200
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI=5 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI=5 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 slide DPI 10
   register 80 63  8B
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
 pick Effect Static
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
 press Color 3080FF
   register 80 57  30 80 FF
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
 pick Report rate 500
   register 80 64  02
   register 81 63
@@ -148,7 +180,39 @@ pick Report rate 500
   register 83 A2  03 E8
   register 83 A2  03 F0
   register 83 A2  03 F8
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=500 Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=500 Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
 press Save to P2
   register 83 A2  03
   register 83 A2  03 08
@@ -324,11 +388,43 @@ press Save to P2
   register 83 A2  03 E8
   register 83 A2  03 F0
   register 83 A2  03 F8
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=500 Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=500 Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 pick View Bindings
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI down Thumb, front=Macro Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI down Thumb, front=Macro: Ctrl + ', held until released Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro: Ctrl + \, held until released
 pick DPI down DPI cycle
-  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro Onboard profile=P2 [Revert] [Save to P2] Thumb, back=Macro
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro: Ctrl + ', held until released Onboard profile=P2 [Revert] [Save to P2] Thumb, back=Macro: Ctrl + \, held until released
 press Save to P2
   register 83 A2  03
   register 83 A2  03 08
@@ -504,9 +600,41 @@ press Save to P2
   register 83 A2  03 E8
   register 83 A2  03 F0
   register 83 A2  03 F8
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro: Ctrl + ', held until released Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro: Ctrl + \, held until released
 bytes changed by the save: 33
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro: Ctrl + ', held until released Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro: Ctrl + \, held until released
 pick Onboard profile P3
   register 80 0F  00 02
   register 81 63
@@ -577,9 +705,41 @@ pick Onboard profile P3
   register 83 A2  04 E8
   register 83 A2  04 F0
   register 83 A2  04 F8
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI down Thumb, front=Macro Onboard profile=P3 [Revert (off)] [Save to P3 (off)] Thumb, back=Macro
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI down Thumb, front=Macro: Ctrl, Scroll up (repeats while held) Onboard profile=P3 [Revert (off)] [Save to P3 (off)] Thumb, back=Macro: Ctrl, Scroll down (repeats while held)
 pick DPI up Middle click
-  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=Middle click DPI down=DPI down Thumb, front=Macro Onboard profile=P3 [Revert] [Save to P3] Thumb, back=Macro
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=Middle click DPI down=DPI down Thumb, front=Macro: Ctrl, Scroll up (repeats while held) Onboard profile=P3 [Revert] [Save to P3] Thumb, back=Macro: Ctrl, Scroll down (repeats while held)
 press Save to P3
   register 83 A2  04
   register 83 A2  04 08
@@ -755,4 +915,36 @@ press Save to P3
   register 83 A2  04 E8
   register 83 A2  04 F0
   register 83 A2  04 F8
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=Middle click DPI down=DPI down Thumb, front=Macro Onboard profile=P3 [Revert (off)] [Save to P3 (off)] Thumb, back=Macro
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=Middle click DPI down=DPI down Thumb, front=Macro: Ctrl, Scroll up (repeats while held) Onboard profile=P3 [Revert (off)] [Save to P3 (off)] Thumb, back=Macro: Ctrl, Scroll down (repeats while held)

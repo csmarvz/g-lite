@@ -1744,6 +1744,68 @@ static class SelfTest
         var g9OnThird = G9xRegisters.Read(g9Mouse, G9xModel.G9);
         Check(g9Mouse.Registers[0x0F][1] == 0x02 && g9OnThird.Sector == 4 && g9OnThird.Stages.SequenceEqual(new[] { 400, 800, 1600 }),
             "the G9 runs a profile by its place in the directory");
+        // The G9's macros, from a real one's page 7 (LGS's): read as macro format 1's steps, and a new one placed in a free page.
+        var g9MacroMouse = FakeG9x.G9();
+        var g9MacroState = G9xRegisters.Read(g9MacroMouse, G9xModel.G9);
+        byte[] g9Zoom;
+        g9MacroState.Macros.TryGetValue("00070A00", out g9Zoom);
+        Check(g9MacroMouse.Pages[7].Skip(510).SequenceEqual(FakeHidpp.Hex("F45C")) && g9MacroState.SavesMacros && !g9MacroState.MacrosExperimental && G9xRegisters.Read(new FakeG9x(), G9xModel.G9x).MacrosExperimental
+            && g9MacroState.Macros.Count == 2
+            && g9MacroState.Macros["00070000"].SequenceEqual(Hex("43013101440131FF"))
+            && g9MacroState.Macros["00070500"].SequenceEqual(Hex("43013401440134FF")) && g9Zoom == null
+            && G9xMacros.Body(G9xMacros.Steps(g9MacroMouse.Pages[7], 20)).SequenceEqual(Hex("430100" + "20FF" + "400094" + "400008" + "02" + "440100" + "FF"))
+            && G9xMacros.FromBody(Hex("43013101440131FF")).SequenceEqual(Hex("220120310121312301FF"))
+            && G9xMacros.FromBody(Hex("4500E24600E2" + "410001" + "420001" + "400032" + "FF")).SequenceEqual(Hex("4200E2" + "400100" + "410100" + "430032" + "FF"))
+            && G9xMacros.FromBody(Hex("2101FF")) == null && G9xMacros.FromBody(Hex("4500E2FF")) == null
+            && Macros.Describe(Macros.Parse(g9MacroState.Macros["00070000"])) == Macros.Describe(Macros.Parse(Hex("43013101440131FF"))),
+            "the G9 reads the macros its buttons point to (page, offset in words), each turned into macro format 1's steps, and turns them back");
+        // A wheel step has one byte after its code: the steps pane crashed drawing the G9's zoom macro (2026-12-15).
+        string zoomRows;
+        using (var zoomSteps = new StepList())
+        {
+            zoomSteps.Show(Macros.Parse(Hex("43010020FF400094400008440100FF")), null);
+            zoomRows = zoomSteps.RowsText();
+        }
+        Check(zoomRows.Contains("Wheel Scroll down") && zoomRows.Contains("Delay 148 ms"), "the Onboard macros view draws a wheel step: " + zoomRows);
+        var g9Defaults = new G9xMouse(G9xModel.G9).DefaultButtons;
+        var g9xDefaults = new G9xMouse(G9xModel.G9x).DefaultButtons;
+        Check(g9Defaults.Length == 10 && g9Defaults[3].SequenceEqual(Hex("80010008")) && g9Defaults[4].SequenceEqual(Hex("80010010"))
+            && g9Defaults[5].SequenceEqual(Hex("80000000")) && g9Defaults[6].SequenceEqual(Hex("80010040")) && g9Defaults[8].SequenceEqual(Hex("90030000"))
+            && g9xDefaults.Length == 13 && g9xDefaults[6].SequenceEqual(Hex("90010000")) && new G9xMouse(G9xModel.G500).DefaultButtons == null
+            && g9Defaults.Take(10).Select((binding, slot) => G9xRegisters.ButtonEntry(binding)).SelectMany(entry => entry)
+                .SequenceEqual(g9MacroMouse.Pages[2].Skip(G9xModel.G9.ButtonsAt).Take(30)),
+            "Unbind gives the G9 and G9x the buttons LGS makes a profile with, as their pages read; the G500 has none known");
+        string comboRows;
+        using (var comboSteps = new StepList())
+        {
+            comboSteps.Show(Macros.Parse(Hex("430100" + "400032" + "410001" + "400032" + "420001" + "400032" + "440100" + "400032"
+                + "430100" + "20FF" + "440100" + "400032" + "430100" + "400032" + "440100" + "FF")), null);
+            comboRows = comboSteps.RowsText();
+        }
+        Check(comboRows == "Key Ctrl + Left click; Delay 50 ms; Key Ctrl + Scroll down; Delay 50 ms; Key Ctrl",
+            "the Onboard macros view shows Ctrl held around a click or a notch as one row, and Ctrl alone as its own: " + comboRows);
+        var g9MacroBefore = (byte[])g9MacroMouse.Pages[3].Clone();
+        var g9MacroButtons = Bindings.Copy(g9MacroState.Buttons);
+        g9MacroButtons[9] = Macros.Taps(new[] { new byte[] { 0x00, 0x04 }, new byte[] { 0x02, 0x05 } });
+        g9MacroButtons[8] = (byte[])g9MacroButtons[9].Clone();
+        g9MacroButtons[6] = Macros.NewBinding(Hex("2001FF"));
+        Dictionary<string, byte[]> g9MacroBackup = null;
+        var g9Free = G9xMacros.FreePages(g9MacroMouse, g9MacroState, g9MacroBefore, G9xModel.G9);
+        var g9Mouse9 = new G9xMouse(G9xModel.G9);
+        g9Mouse9.PlaceMacros(g9MacroMouse, g9MacroState, g9MacroBefore, g9MacroButtons, sectors => g9MacroBackup = sectors);
+        g9Mouse9.Save(g9MacroMouse, g9MacroState, g9MacroBefore, new MouseSettings { Dpi = 1200, Stage = 0, Buttons = g9MacroButtons });
+        Check(g9Free.SequenceEqual(Enumerable.Range(8, 9)) && g9MacroBackup != null && g9MacroBackup.Keys.SequenceEqual(new[] { "0008" })
+            && g9MacroButtons[9].SequenceEqual(Hex("00080200")) && g9MacroButtons[8].SequenceEqual(Hex("00080200"))
+            && g9MacroButtons[6].SequenceEqual(Hex("00080000"))
+            && g9MacroMouse.Pages[8].Take(27).SequenceEqual(Hex("2401FFFF" + "2004430032210443003222022005430032210523 02FF".Replace(" ", "") + "FF"))
+            && MouseProtocol.Valid(g9MacroMouse.Pages[8])
+            && g9MacroMouse.Pages[3].Skip(G9xModel.G9.ButtonsAt + 3 * 6).Take(3).SequenceEqual(Hex("080000"))
+            && g9MacroMouse.Pages[3].Skip(G9xModel.G9.ButtonsAt + 3 * 9).Take(3).SequenceEqual(Hex("080200"))
+            && g9MacroMouse.Pages[7].Skip(510).SequenceEqual(FakeHidpp.Hex("F45C"))
+            && g9MacroMouse.Writes.SequenceEqual(new[] { "erase 8:0", "copy 8:0", "copy 8:128", "erase 3:0", "copy 3:0", "copy 3:128" })
+            && G9xMacros.FreePages(g9MacroMouse, g9MacroState, g9MacroMouse.Pages[3], G9xModel.G9).SequenceEqual(Enumerable.Range(9, 8)),
+            "the G9 places new macros in the first free page (a macro used twice written once, each at an even offset), backed up, "
+            + "before the profile that points to them by page and offset in words; LGS's page 7 stays");
         // What MousePage.Follow reads every second: the DPI and the running profile's place, set by the mouse's own buttons.
         int followedDpi, followedProfile, g9xFollowedDpi, g9xFollowedProfile;
         g9Mouse.Registers[0x63] = FakeHidpp.Hex("8A0080");

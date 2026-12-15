@@ -412,14 +412,17 @@ class MousePage : DevicePage
             macrosView.RefreshBind();
             ShowStatus("Reading the buttons' factory bindings…");
             Action finished = () => { unbinding = false; macrosView.RefreshBind(); };
-            RunOnDevice(hidpp => { if (hasFactory) factory = MouseProtocol.FactoryButtons(hidpp, deviceState, count); }, () =>
+            // The G9x family has no factory profile: the bindings LGS gives a new profile.
+            var g9xMouse = mouse as G9xMouse;
+            if (g9xMouse != null) factory = g9xMouse.DefaultButtons;
+            RunOnDevice(hidpp => { if (hasFactory && factory == null) factory = MouseProtocol.FactoryButtons(hidpp, deviceState, count); }, () =>
             {
                 finished();
                 if (state != deviceState || !macrosView.CanSave()) { ShowStatus("The mouse changed meanwhile: nothing unbound", true); return; }
                 // A slot changed meanwhile keeps its new binding. A mouse without a factory profile has no default to go back to, and a
                 // factory binding that isn't a button's (80) or a special function's (90) isn't trusted: the button is disabled.
                 foreach (int slot in slots.Where(slot => SameMacro(current.Buttons[slot], body)))
-                    current.Buttons[slot] = factory != null && (factory[slot][0] == 0x80 || factory[slot][0] == 0x90)
+                    current.Buttons[slot] = factory != null && slot < factory.Length && (factory[slot][0] == 0x80 || factory[slot][0] == 0x90)
                         ? factory[slot] : new byte[] { 0x80, 0x00, 0x00, 0x00 };
                 ButtonsEdited();
                 Save();
@@ -1051,13 +1054,15 @@ class MousePage : DevicePage
             if (!Intact(deviceState, now)) throw new RefusedException("The profile on the mouse is damaged, not touching it");
             // New macros go to their sectors before the profile that points to them; one backup holds the profile and those sectors.
             bool backedUp = false;
-            if (want.Buttons != null)
-                MouseProtocol.PlaceMacros(hidpp, deviceState, now, want.Buttons, sectors =>
-                {
-                    sectors[deviceState.Key] = now;
-                    Backups.Save(BackupId, sectors, DeviceLabel);
-                    backedUp = true;
-                });
+            Action<Dictionary<string, byte[]>> backup = sectors =>
+            {
+                sectors[deviceState.Key] = now;
+                Backups.Save(BackupId, sectors, DeviceLabel);
+                backedUp = true;
+            };
+            var g9xMouse = mouse as G9xMouse;
+            if (want.Buttons != null && g9xMouse != null) g9xMouse.PlaceMacros(hidpp, deviceState, now, want.Buttons, backup);
+            else if (want.Buttons != null) MouseProtocol.PlaceMacros(hidpp, deviceState, now, want.Buttons, backup);
             if (!backedUp) Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
             mouse.Save(hidpp, deviceState, now, want);
         }, () =>
@@ -1351,7 +1356,12 @@ class MousePage : DevicePage
     {
         var deviceState = state;
         int free = -1;
-        RunOnDevice(hidpp => free = MouseProtocol.FreeSectors(hidpp, deviceState, mouse.ReadProfile(hidpp, deviceState)).Count, () =>
+        var g9xMouse = mouse as G9xMouse;
+        RunOnDevice(hidpp =>
+        {
+            var now = mouse.ReadProfile(hidpp, deviceState);
+            free = (g9xMouse != null ? g9xMouse.FreePages(hidpp, deviceState, now) : MouseProtocol.FreeSectors(hidpp, deviceState, now)).Count;
+        }, () =>
         {
             if (free >= 0 && macrosView.Visible)
                 SubtitleNote("memory", (free * (deviceState.SectorSize - 2)).ToString("N0", CultureInfo.InvariantCulture) + " bytes free");

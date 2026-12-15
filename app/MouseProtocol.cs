@@ -104,8 +104,14 @@ static class MouseProtocol
         public int MacroFormat, SectorCount;
         // New macros are saved on formats 1 to 5, and on 6 to 8 as experimental: no macro has been seen on one, nor played
         // (docs/macros-plan.md), so there they go only to sectors that read empty or hold a macro (MouseProtocol.FreeSectors).
-        public bool SavesMacros { get { return MacroFormat == 1 && (ClassicFormat(Format) || WideFormat(Format)) && Savable && !Fresh && SectorCount > 2; } }
-        public bool MacrosExperimental { get { return WideFormat(Format); } }
+        // The G9x family's macros, in their flash pages (G9xMacros), saved as experimental but on the G9, tried on a real one
+        // (2026-12-15): LGS's macros read, new ones saved and played.
+        public bool PageMacros, MacrosTried;
+        public bool SavesMacros
+        {
+            get { return (MacroFormat == 1 && (ClassicFormat(Format) || WideFormat(Format)) && !Fresh && SectorCount > 2 || PageMacros) && Savable; }
+        }
+        public bool MacrosExperimental { get { return (WideFormat(Format) || PageMacros) && !MacrosTried; } }
         public byte[] Current, Profile;
         // The SUPERSTRIKE's left and right click (0x1B0C), as fn 2 reads them: actuation, rapid trigger and haptics, each a level
         // shifted left by 2 (docs/superstrike.md); null without the feature. AnalogLimits: fn 0's top levels, in that order.

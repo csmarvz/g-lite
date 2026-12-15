@@ -512,8 +512,8 @@ class MacrosView : Control
 
     void ShowHint()
     {
-        hint.Text = steps.Capturing == StepList.CaptureMode.Record ? "Recording keys, Esc and clicks on the steps. Stop to end."
-            : steps.Capturing == StepList.CaptureMode.Key ? "Press a key, with Ctrl, Shift or Alt. A click cancels."
+        hint.Text = steps.Capturing == StepList.CaptureMode.Record ? "Recording keys, Esc, and clicks and the wheel on the steps. Stop to end."
+            : steps.Capturing == StepList.CaptureMode.Key ? "Press a key, with Ctrl, Shift or Alt; or hold one and click or turn the wheel on the steps. A click alone cancels."
             : forever ? "Plays the steps over and over until the profile changes."
             : KindHints[(int)kind];
     }
@@ -597,6 +597,14 @@ class MacrosView : Control
                     else Captured(new byte[] { 0x41, 0x00, bit }, new byte[] { 0x42, 0x00, bit }, null, 0);
                 }));
         }
+        // A notch of the wheel, one step with no up; not for changing a click's button.
+        if (clickSteps == null)
+            foreach (var notch in new[] { 0x01, 0xFF })
+            {
+                var step = new byte[] { 0x20, (byte)notch };
+                menu.Items.Add(new ToolStripMenuItem(notch == 0x01 ? "Scroll up" : "Scroll down", null,
+                    (s, e) => Captured(step, step, true, -1)));
+            }
         menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
         if (Ui.Popped != null) { Ui.Popped(menu); return; }
         if (clickSteps != null) menu.Show(steps, at);
@@ -957,6 +965,14 @@ class StepList : DrawnControl
         {
             var row = new Row();
             row.Steps.Add(section[i]);
+            int end = ShowDownUp ? -1 : CombinationEnd(section, i);
+            if (end >= 0)
+            {
+                for (int j = i + 1; j <= end; j++) row.Steps.Add(section[j]);
+                i = end;
+                rows.Add(row);
+                continue;
+            }
             // A key's or click's down, an optional delay and its up, as one Key or Click row.
             if (!ShowDownUp && (section[i][0] == 0x43 || section[i][0] == 0x41))
             {
@@ -975,6 +991,46 @@ class StepList : DrawnControl
         for (int i = first; i < rows.Count; i++) rows[i].Released = released;
     }
 
+    static int SkipDelay(List<byte[]> section, int at) { return at < section.Count && section[at][0] == 0x40 ? at + 1 : at; }
+
+    // Modifiers held around one click or wheel notch (+ Key with Ctrl and a click): their down, the click's down and up or the
+    // notch, their up, delays between, as one row. The index of their up, or -1.
+    static int CombinationEnd(List<byte[]> section, int start)
+    {
+        var down = section[start];
+        if (down[0] != 0x43 || down[1] == 0 || down[2] != 0) return -1;
+        int at = SkipDelay(section, start + 1);
+        if (at >= section.Count) return -1;
+        if (section[at][0] == 0x20) at++;
+        else if (section[at][0] == 0x41)
+        {
+            var click = section[at];
+            at = SkipDelay(section, at + 1);
+            if (at >= section.Count || section[at][0] != 0x42 || section[at][1] != click[1] || section[at][2] != click[2]) return -1;
+            at++;
+        }
+        else return -1;
+        at = SkipDelay(section, at);
+        return at < section.Count && section[at][0] == 0x44 && section[at][1] == down[1] && section[at][2] == 0 ? at : -1;
+    }
+
+    static bool IsCombination(Row row)
+    {
+        return row.Steps.Count > 2 && row.Steps[0][0] == 0x43 && row.Steps[0][2] == 0
+            && row.Steps.Any(step => step[0] == 0x41 || step[0] == 0x20);
+    }
+
+    // Each row as it's drawn, chip and text, for the self-test: drawing a row the view can't name stops it.
+    public string RowsText()
+    {
+        return string.Join("; ", rows.Where(row => row.Steps.Count > 0).Select(row =>
+        {
+            string chip, text;
+            Describe(row, out chip, out text);
+            return chip + " " + text;
+        }));
+    }
+
     int ContentHeight
     {
         get { return (int)((2 * EndRoom + rows.Sum(row => (row.Title != null ? TitleHeight : 0) + RowHeight + RowGap)) * DpiScale); }
@@ -982,7 +1038,7 @@ class StepList : DrawnControl
 
     static string KeyText(byte[] step) { return Bindings.Describe(Bindings.Key(step[1], step[2])); }
 
-    static bool IsKey(Row row) { return row.Steps.Count > 0 && (row.Steps[0][0] == 0x43 || row.Steps[0][0] == 0x44); }
+    static bool IsKey(Row row) { return row.Steps.Count > 0 && (row.Steps[0][0] == 0x43 || row.Steps[0][0] == 0x44) && !IsCombination(row); }
 
     static bool IsClick(Row row) { return row.Steps.Count > 0 && (row.Steps[0][0] == 0x41 || row.Steps[0][0] == 0x42); }
 
@@ -993,14 +1049,21 @@ class StepList : DrawnControl
         var step = row.Steps[0];
         chip = "Step";
         text = Macros.Describe(new List<byte[]> { step });
-        string clickText = Macros.Describe(new List<byte[]> { new byte[] { 0x41, step[1], step[2] } });
-        if (row.Steps.Count > 1 && step[0] == 0x41) { chip = "Click"; text = clickText; }
+        // A wheel step (20, 21) has one byte after its code.
+        string clickText = step.Length < 3 ? "" : Macros.Describe(new List<byte[]> { new byte[] { 0x41, step[1], step[2] } });
+        if (IsCombination(row))
+        {
+            chip = "Key";
+            text = KeyText(step) + " + " + Macros.Describe(new List<byte[]> { row.Steps.First(action => action[0] == 0x41 || action[0] == 0x20) });
+        }
+        else if (row.Steps.Count > 1 && step[0] == 0x41) { chip = "Click"; text = clickText; }
         else if (row.Steps.Count > 1) { chip = "Key"; text = KeyText(step); }
         else if (step[0] == 0x41) { chip = "Click down"; text = clickText; }
         else if (step[0] == 0x42) { chip = "Click up"; text = clickText; }
         else if (step[0] == 0x43) { chip = "Key down"; text = KeyText(step); }
         else if (step[0] == 0x44) { chip = "Key up"; text = KeyText(step); }
         else if (step[0] == 0x40) { chip = "Delay"; text = (step[1] << 8 | step[2]) + " ms"; }
+        else if (step[0] == 0x20) chip = "Wheel";
         if (row == replacing) text = "Press a key…";
     }
 
@@ -1179,6 +1242,12 @@ class StepList : DrawnControl
     {
         base.OnMouseDown(e);
         if (capturing == CaptureMode.Record) { Focus(); RecordClick(e.Button, true); return; }
+        int bit = ButtonBit(e.Button);
+        if (capturing == CaptureMode.Key && HeldModifiers() != 0 && bit != 0)
+        {
+            CaptureWithModifiers(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit });
+            return;
+        }
         EndEdit();
         Focus();
         if (PartPicked != null && e.Button == MouseButtons.Left)
@@ -1293,9 +1362,29 @@ class StepList : DrawnControl
             DelayChanged(step, milliseconds);
     }
 
+    // The part of a notch a precise wheel turned, not recorded yet.
+    int wheelRest;
+
+    // While recording the wheel is a step, 20 and its notches (positive up), as macro format 1 has it (docs/macros-plan.md).
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
+        if (capturing == CaptureMode.Key && HeldModifiers() != 0 && e.Delta != 0)
+        {
+            var notch = new byte[] { 0x20, (byte)(e.Delta > 0 ? 0x01 : 0xFF) };
+            CaptureWithModifiers(notch, notch);
+            return;
+        }
+        if (capturing == CaptureMode.Record)
+        {
+            wheelRest += e.Delta;
+            int notches = Math.Max(-127, Math.Min(127, wheelRest / 120));
+            if (notches == 0) return;
+            wheelRest -= notches * 120;
+            var step = new byte[] { 0x20, (byte)(sbyte)notches };
+            Record(step, step, true);
+            return;
+        }
         scroll = Math.Max(0, Math.Min(scroll - e.Delta / 120 * (int)((RowHeight + RowGap) * DpiScale), ContentHeight - Height));
         Invalidate();
     }
@@ -1348,6 +1437,29 @@ class StepList : DrawnControl
         if (capturing != CaptureMode.Record) { base.OnKeyUp(e); return; }
         e.Handled = true;
         if (held.Remove(e.KeyCode)) Send(e.KeyCode, false);
+    }
+
+    static int HeldModifiers()
+    {
+        var keys = Control.ModifierKeys;
+        return ((keys & Keys.Control) != 0 ? 1 : 0) | ((keys & Keys.Shift) != 0 ? 2 : 0) | ((keys & Keys.Alt) != 0 ? 4 : 0);
+    }
+
+    // + Key with Ctrl, Shift or Alt held and a click or a wheel notch on the steps: the modifiers down, the click (down and up) or
+    // the notch, the modifiers up, as Ctrl+click and Ctrl+scroll need.
+    void CaptureWithModifiers(byte[] downStep, byte[] upStep)
+    {
+        int modifiers = HeldModifiers();
+        Capturing = CaptureMode.None;
+        if (Captured != null)
+        {
+            var modifiersDown = new byte[] { 0x43, (byte)modifiers, 0x00 };
+            var modifiersUp = new byte[] { 0x44, (byte)modifiers, 0x00 };
+            Captured(modifiersDown, modifiersUp, true, -1);
+            Captured(downStep, upStep, downStep == upStep ? (bool?)true : null, -1);
+            Captured(modifiersDown, modifiersUp, false, -1);
+        }
+        if (CaptureEnded != null) CaptureEnded();
     }
 
     void Send(Keys key, bool down)
