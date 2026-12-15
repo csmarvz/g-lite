@@ -21,7 +21,7 @@ Extracted from [g810-led's Keyboard.h](https://github.com/MatMoul/g810-led/blob/
 
 This table does not claim every non-G815 board exposes exactly the same feature versions. [keyleds](https://github.com/keyleds/keyleds), GPL-3.0, is especially useful for 8080 key enumeration, host animation, device descriptors and layouts. [g810-led-resources](https://github.com/MatMoul/g810-led-resources) holds separate keyboard captures, rather than forcing protocol conclusions from a README support list.
 
-For G910 G-keys, [JSubelj/g910-gkey-macro-support](https://github.com/JSubelj/g910-gkey-macro-support) and its wiki explain disabling the default F-key behavior, consuming G-key reports and emitting host key events. This is a different feature from lighting and from onboard macro storage. It is useful even if G-Lite initially implements lighting only.
+For G910 G-keys, [JSubelj/g910-gkey-macro-support](https://github.com/JSubelj/g910-gkey-macro-support) and its wiki explain disabling the default F-key behavior, consuming G-key reports and emitting host key events. This is a different feature from lighting and from onboard macro storage. It is useful even if G-Lite initially implements lighting only. The bytes, with CReimer/g910-gkey-uinput's: [g910.md](g910.md).
 
 The C33C alias is a concrete naming collision, not resolved by choosing one application's label. Existing OpenLogi fixtures contain a G512 recording with no 8100/8101. A libratbag keyboard definition does not independently prove onboard profiles on that same device revision.
 

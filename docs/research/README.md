@@ -11,6 +11,7 @@ Research date: **2026-11-08**. This directory is a reference-backed expansion ma
 | [Mouse protocols](mice.md) | HID++ 1.0, classic HID++, newer DPI/rate features, G300/G600, profile formats and Superstrike |
 | [G602](g602.md) | The G602: its features from a real one, the 0x8080 onboard profile (45 bytes: rate, DPI stages, bindings) and libratbag's quirk |
 | [Keyboard protocols](keyboards.md) | Legacy LCD keyboards, older RGB boards, G915/G915 X/G515 and newer models |
+| [G910 G keys](g910.md) | Taking the G910's G keys from the F keys, their reports and the M key lights (from two GPL projects, facts only) |
 | [Headsets and ASTRO](headsets.md) | Device/capability declarations, HID++, Centurion and ASTRO transport boundaries |
 | [ASTRO A50 X](a50x.md) | The A50 X's Centurion framing and features, byte by byte (from LibreHub) |
 | [PRO X 2 LIGHTSPEED](prox2.md) | The PRO X 2's Centurion bridge, features and onboard equalizer, byte by byte (from HeadsetControl and Solaar) |
