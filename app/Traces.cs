@@ -173,6 +173,26 @@ class Script : IDisposable
         });
     }
 
+    // Keys as a person types them, which Record hears: each key's modifiers down first, the key down and up, then the modifiers up.
+    public void TypeKeys(string name, string what, params Keys[] keys)
+    {
+        Do("type keys " + what, () =>
+        {
+            var control = Find<Control>(name);
+            Action<string, Keys> send = (handler, key) => control.GetType().GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(control, new object[] { new KeyEventArgs(key) });
+            foreach (var key in keys)
+            {
+                var modifiers = new[] { Keys.Control, Keys.Shift, Keys.Alt }.Where(modifier => (key & modifier) != 0).ToList();
+                var modifierKeys = modifiers.Select(modifier => modifier == Keys.Control ? Keys.ControlKey : modifier == Keys.Shift ? Keys.ShiftKey : Keys.Menu).ToList();
+                for (int i = 0; i < modifiers.Count; i++) send("OnKeyDown", modifierKeys[i] | key & Keys.Modifiers);
+                send("OnKeyDown", key);
+                send("OnKeyUp", key);
+                for (int i = modifiers.Count - 1; i >= 0; i--) send("OnKeyUp", modifierKeys[i]);
+            }
+        });
+    }
+
     // A right click on a picker's segment, then an item of its menu.
     public void RightClick(string name, string segment, string item)
     {
@@ -1989,7 +2009,7 @@ static class Traces
     }
 
     // A macro made on a G Pro Wireless whose wheel click holds G HUB's (a tap of A in sector 6): in Onboard macros, New and three keys
-    // with + Key, then picked with Macros on both left side buttons, saved once to sector 7, the first free one, before the profile
+    // recorded (Shift + S folded into one key step), then picked with Macros on both left side buttons, saved once to sector 7, the first free one, before the profile
     // that points to it.
     static string ProWirelessMacro()
     {
@@ -2004,11 +2024,9 @@ static class Traces
         {
             script.Press("Onboard macros");
             script.Press("New macro");
-            foreach (var key in new[] { Keys.A, Keys.Shift | Keys.S, Keys.D })
-            {
-                script.Press("+ Key");
-                script.PressKeys("Steps", key.ToString(), key);
-            }
+            script.Press("Record");
+            script.TypeKeys("Steps", "A, Shift+S, D", Keys.A, Keys.Shift | Keys.S, Keys.D);
+            script.Press("Stop");
             script.Press("Onboard macros");
             script.Pick("View", "Bindings");
             foreach (var button in new[] { "Left side, back", "Left side, front" }) script.PickInMenu(button, "Macros", "Macro 2");

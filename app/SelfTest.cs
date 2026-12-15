@@ -1795,6 +1795,19 @@ static class SelfTest
         }
         Check(comboRows == "Key Ctrl + Left click; Delay 50 ms; Key Ctrl + Scroll down; Delay 50 ms; Key Ctrl",
             "the Onboard macros view shows Ctrl held around a click or a notch as one row, and Ctrl alone as its own: " + comboRows);
+        // Recording: modifiers around one key's tap fold into its step, released in either order; around two keys they stay.
+        Func<string, string[], string> fold = (recorded, ups) =>
+        {
+            var target = Enumerable.Range(0, recorded.Length / 6).Select(i => Hex(recorded.Substring(i * 6, 6))).ToList();
+            foreach (var up in ups) if (!MacrosView.FoldModifiers(target, Hex(up))) target.Add(Hex(up));
+            return string.Concat(target.SelectMany(step => step).Select(value => value.ToString("X2")));
+        };
+        string ctrlShiftS = "430100" + "400032" + "430200" + "400032" + "430016" + "400032" + "440016";
+        Check(fold(ctrlShiftS, new[] { "440200", "440100" }) == "430316" + "400032" + "440316"
+            && fold(ctrlShiftS, new[] { "440100", "440200" }) == "430316" + "400032" + "440316"
+            && fold("430100" + "430400" + "43004C" + "44004C", new[] { "440400", "440100" }) == "43054C" + "44054C"
+            && fold("430100" + "430006" + "440006" + "430019" + "440019", new[] { "440100" }) == "430100" + "430006" + "440006" + "430019" + "440019" + "440100",
+            "recording folds Ctrl + Shift + S and Ctrl + Alt + Delete into one key step, released in either order; Ctrl over two keys stays as held");
         var g9MacroBefore = (byte[])g9MacroMouse.Pages[3].Clone();
         var g9MacroButtons = Bindings.Copy(g9MacroState.Buttons);
         g9MacroButtons[9] = Macros.Taps(new[] { new byte[] { 0x00, 0x04 }, new byte[] { 0x02, 0x05 } });

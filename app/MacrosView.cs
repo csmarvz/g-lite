@@ -17,7 +17,7 @@ class MacrosView : Control
     readonly Label emptyLabel, hint, delayUnit, standardLabel, downUpLabel, nameLabel, typeLabel, stepsTitle;
     readonly SegmentedPicker kindPicker;
     readonly Toggle standardToggle, downUpToggle;
-    readonly FlatButton backButton, newButton, recordButton, keyButton, delayButton, clickButton, deleteButton, revertButton, bindButton;
+    readonly FlatButton backButton, newButton, recordButton, delayButton, deleteButton, revertButton, bindButton;
     readonly StepList steps;
     readonly List<Control> editor = new List<Control>();
     readonly List<Control> covered = new List<Control>();
@@ -146,12 +146,8 @@ class MacrosView : Control
         downUpToggle.Changed += () => { steps.ShowDownUp = downUpToggle.Checked; ShowSteps(); };
         recordButton = Ui.Add(this, new FlatButton { Style = ButtonStyle.Danger, Text = "Record" }, 248, 216, 92, 32);
         recordButton.Click += (s, e) => { if (steps.Capturing == StepList.CaptureMode.Record) StopCapture(); else StartCapture(StepList.CaptureMode.Record); };
-        keyButton = Ui.Add(this, new FlatButton { Text = "+ Key" }, 348, 216, 72, 32);
-        keyButton.Click += (s, e) => StartCapture(StepList.CaptureMode.Key);
-        delayButton = Ui.Add(this, new FlatButton { Text = "+ Delay" }, 428, 216, 80, 32);
+        delayButton = Ui.Add(this, new FlatButton { Text = "+ Delay" }, 348, 216, 80, 32);
         delayButton.Click += (s, e) => AddDelay();
-        clickButton = Ui.Add(this, new FlatButton { Text = "+ Click" }, 516, 216, 80, 32);
-        clickButton.Click += (s, e) => ClickMenu();
         // The first part's title above the line, the steps below it, scrolled under it and the footer's.
         stepsTitle = Ui.Text(this, "STEPS", 248, 266, () => Theme.Dim, 8.25f, Ui.Semibold);
         steps = Ui.Add(this, new StepList { AccessibleName = "Steps" }, 248, 291, 388, 310);
@@ -227,7 +223,7 @@ class MacrosView : Control
         emptyLabel = Ui.Text(this, "Pick a macro, or New to make one.", 248, 20, () => Theme.Dim, 9.75f);
 
         editor.AddRange(new Control[] { nameLabel, nameField, typeLabel, kindPicker, standardToggle, standardLabel, delayField, delayUnit,
-            downUpToggle, downUpLabel, hint, recordButton, keyButton, delayButton, clickButton, stepsTitle, steps, sizeLabel, deleteButton, revertButton, bindButton });
+            downUpToggle, downUpLabel, hint, recordButton, delayButton, stepsTitle, steps, sizeLabel, deleteButton, revertButton, bindButton });
         foreach (var label in new Control[] { nameLabel, typeLabel, standardLabel, delayUnit, downUpLabel, hint, stepsTitle, sizeLabel, emptyLabel })
             label.MouseDown += (s, e) => { if (steps.Capturing != StepList.CaptureMode.Record) Focus(); };
     }
@@ -244,9 +240,8 @@ class MacrosView : Control
             e.Graphics.DrawLine(pen, divider, 0, divider, footer);
             if (steps.Visible) e.Graphics.DrawLine(pen, divider, steps.Top - 1, Width, steps.Top - 1);
         }
-        // Recording, or waiting for + Key's key: the steps' area outlined in red, on its lines, 2 px.
-        var capture = steps.Capturing;
-        if (!steps.Visible || (capture != StepList.CaptureMode.Record && capture != StepList.CaptureMode.Key)) return;
+        // Recording: the steps' area outlined in red, on its lines, 2 px.
+        if (!steps.Visible || steps.Capturing != StepList.CaptureMode.Record) return;
         using (var brush = new SolidBrush(Theme.Error))
         {
             int top = steps.Top - 2, bottom = footer + 1;
@@ -515,7 +510,6 @@ class MacrosView : Control
     void ShowHint()
     {
         hint.Text = steps.Capturing == StepList.CaptureMode.Record ? "Recording keys, Esc, and clicks and the wheel on the steps. Stop to end."
-            : steps.Capturing == StepList.CaptureMode.Key ? "Press a key, with Ctrl, Shift or Alt; or hold one and click or turn the wheel on the steps. A click alone cancels."
             : forever ? "Plays the steps over and over until the profile changes."
             : KindHints[(int)kind];
     }
@@ -532,29 +526,53 @@ class MacrosView : Control
 
     Color PartColor(bool released) { return kind == Macros.Kind.Sequence && toRelease == released ? Theme.Accent : Theme.Dim; }
 
-    // A key or click: its down and up steps, down true or false while recording, null for a tap (+ Key, + Click), into the part
-    // picked. Recorded delays are the time since the last key or click, the standard one before the first (-1).
-    void Captured(byte[] downStep, byte[] upStep, bool? down, int milliseconds)
+    // A key or click recorded: its down and up steps, and which happened, into the part picked. Recorded delays are the time since
+    // the last key or click, the standard one before the first (-1).
+    void Captured(byte[] downStep, byte[] upStep, bool down, int milliseconds)
     {
         var target = Target;
-        if (down == null)
-        {
-            if (!standard && target.Count > 0) target.Add(DelayStep(standardDelay));
-            target.Add(downStep);
-            if (!standard) target.Add(DelayStep(standardDelay));
-            target.Add(upStep);
-        }
-        else
+        if (down || !FoldModifiers(target, upStep))
         {
             if (!standard && target.Count > 0)
                 target.Add(DelayStep(milliseconds < 0 ? standardDelay : Math.Min(milliseconds, 0xFFFF)));
-            target.Add(down == true ? downStep : upStep);
+            target.Add(down ? downStep : upStep);
         }
         Store();
         ShowSteps();
         if (StoredLength(body) > MaxLength) StopCapture();
     }
 
+    // Modifiers recorded around one key's tap (Ctrl + Shift + S: Ctrl and Shift down, S down and up, then their ups in any order), on
+    // each modifier's up: the tap takes that modifier, one key step with its modifiers as G HUB writes it and the key's edit makes it,
+    // and the modifier's down goes, with the delay after it. Its down must be among the modifiers' downs just before the tap. False,
+    // nothing changed, for anything else (two keys under Ctrl stay as recorded).
+    internal static bool FoldModifiers(List<byte[]> target, byte[] modifiersUp)
+    {
+        if (modifiersUp[0] != 0x44 || modifiersUp[1] == 0 || modifiersUp[2] != 0) return false;
+        int keyUpAt = target.Count - 1;
+        int keyDownAt = keyUpAt > 0 && target[keyUpAt - 1][0] == 0x40 ? keyUpAt - 2 : keyUpAt - 1;
+        if (keyDownAt < 0) return false;
+        var keyDown = target[keyDownAt];
+        var keyUp = target[keyUpAt];
+        if (keyDown[0] != 0x43 || keyDown[2] == 0 || keyUp[0] != 0x44 || keyUp[1] != keyDown[1] || keyUp[2] != keyDown[2]
+            || (keyDown[1] & modifiersUp[1]) != 0)
+            return false;
+        int at = keyDownAt;
+        while (true)
+        {
+            int downAt = at > 0 && target[at - 1][0] == 0x40 ? at - 2 : at - 1;
+            if (downAt < 0 || target[downAt][0] != 0x43 || target[downAt][2] != 0) return false;
+            if (target[downAt][1] == modifiersUp[1])
+            {
+                int modifiers = keyDown[1] | modifiersUp[1];
+                target[keyDownAt] = new byte[] { 0x43, (byte)modifiers, keyDown[2] };
+                target[keyUpAt] = new byte[] { 0x44, (byte)modifiers, keyDown[2] };
+                target.RemoveRange(downAt, at - downAt);
+                return true;
+            }
+            at = downAt;
+        }
+    }
     // Bind's list above Bind; opening it starts with no button picked.
     void ShowBind(bool opening)
     {
@@ -579,10 +597,7 @@ class MacrosView : Control
         bindPanel.Focus();
     }
 
-    // + Click's menu: a click of the button picked, down then up (41 and 42 with its bit, PeriHub on a G502 HERO); or a click row's
-    // (its steps given, at a point in the steps) to change its button.
-    void ClickMenu() { ClickMenu(null, Point.Empty); }
-
+    // A click row's menu (its steps given, at a point in the steps), to change its button (41 and 42 with its bit, PeriHub on a G502 HERO).
     void ClickMenu(List<byte[]> clickSteps, Point at)
     {
         StopCapture();
@@ -593,24 +608,11 @@ class MacrosView : Control
         {
             byte bit = (byte)(1 << i);
             menu.Items.Add(new ToolStripMenuItem(Macros.MouseButtons[i], null,
-                (s, e) =>
-                {
-                    if (clickSteps != null) ChangeSteps(clickSteps, 0x41, 0x00, bit);
-                    else Captured(new byte[] { 0x41, 0x00, bit }, new byte[] { 0x42, 0x00, bit }, null, 0);
-                }));
+                (s, e) => ChangeSteps(clickSteps, 0x41, 0x00, bit)));
         }
-        // A notch of the wheel, one step with no up; not for changing a click's button.
-        if (clickSteps == null)
-            foreach (var notch in new[] { 0x01, 0xFF })
-            {
-                var step = new byte[] { 0x20, (byte)notch };
-                menu.Items.Add(new ToolStripMenuItem(notch == 0x01 ? "Scroll up" : "Scroll down", null,
-                    (s, e) => Captured(step, step, true, -1)));
-            }
         menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
         if (Ui.Popped != null) { Ui.Popped(menu); return; }
-        if (clickSteps != null) menu.Show(steps, at);
-        else menu.Show(clickButton, new Point(0, clickButton.Height + (int)(2 * Ui.DpiScale)));
+        menu.Show(steps, at);
     }
 
     // A key's or click's row edited (down 0x43 or 0x41): its steps take the new key or button, and a lone down or up its other half
@@ -860,11 +862,11 @@ class MacroListBox : DrawnControl
 
 
 // The editor's steps, a row each: number, six dots to drag it by, what it is, its key, click or length, and × to remove it. A delay's
-// length is edited in place, a key is replaced by the next one pressed, and a click's button picked from a menu. It takes the keys while recording, for + Key and for a key's edit, as ButtonRows'
+// length is edited in place, a key is replaced by the next one pressed, and a click's button picked from a menu. It takes the keys while recording and for a key's edit, as ButtonRows'
 // Keystroke… does: Windows' key events in G-Lite's window, no hook; Esc among them. While recording, the clicks made on it too.
 class StepList : DrawnControl
 {
-    public enum CaptureMode { None, Record, Key, Replace }
+    public enum CaptureMode { None, Record, Replace }
     CaptureMode capturing;
     public CaptureMode Capturing
     {
@@ -930,7 +932,7 @@ class StepList : DrawnControl
     bool dragging, dropReleased;
     public event Action<byte[], int> DelayChanged;
     // A key's or click's down and up steps; down true or false while recording, null for a tap; the milliseconds since the last.
-    public event Action<byte[], byte[], bool?, int> Captured;
+    public event Action<byte[], byte[], bool, int> Captured;
     public event Action<List<byte[]>, int, int> KeyChanged;
     // A click row's text clicked: its steps, and where to show the buttons.
     public event Action<List<byte[]>, Point> ClickEditAsked;
@@ -997,7 +999,7 @@ class StepList : DrawnControl
 
     static int SkipDelay(List<byte[]> section, int at) { return at < section.Count && section[at][0] == 0x40 ? at + 1 : at; }
 
-    // Modifiers held around one click or wheel notch (+ Key with Ctrl and a click): their down, the click's down and up or the
+    // Modifiers held around one click or wheel notch (Ctrl held while a click is recorded): their down, the click's down and up or the
     // notch, their up, delays between, as one row. The index of their up, or -1.
     static int CombinationEnd(List<byte[]> section, int start)
     {
@@ -1246,12 +1248,6 @@ class StepList : DrawnControl
     {
         base.OnMouseDown(e);
         if (capturing == CaptureMode.Record) { Focus(); RecordClick(e.Button, true); return; }
-        int bit = ButtonBit(e.Button);
-        if (capturing == CaptureMode.Key && HeldModifiers() != 0 && bit != 0)
-        {
-            CaptureWithModifiers(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit });
-            return;
-        }
         EndEdit();
         Focus();
         if (PartPicked != null && e.Button == MouseButtons.Left)
@@ -1348,11 +1344,11 @@ class StepList : DrawnControl
         Record(new byte[] { 0x41, 0x00, (byte)bit }, new byte[] { 0x42, 0x00, (byte)bit }, down);
     }
 
-    // Ends a delay's edit, keeping what was typed, and a key's edit or + Key's wait, as a click elsewhere does.
+    // Ends a delay's edit, keeping what was typed, and a key's edit, as a click elsewhere does.
     public void EndEdit()
     {
         EndDelayEdit(true);
-        if (capturing == CaptureMode.Replace || capturing == CaptureMode.Key) { Capturing = CaptureMode.None; if (CaptureEnded != null) CaptureEnded(); }
+        if (capturing == CaptureMode.Replace) { Capturing = CaptureMode.None; if (CaptureEnded != null) CaptureEnded(); }
     }
 
     void EndDelayEdit(bool keep)
@@ -1373,11 +1369,6 @@ class StepList : DrawnControl
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
-        if (capturing == CaptureMode.Key && HeldModifiers() != 0 && e.Delta != 0)
-        {
-            CaptureWithModifiers(new byte[] { 0x20, (byte)(e.Delta > 0 ? 0x01 : 0xFF) }, null);
-            return;
-        }
         if (capturing == CaptureMode.Record)
         {
             wheelRest += e.Delta;
@@ -1417,17 +1408,14 @@ class StepList : DrawnControl
         if (capturing == CaptureMode.None) { base.OnKeyDown(e); return; }
         e.Handled = e.SuppressKeyPress = true;
         var key = e.KeyCode;
-        if (capturing == CaptureMode.Key || capturing == CaptureMode.Replace)
+        if (capturing == CaptureMode.Replace)
         {
             int usage = Bindings.Usage(key);
             if (usage == 0) return;
             int modifiers = (e.Control ? 1 : 0) | (e.Shift ? 2 : 0) | (e.Alt ? 4 : 0);
             var row = replacing;
-            var mode = capturing;
             Capturing = CaptureMode.None;
-            if (mode == CaptureMode.Key && Captured != null)
-                Captured(new byte[] { 0x43, (byte)modifiers, (byte)usage }, new byte[] { 0x44, (byte)modifiers, (byte)usage }, null, 0);
-            if (mode == CaptureMode.Replace && row != null && KeyChanged != null) KeyChanged(row.Steps, modifiers, usage);
+            if (row != null && KeyChanged != null) KeyChanged(row.Steps, modifiers, usage);
             if (CaptureEnded != null) CaptureEnded();
             return;
         }
@@ -1440,30 +1428,6 @@ class StepList : DrawnControl
         if (capturing != CaptureMode.Record) { base.OnKeyUp(e); return; }
         e.Handled = true;
         if (held.Remove(e.KeyCode)) Send(e.KeyCode, false);
-    }
-
-    static int HeldModifiers()
-    {
-        var keys = Control.ModifierKeys;
-        return ((keys & Keys.Control) != 0 ? 1 : 0) | ((keys & Keys.Shift) != 0 ? 2 : 0) | ((keys & Keys.Alt) != 0 ? 4 : 0);
-    }
-
-    // + Key with Ctrl, Shift or Alt held and a click or a wheel notch on the steps: the modifiers down, the click (down and up) or
-    // the notch (upStep null: one step), the modifiers up, as Ctrl+click and Ctrl+scroll need.
-    void CaptureWithModifiers(byte[] downStep, byte[] upStep)
-    {
-        int modifiers = HeldModifiers();
-        Capturing = CaptureMode.None;
-        if (Captured != null)
-        {
-            var modifiersDown = new byte[] { 0x43, (byte)modifiers, 0x00 };
-            var modifiersUp = new byte[] { 0x44, (byte)modifiers, 0x00 };
-            Captured(modifiersDown, modifiersUp, true, -1);
-            if (upStep == null) Captured(downStep, downStep, true, -1);
-            else Captured(downStep, upStep, null, -1);
-            Captured(modifiersDown, modifiersUp, false, -1);
-        }
-        if (CaptureEnded != null) CaptureEnded();
     }
 
     void Send(Keys key, bool down)
@@ -1484,7 +1448,7 @@ class StepList : DrawnControl
     protected override void OnLostFocus(EventArgs e)
     {
         base.OnLostFocus(e);
-        if ((capturing == CaptureMode.Replace || capturing == CaptureMode.Key) && !delayEditor.Box.Focused)
+        if (capturing == CaptureMode.Replace && !delayEditor.Box.Focused)
         {
             Capturing = CaptureMode.None;
             if (CaptureEnded != null) CaptureEnded();
