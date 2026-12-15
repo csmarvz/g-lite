@@ -1524,6 +1524,20 @@ class FakeG9x : Hidpp
         return mouse;
     }
 
+    // A G700 on its cable: the G700s's pages with its modes in the G9x's units (400/17 DPI), 800 DPI running.
+    public static FakeG9x G700()
+    {
+        var mouse = G700s();
+        mouse.Registers[0x63] = FakeHidpp.Hex("22002200800100000000000000000000");
+        foreach (var page in new[] { mouse.Pages[2], mouse.Pages[3], mouse.Pages[4] })
+        {
+            for (int mode = 0; mode < 5; mode++)
+                page[mode * 4] = page[mode * 4 + 1] = (byte)Math.Round(page[mode * 4] * 50 * 17 / 400.0);
+            MouseProtocol.WriteChecksum(page);
+        }
+        return mouse;
+    }
+
     // A G9 as a real one read (docs/reports/g9-c048-20261215-0741.txt): a one-byte 0x63 (0x80 + dpi / 200), on profile 2 (page 3),
     // its pages' first 56 bytes: LGS's three profiles, two macros (on page 7) on the thumb buttons of pages 3 and 4.
     public static FakeG9x G9()
@@ -2542,6 +2556,8 @@ static class DemoDevices
             new FoundDevice { Key = "demo|g700s", Name = "G700s Gaming Mouse", Kind = "mouse",
                 Link = "Wireless", Index = 1, WirelessId = 0x102A, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c531&mi_01&col02",
                 Models = "Wireless 102A", Firmware = "79.02, build 0016" },
+            new FoundDevice { Key = "demo|g700s-usb", Name = "G700s Rechargeable Gaming Mouse", Kind = "mouse",
+                Link = "USB", Index = 0, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c07c&mi_01&col04", Firmware = "79.02, build 0016" },
             new FoundDevice { Key = "demo|g500s", Name = "G500s Laser Gaming Mouse", Kind = "mouse",
                 Link = "USB", Index = 0, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c24e&mi_01&col04", Firmware = "86.01, build 0003" },
             new FoundDevice { Key = "demo|g502hero", Name = "G502 HERO Gaming Mouse", Kind = "mouse",

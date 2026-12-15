@@ -61,7 +61,7 @@ LGS also shows: report rates 125, 200, 250, 333, 500 and 1000 (intervals 8, 5, 4
 
 ## Profiles
 
-Flash is in pages of 512 bytes. Page 0 is RAM (only its first 400 bytes can be written), page 1 the directory, pages 2 to 16 profiles and macros; 17 and up are factory profiles on the G500 (17, 18) and G700s (25, 26) (cvuchener's g500 `doc/memory.md`), so G-Lite writes pages 2 to 16 only. The directory is 3-byte entries (page, offset in words, LEDs) ended by one `FF` (`G9xRegisters.Entry`); with a bad checksum on page 1 the mouse loads its factory profile. A profile page's CRC isn't checked by the mouse, but LGS won't overwrite a page whose CRC is bad, and neither does G-Lite. If a save fails after the erase, the page may be half written and the mouse is on its factory profile (0x0F `FF`): `G9xRegisters.Store` writes the page as it was before (read just before, and backed up) and loads it again. Only if that fails too does the mouse stay on its factory profile, and the error says to restore the backup. Each page ends with a CRC-16 (CCITT, start 0xFFFF, big endian) over the first 510 bytes, the same as `MouseProtocol.Crc`. Checked on pages 1 to 4.
+Flash is in pages of 512 bytes. Page 0 is RAM (only its first 400 bytes can be written), page 1 the directory, pages 2 to 16 profiles and macros; 17 and up are factory profiles on the G500 (17, 18) and G700s (25, 26) (cvuchener's g500 `doc/memory.md`), so G-Lite writes pages 2 to 16 only. The directory is 3-byte entries (page, offset in words, LEDs) ended by one `FF` (`G9xRegisters.Entry`); with a bad checksum on page 1 the mouse loads its factory profile. A profile page's CRC isn't checked by the mouse, but LGS won't overwrite a page whose CRC is bad, and neither does G-Lite. If a save fails after the erase, the page may be half written and the mouse is on its factory profile (0x0F `FF`): `G9xRegisters.Store` writes the page as it was before (read just before, and backed up) and loads it again. Only if that fails too does the mouse stay on its factory profile, and the error says to restore the backup. A profile whose directory entry has a word offset (it doesn't start its page) isn't read or written: G-Lite reads and writes whole pages. Each page ends with a CRC-16 (CCITT, start 0xFFFF, big endian) over the first 510 bytes, the same as `MouseProtocol.Crc`. Checked on pages 1 to 4.
 
 ### Directory (page 1)
 
@@ -138,7 +138,7 @@ From libratbag's device files:
 | G700, G700s | C06B, C07C, receiver C531 | G700: other DPI and button layout |
 | G9 | C048 | G9: 1-byte DPI stages, 10 buttons |
 
-The G700 is wireless behind its own receiver, so it isn't at index 0x00. Leave it for later.
+The G700 is wireless behind its own receiver too, where it isn't at index 0x00: there it stays live only (see below).
 
 cvuchener's hidpp (GPL-3.0, facts only: `src/libhidpp/hidpp/DeviceInfo.cpp`, `hidpp10/Sensor.cpp`, `profile_format.md`) agrees on the G9x, G500 and G500s sharing the G500 profile layout and adds their sensors:
 

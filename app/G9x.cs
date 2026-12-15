@@ -13,7 +13,8 @@ class G9xModel
 
     // The G700 and G700s have the G500's and G500s's sensors, but another profile layout (g500 doc/profile/g700s.md, libratbag's
     // _hidpp10_profile_700, PeriHub's notes): five 4-byte modes from 0 (an X byte, a Y byte, two LED bytes), the default mode at 20,
-    // the interval at 24, thirteen buttons from 35. On their cable they're saved with the G9x's sequence, which an LGS capture of a
+    // the interval at 24, thirteen buttons from 35; the default mode read as on the G500 (libratbag takes both as stored, and the
+    // G9x's and G9's are 0-based on real ones). On their cable they're saved with the G9x's sequence, which an LGS capture of a
     // G700s save shows byte for byte at index 00 (docs/research/more-references.md). Through their receiver, live DPI and rate only.
     public static readonly G9xModel G700 = G700Layout(new G9xModel(17, 400, 5700, false, true)),
         G700s = G700Layout(new G9xModel(1, 50, 8200, false, true)),
@@ -40,7 +41,7 @@ class G9xModel
     public readonly int Max;
     public readonly bool Light, Pages;
     public bool OneByte { get; private set; }
-    // A mode's X and Y as one byte each (the G700s), not two big-endian bytes each (the G9x).
+    // A mode's X and Y as one byte each (the G700 and G700s), not two big-endian bytes each (the G9x).
     public bool ByteAxes { get; private set; }
     public int StagesAt { get; private set; }
     public int StageLength { get; private set; }
@@ -275,6 +276,8 @@ static class G9xRegisters
             var current = device.Register(0x81, 0x0F);
             var directory = current[0] == 0x00 && current[1] < 16 ? ReadPage(device, 1) : null;
             int pageNumber = directory != null && Valid(directory) ? Entry(directory, current[1]) : 0xFF;
+            // A profile that doesn't start its page (a word offset in its entry) would be read and written at the wrong place.
+            if (pageNumber != 0xFF && directory[current[1] * 3 + 1] != 0) pageNumber = 0xFF;
             var profile = pageNumber >= 2 && pageNumber < 32 ? ReadPage(device, pageNumber) : null;
             if (profile != null)
             {
