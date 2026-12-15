@@ -2278,6 +2278,63 @@ static class Traces
         }
     }
 
+    // The G9 (docs/G9x.md, "A real G9"): DPI through short 0x63, saved as a one-byte mode code in its 56-byte profile, a button
+    // changed, then the third profile run and saved.
+    static string G9()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g9", Name = "G9 Laser Mouse", Kind = "mouse",
+            Link = "USB", Index = 0, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c048&mi_01&col04"
+        };
+        var device = FakeG9x.G9();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        {
+            script.Slide("DPI", 10);
+            script.Pick("Effect", "Static");
+            script.Press("Color 3080FF");
+            script.Pick("Report rate", "500");
+            script.Press("Save to P2");
+            var read = (byte[])device.Pages[3].Clone();
+            script.Pick("View", "Bindings");
+            script.Pick("DPI down", "DPI cycle");
+            script.Press("Save to P2");
+            var changed = Enumerable.Range(0, 56).Where(offset => device.Pages[3][offset] != read[offset])
+                .Select(offset => offset.ToString("X2"));
+            script.Do("bytes changed by the save: " + string.Join(" ", changed), () => { });
+            script.Pick("Onboard profile", "P3");
+            script.Pick("DPI up", "Middle click");
+            script.Press("Save to P3");
+            return script.Text;
+        }
+    }
+
+    // The G700 on its cable: the G700 layout's modes (an X and a Y byte in units of 400/17 DPI), the default mode at 20, the interval
+    // at 24 and a button from 35 saved, then another profile run.
+    static string G700()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g700", Name = "G700 Wireless Gaming Mouse", Kind = "mouse",
+            Link = "USB", Index = 0, Hidpp10 = true, Path = @"\\?\hid#vid_046d&pid_c06b&mi_01&col04"
+        };
+        var device = FakeG9x.G700();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        {
+            script.Slide("DPI", 30);
+            script.Pick("Report rate", "1k");
+            var read = (byte[])device.Pages[2].Clone();
+            script.Pick("View", "Bindings");
+            script.Pick("Button 6", "DPI cycle");
+            script.Press("Save to P1");
+            var changed = Enumerable.Range(0, 74).Where(offset => device.Pages[2][offset] != read[offset])
+                .Select(offset => offset.ToString("X2"));
+            script.Do("bytes changed by the save: " + string.Join(" ", changed), () => { });
+            script.Pick("Onboard profile", "P2");
+            return script.Text;
+        }
+    }
+
     static string Headset()
     {
         var found = new FoundDevice
@@ -2502,6 +2559,8 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("lightsync", Lightsync);
         yield return new KeyValuePair<string, Func<string>>("buttons", Buttons);
         yield return new KeyValuePair<string, Func<string>>("g9x", G9x);
+        yield return new KeyValuePair<string, Func<string>>("g9", G9);
+        yield return new KeyValuePair<string, Func<string>>("g700", G700);
         yield return new KeyValuePair<string, Func<string>>("headset", Headset);
         yield return new KeyValuePair<string, Func<string>>("g733", G733);
         yield return new KeyValuePair<string, Func<string>>("a50x", A50X);

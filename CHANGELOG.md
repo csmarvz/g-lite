@@ -5,6 +5,9 @@
 ### Added
 
 - Battery icons in the tray, by @Fofonew (#42): turn on **Battery icons** in Settings, under Tray, and add one for each device you want. Each has its colour while charging and three thresholds, a colour at or below a level; any of them can be off. Three styles: a number, a number on a square, or a battery. Pointing at one shows its device, and a click opens G-Lite on it. G-Lite's logo stays, or hides while a battery icon shows. Any device whose battery G-Lite reads as a percentage can have one.
+- G9: Save to mouse and its onboard profiles, as on the G9x: DPI stages, report rate, colour and buttons written into the profile it runs, after a backup, and P1 to P3 in the footer to switch profiles. Built from a real G9's report, which matched cvuchener's g500 notes and libratbag's layout; tried on a real one: DPI, report rate, colour, saving and switching profiles. The colour is now saved like the G9x's, no longer sent again when the mouse comes back.
+- G700 and G700s on their cable: Save to mouse and their onboard profiles, as on the G9x: DPI stages, report rate and buttons written into the profile they run, after a backup. Built from the G700 layout in cvuchener's g500 notes, libratbag and PeriHub, and an LGS capture of a G700s save that matches the G9x's sequence. Untried on a real one. Through their receiver they stay live only.
+- G9x, G9, G500, G500s, and the G700 and G700s on their cable: the screen follows the DPI and the profile the mouse's own buttons pick, which these mice don't announce: it reads them once a second while it shows. Tried on a G9.
 
 ### Changed
 

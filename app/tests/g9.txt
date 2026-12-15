@@ -1,0 +1,758 @@
+open
+  register 81 63
+  register 81 64
+  register 81 57
+  register 81 0F
+  register 83 A2  01
+  register 83 A2  01 08
+  register 83 A2  01 10
+  register 83 A2  01 18
+  register 83 A2  01 20
+  register 83 A2  01 28
+  register 83 A2  01 30
+  register 83 A2  01 38
+  register 83 A2  01 40
+  register 83 A2  01 48
+  register 83 A2  01 50
+  register 83 A2  01 58
+  register 83 A2  01 60
+  register 83 A2  01 68
+  register 83 A2  01 70
+  register 83 A2  01 78
+  register 83 A2  01 80
+  register 83 A2  01 88
+  register 83 A2  01 90
+  register 83 A2  01 98
+  register 83 A2  01 A0
+  register 83 A2  01 A8
+  register 83 A2  01 B0
+  register 83 A2  01 B8
+  register 83 A2  01 C0
+  register 83 A2  01 C8
+  register 83 A2  01 D0
+  register 83 A2  01 D8
+  register 83 A2  01 E0
+  register 83 A2  01 E8
+  register 83 A2  01 F0
+  register 83 A2  01 F8
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+pick DPI stage 1200
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1200 DPI=5 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+slide DPI 10
+  register 80 63  8B
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+pick Effect Static
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Your color> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+press Color 3080FF
+  register 80 57  30 80 FF
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=1k Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+pick Report rate 500
+  register 80 64  02
+  register 81 63
+  register 81 64
+  register 81 57
+  register 81 0F
+  register 83 A2  01
+  register 83 A2  01 08
+  register 83 A2  01 10
+  register 83 A2  01 18
+  register 83 A2  01 20
+  register 83 A2  01 28
+  register 83 A2  01 30
+  register 83 A2  01 38
+  register 83 A2  01 40
+  register 83 A2  01 48
+  register 83 A2  01 50
+  register 83 A2  01 58
+  register 83 A2  01 60
+  register 83 A2  01 68
+  register 83 A2  01 70
+  register 83 A2  01 78
+  register 83 A2  01 80
+  register 83 A2  01 88
+  register 83 A2  01 90
+  register 83 A2  01 98
+  register 83 A2  01 A0
+  register 83 A2  01 A8
+  register 83 A2  01 B0
+  register 83 A2  01 B8
+  register 83 A2  01 C0
+  register 83 A2  01 C8
+  register 83 A2  01 D0
+  register 83 A2  01 D8
+  register 83 A2  01 E0
+  register 83 A2  01 E8
+  register 83 A2  01 F0
+  register 83 A2  01 F8
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=500 Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert] [Save to P2]
+press Save to P2
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  register 81 0F
+  register 80 0F  FF
+  register 80 A1  01
+  upload 92 00  01 00 00 00 00 01 00 00 00 30 80 FF 00 8B 22 11
+  upload 93 01  88 22 12 8A 22 22 00 12 22 00 12 21 00 21 A2 02
+  upload 93 02  81 01 00 81 02 00 81 04 00 07 00 00 07 05 00 8F
+  upload 93 03  00 00 81 40 00 81 80 00 83 04 00 83 08 00 8F
+  upload 93 04  00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 05  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 06  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 07  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 08  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 09  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0A  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0B  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0C  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0D  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0E  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0F  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 10  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  register 82 A0  02 00 00 00 00 00 03 00 00 00 01
+  register 82 A0  03 00 00 00 00 00 03 00 00 00 01
+  register 80 A1  01
+  upload 92 00  01 00 00 00 00 01 00 00 00 FF FF FF FF FF FF FF
+  upload 93 01  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 02  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 03  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 04  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 05  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 06  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 07  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 08  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 09  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0A  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0B  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0C  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0D  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0E  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0F  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 10  FF FF FF FF FF FF FF 56 D6 FF FF FF FF FF FF FF
+  register 82 A0  03 00 00 00 00 00 03 80 00 00 01
+  register 80 0F  00 01
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  register 81 63
+  register 81 64
+  register 81 57
+  register 81 0F
+  register 83 A2  01
+  register 83 A2  01 08
+  register 83 A2  01 10
+  register 83 A2  01 18
+  register 83 A2  01 20
+  register 83 A2  01 28
+  register 83 A2  01 30
+  register 83 A2  01 38
+  register 83 A2  01 40
+  register 83 A2  01 48
+  register 83 A2  01 50
+  register 83 A2  01 58
+  register 83 A2  01 60
+  register 83 A2  01 68
+  register 83 A2  01 70
+  register 83 A2  01 78
+  register 83 A2  01 80
+  register 83 A2  01 88
+  register 83 A2  01 90
+  register 83 A2  01 98
+  register 83 A2  01 A0
+  register 83 A2  01 A8
+  register 83 A2  01 B0
+  register 83 A2  01 B8
+  register 83 A2  01 C0
+  register 83 A2  01 C8
+  register 83 A2  01 D0
+  register 83 A2  01 D8
+  register 83 A2  01 E0
+  register 83 A2  01 E8
+  register 83 A2  01 F0
+  register 83 A2  01 F8
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2200 DPI=10 Report rate=500 Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+pick View Bindings
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI down Thumb, front=Macro Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro
+pick DPI down DPI cycle
+  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro Onboard profile=P2 [Revert] [Save to P2] Thumb, back=Macro
+press Save to P2
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  register 81 0F
+  register 80 0F  FF
+  register 80 A1  01
+  upload 92 00  01 00 00 00 00 01 00 00 00 30 80 FF 00 8B 22 11
+  upload 93 01  88 22 12 8A 22 22 00 12 22 00 12 21 00 21 A2 02
+  upload 93 02  81 01 00 81 02 00 81 04 00 07 00 00 07 05 00 8F
+  upload 93 03  00 00 81 40 00 81 80 00 83 04 00 83 05 00 8F
+  upload 93 04  00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 05  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 06  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 07  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 08  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 09  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0A  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0B  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0C  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0D  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0E  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0F  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 10  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  register 82 A0  02 00 00 00 00 00 03 00 00 00 01
+  register 82 A0  03 00 00 00 00 00 03 00 00 00 01
+  register 80 A1  01
+  upload 92 00  01 00 00 00 00 01 00 00 00 FF FF FF FF FF FF FF
+  upload 93 01  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 02  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 03  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 04  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 05  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 06  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 07  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 08  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 09  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0A  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0B  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0C  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0D  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0E  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0F  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 10  FF FF FF FF FF FF FF 25 89 FF FF FF FF FF FF FF
+  register 82 A0  03 00 00 00 00 00 03 80 00 00 01
+  register 80 0F  00 01
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  register 81 63
+  register 81 64
+  register 81 57
+  register 81 0F
+  register 83 A2  01
+  register 83 A2  01 08
+  register 83 A2  01 10
+  register 83 A2  01 18
+  register 83 A2  01 20
+  register 83 A2  01 28
+  register 83 A2  01 30
+  register 83 A2  01 38
+  register 83 A2  01 40
+  register 83 A2  01 48
+  register 83 A2  01 50
+  register 83 A2  01 58
+  register 83 A2  01 60
+  register 83 A2  01 68
+  register 83 A2  01 70
+  register 83 A2  01 78
+  register 83 A2  01 80
+  register 83 A2  01 88
+  register 83 A2  01 90
+  register 83 A2  01 98
+  register 83 A2  01 A0
+  register 83 A2  01 A8
+  register 83 A2  01 B0
+  register 83 A2  01 B8
+  register 83 A2  01 C0
+  register 83 A2  01 C8
+  register 83 A2  01 D0
+  register 83 A2  01 D8
+  register 83 A2  01 E0
+  register 83 A2  01 E8
+  register 83 A2  01 F0
+  register 83 A2  01 F8
+  register 83 A2  03
+  register 83 A2  03 08
+  register 83 A2  03 10
+  register 83 A2  03 18
+  register 83 A2  03 20
+  register 83 A2  03 28
+  register 83 A2  03 30
+  register 83 A2  03 38
+  register 83 A2  03 40
+  register 83 A2  03 48
+  register 83 A2  03 50
+  register 83 A2  03 58
+  register 83 A2  03 60
+  register 83 A2  03 68
+  register 83 A2  03 70
+  register 83 A2  03 78
+  register 83 A2  03 80
+  register 83 A2  03 88
+  register 83 A2  03 90
+  register 83 A2  03 98
+  register 83 A2  03 A0
+  register 83 A2  03 A8
+  register 83 A2  03 B0
+  register 83 A2  03 B8
+  register 83 A2  03 C0
+  register 83 A2  03 C8
+  register 83 A2  03 D0
+  register 83 A2  03 D8
+  register 83 A2  03 E0
+  register 83 A2  03 E8
+  register 83 A2  03 F0
+  register 83 A2  03 F8
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro
+bytes changed by the save: 33
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI cycle Thumb, front=Macro Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Thumb, back=Macro
+pick Onboard profile P3
+  register 80 0F  00 02
+  register 81 63
+  register 81 64
+  register 81 57
+  register 81 0F
+  register 83 A2  01
+  register 83 A2  01 08
+  register 83 A2  01 10
+  register 83 A2  01 18
+  register 83 A2  01 20
+  register 83 A2  01 28
+  register 83 A2  01 30
+  register 83 A2  01 38
+  register 83 A2  01 40
+  register 83 A2  01 48
+  register 83 A2  01 50
+  register 83 A2  01 58
+  register 83 A2  01 60
+  register 83 A2  01 68
+  register 83 A2  01 70
+  register 83 A2  01 78
+  register 83 A2  01 80
+  register 83 A2  01 88
+  register 83 A2  01 90
+  register 83 A2  01 98
+  register 83 A2  01 A0
+  register 83 A2  01 A8
+  register 83 A2  01 B0
+  register 83 A2  01 B8
+  register 83 A2  01 C0
+  register 83 A2  01 C8
+  register 83 A2  01 D0
+  register 83 A2  01 D8
+  register 83 A2  01 E0
+  register 83 A2  01 E8
+  register 83 A2  01 F0
+  register 83 A2  01 F8
+  register 83 A2  04
+  register 83 A2  04 08
+  register 83 A2  04 10
+  register 83 A2  04 18
+  register 83 A2  04 20
+  register 83 A2  04 28
+  register 83 A2  04 30
+  register 83 A2  04 38
+  register 83 A2  04 40
+  register 83 A2  04 48
+  register 83 A2  04 50
+  register 83 A2  04 58
+  register 83 A2  04 60
+  register 83 A2  04 68
+  register 83 A2  04 70
+  register 83 A2  04 78
+  register 83 A2  04 80
+  register 83 A2  04 88
+  register 83 A2  04 90
+  register 83 A2  04 98
+  register 83 A2  04 A0
+  register 83 A2  04 A8
+  register 83 A2  04 B0
+  register 83 A2  04 B8
+  register 83 A2  04 C0
+  register 83 A2  04 C8
+  register 83 A2  04 D0
+  register 83 A2  04 D8
+  register 83 A2  04 E0
+  register 83 A2  04 E8
+  register 83 A2  04 F0
+  register 83 A2  04 F8
+  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=DPI up DPI down=DPI down Thumb, front=Macro Onboard profile=P3 [Revert (off)] [Save to P3 (off)] Thumb, back=Macro
+pick DPI up Middle click
+  = status "Buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=Middle click DPI down=DPI down Thumb, front=Macro Onboard profile=P3 [Revert] [Save to P3] Thumb, back=Macro
+press Save to P3
+  register 83 A2  04
+  register 83 A2  04 08
+  register 83 A2  04 10
+  register 83 A2  04 18
+  register 83 A2  04 20
+  register 83 A2  04 28
+  register 83 A2  04 30
+  register 83 A2  04 38
+  register 83 A2  04 40
+  register 83 A2  04 48
+  register 83 A2  04 50
+  register 83 A2  04 58
+  register 83 A2  04 60
+  register 83 A2  04 68
+  register 83 A2  04 70
+  register 83 A2  04 78
+  register 83 A2  04 80
+  register 83 A2  04 88
+  register 83 A2  04 90
+  register 83 A2  04 98
+  register 83 A2  04 A0
+  register 83 A2  04 A8
+  register 83 A2  04 B0
+  register 83 A2  04 B8
+  register 83 A2  04 C0
+  register 83 A2  04 C8
+  register 83 A2  04 D0
+  register 83 A2  04 D8
+  register 83 A2  04 E0
+  register 83 A2  04 E8
+  register 83 A2  04 F0
+  register 83 A2  04 F8
+  register 81 0F
+  register 80 0F  FF
+  register 80 A1  01
+  upload 92 00  01 00 00 00 00 01 00 00 00 30 80 FF 00 82 22 11
+  upload 93 01  8B 22 12 88 22 22 00 12 22 00 12 21 01 21 A2 02
+  upload 93 02  81 01 00 81 02 00 81 04 00 07 0A 00 07 0F 00 8F
+  upload 93 03  00 00 81 40 00 81 80 00 81 04 00 83 08 00 8F
+  upload 93 04  00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 05  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 06  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 07  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 08  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 09  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0A  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0B  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0C  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0D  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0E  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0F  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 10  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  register 82 A0  02 00 00 00 00 00 04 00 00 00 01
+  register 82 A0  03 00 00 00 00 00 04 00 00 00 01
+  register 80 A1  01
+  upload 92 00  01 00 00 00 00 01 00 00 00 FF FF FF FF FF FF FF
+  upload 93 01  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 02  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 03  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 04  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 05  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 06  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 07  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 08  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 09  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0A  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0B  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0C  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0D  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0E  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 0F  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  upload 93 10  FF FF FF FF FF FF FF 54 85 FF FF FF FF FF FF FF
+  register 82 A0  03 00 00 00 00 00 04 80 00 00 01
+  register 80 0F  00 02
+  register 83 A2  04
+  register 83 A2  04 08
+  register 83 A2  04 10
+  register 83 A2  04 18
+  register 83 A2  04 20
+  register 83 A2  04 28
+  register 83 A2  04 30
+  register 83 A2  04 38
+  register 83 A2  04 40
+  register 83 A2  04 48
+  register 83 A2  04 50
+  register 83 A2  04 58
+  register 83 A2  04 60
+  register 83 A2  04 68
+  register 83 A2  04 70
+  register 83 A2  04 78
+  register 83 A2  04 80
+  register 83 A2  04 88
+  register 83 A2  04 90
+  register 83 A2  04 98
+  register 83 A2  04 A0
+  register 83 A2  04 A8
+  register 83 A2  04 B0
+  register 83 A2  04 B8
+  register 83 A2  04 C0
+  register 83 A2  04 C8
+  register 83 A2  04 D0
+  register 83 A2  04 D8
+  register 83 A2  04 E0
+  register 83 A2  04 E8
+  register 83 A2  04 F0
+  register 83 A2  04 F8
+  register 81 63
+  register 81 64
+  register 81 57
+  register 81 0F
+  register 83 A2  01
+  register 83 A2  01 08
+  register 83 A2  01 10
+  register 83 A2  01 18
+  register 83 A2  01 20
+  register 83 A2  01 28
+  register 83 A2  01 30
+  register 83 A2  01 38
+  register 83 A2  01 40
+  register 83 A2  01 48
+  register 83 A2  01 50
+  register 83 A2  01 58
+  register 83 A2  01 60
+  register 83 A2  01 68
+  register 83 A2  01 70
+  register 83 A2  01 78
+  register 83 A2  01 80
+  register 83 A2  01 88
+  register 83 A2  01 90
+  register 83 A2  01 98
+  register 83 A2  01 A0
+  register 83 A2  01 A8
+  register 83 A2  01 B0
+  register 83 A2  01 B8
+  register 83 A2  01 C0
+  register 83 A2  01 C8
+  register 83 A2  01 D0
+  register 83 A2  01 D8
+  register 83 A2  01 E0
+  register 83 A2  01 E8
+  register 83 A2  01 F0
+  register 83 A2  01 F8
+  register 83 A2  04
+  register 83 A2  04 08
+  register 83 A2  04 10
+  register 83 A2  04 18
+  register 83 A2  04 20
+  register 83 A2  04 28
+  register 83 A2  04 30
+  register 83 A2  04 38
+  register 83 A2  04 40
+  register 83 A2  04 48
+  register 83 A2  04 50
+  register 83 A2  04 58
+  register 83 A2  04 60
+  register 83 A2  04 68
+  register 83 A2  04 70
+  register 83 A2  04 78
+  register 83 A2  04 80
+  register 83 A2  04 88
+  register 83 A2  04 90
+  register 83 A2  04 98
+  register 83 A2  04 A0
+  register 83 A2  04 A8
+  register 83 A2  04 B0
+  register 83 A2  04 B8
+  register 83 A2  04 C0
+  register 83 A2  04 C8
+  register 83 A2  04 D0
+  register 83 A2  04 D8
+  register 83 A2  04 E0
+  register 83 A2  04 E8
+  register 83 A2  04 F0
+  register 83 A2  04 F8
+  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Wheel tilt left=Mouse button 0040 Wheel tilt right=Mouse button 0080 DPI up=Middle click DPI down=DPI down Thumb, front=Macro Onboard profile=P3 [Revert (off)] [Save to P3 (off)] Thumb, back=Macro
