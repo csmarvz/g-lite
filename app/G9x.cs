@@ -86,7 +86,8 @@ class G9xMouse : IMouse
 // Live only: the G5 has no profile memory, and nobody has confirmed how a G9 writes its pages.
 class G5Mouse : IMouse
 {
-    // The G9's index 0 is "off", so its 200 DPI is index 1 (libratbag's 0x80 for 200 comes from its 2017 "G9: remove DPI 0", which
+    // The G9's index 0 is "off", so its 200 DPI is index 1 (a real one's LGS profiles read 0x82, 0x84, 0x88: 400, 800, 1600,
+    // docs/reports/g9-c048-20261215-0741.txt; libratbag's 0x80 for 200 comes from its 2017 "G9: remove DPI 0", which
     // dropped the list's 0 and so shifted every code). Its colour is the G9x's register 0x57, as g9led (GPL-3.0, facts only) sets it.
     public static G5Mouse G5() { return new G5Mouse(new[] { 400, 800, 1600, 2000 }, 0, false); }
     public static G5Mouse G9() { return new G5Mouse(Enumerable.Range(1, 16).Select(step => 200 * step).ToArray(), 1, true); }
