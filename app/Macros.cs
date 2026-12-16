@@ -249,7 +249,8 @@ static class Macros
     }
 
     // Places each new macro in bindings (IsNew) in the free sectors, in order, each at an even offset, whole in one sector before its
-    // CRC: a macro used twice is written once. Returns the sectors to write, each all FF but for its macros, CRC not set; the bindings
+    // CRC: a macro used twice is written once, but two of the list with the same steps (NewNumber) each get their own place, which
+    // MacroList remembers apart. Returns the sectors to write, each all FF but for its macros, CRC not set; the bindings
     // given come back with pointers in place of the new macros. Refuses when they don't fit.
     public static Dictionary<int, byte[]> Place(byte[][] bindings, IList<int> freeSectors, int sectorSize)
     {
@@ -260,7 +261,7 @@ static class Macros
         {
             if (!IsNew(bindings[i])) continue;
             var steps = NewBody(bindings[i]);
-            string key = Key(steps);
+            string key = NewNumber(bindings[i]) + ":" + Key(steps);
             byte[] pointer;
             if (!placed.TryGetValue(key, out pointer))
             {

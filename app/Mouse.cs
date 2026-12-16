@@ -167,7 +167,8 @@ interface IMouse
     string Describe(byte[] profile);
     int DefaultStage(byte[] profile);
     // The bindings Unbind gives back (the factory profile's, or what the mouse's software makes a profile with); null when none.
-    byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count);
+    // sector: the profile they're for, the running one or another.
+    byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector);
     // Where new macros can go (sectors or pages), each taking a sector's size less its CRC, and their placing before a save: the
     // new macros in buttons (Macros.IsNew) written, each sector or page backed up first by backup, and pointers put in their place.
     List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now);
@@ -307,9 +308,9 @@ class HidppMouse : IMouse
     }
     public string Describe(byte[] profile) { return Wide ? MouseProtocol.DescribeWide(profile) : MouseProtocol.Describe(profile); }
     public int DefaultStage(byte[] profile) { return profile[Wide ? MouseProtocol.WideDefaultStageAt : MouseProtocol.DefaultStageAt]; }
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count)
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector)
     {
-        return HasFactory ? MouseProtocol.FactoryButtons(hidpp, state, count) : null;
+        return HasFactory ? MouseProtocol.FactoryButtons(hidpp, state, count, sector) : null;
     }
     public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return MouseProtocol.FreeSectors(hidpp, state, now); }
     public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)

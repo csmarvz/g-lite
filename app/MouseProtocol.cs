@@ -185,9 +185,12 @@ static class MouseProtocol
 
     // Profile N's factory copy is 0x0100 + N when the mouse has that many (the G502's 0x0102 and 0x0103 are its profiles 2 and 3 as
     // they left the factory, docs/reports/g502-c07d.txt); otherwise the first.
-    public static int FactorySector(State state)
+    public static int FactorySector(State state) { return FactorySector(state, state.Sector); }
+
+    // The factory profile of the profile at sector, as FactorySector(state) gives the running one's.
+    public static int FactorySector(State state, int sector)
     {
-        return state.Sector >= 1 && state.Sector <= state.FactoryProfiles ? 0x0100 + state.Sector : RomSector;
+        return sector >= 1 && sector <= state.FactoryProfiles ? 0x0100 + sector : RomSector;
     }
 
     // The directory: 4 bytes per profile, its sector (big-endian), enabled, then 00 (LGS, G-Lite) or FF (G HUB), up to FF FF. Only
@@ -376,6 +379,9 @@ static class MouseProtocol
     {
         if (!state.Writable || state.Fresh || sector == state.Sector || Array.IndexOf(state.Profiles, sector) < 0 || !Valid(profile))
             throw new RefusedException("Refusing to write that profile");
+        // A profile picked on the mouse since the read would be written without a reload: it would keep playing what it held.
+        var running = hidpp.Call(hidpp.FeatureIndex(0x8100), 4);
+        if ((running[0] << 8 | running[1]) == sector) throw new RefusedException("That profile runs now: nothing unbound there");
         var built = (byte[])profile.Clone();
         int at = wide ? WideButtonsAt : ButtonsAt;
         for (int i = 0; i < buttons.Length; i++) buttons[i].CopyTo(built, at + ButtonLength * i);
@@ -615,16 +621,17 @@ static class MouseProtocol
     }
 
     // The factory profile's buttons: what each does by default, for Unbind. Read, never written.
-    public static byte[][] FactoryButtons(Hidpp hidpp, State state, int count)
+    // sector: the profile they're for, the running one or another.
+    public static byte[][] FactoryButtons(Hidpp hidpp, State state, int count, int sector)
     {
         var bytes = new byte[count * ButtonLength];
         int buttonsAt = State.WideFormat(state.Format) ? WideButtonsAt : ButtonsAt;
-        if (state.Sector >= 0x100) Array.Copy(state.Profile, buttonsAt, bytes, 0, bytes.Length);
+        if (sector >= 0x100) Array.Copy(state.Profile, buttonsAt, bytes, 0, bytes.Length);
         else
         {
             byte feature = hidpp.FeatureIndex(0x8100);
             for (int offset = 0; offset < bytes.Length; offset += 16)
-                Array.Copy(Memory(hidpp, feature, FactorySector(state), buttonsAt + offset), 0, bytes, offset, Math.Min(16, bytes.Length - offset));
+                Array.Copy(Memory(hidpp, feature, FactorySector(state, sector), buttonsAt + offset), 0, bytes, offset, Math.Min(16, bytes.Length - offset));
         }
         return Enumerable.Range(0, count).Select(i => bytes.Skip(i * ButtonLength).Take(ButtonLength).ToArray()).ToArray();
     }

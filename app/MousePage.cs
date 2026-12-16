@@ -427,14 +427,15 @@ class MousePage : DevicePage
             Action readOthers = () => { if (others.Count == 0) return; otherProfiles.Clear(); ReadOtherProfiles(); };
             RunOnDevice(hidpp =>
             {
-                factory = mouse.FactoryButtons(hidpp, deviceState, count);
+                factory = mouse.FactoryButtons(hidpp, deviceState, count, deviceState.Sector);
                 if (others.Count == 0) return;
                 taken = TakenSinceRead(hidpp, deviceState);
                 if (taken) return;
                 foreach (var other in others)
                 {
                     var unbound = Bindings.Copy(other.Buttons);
-                    foreach (int slot in other.Slots) unbound[slot] = Unbound(factory, slot);
+                    var otherFactory = mouse.FactoryButtons(hidpp, deviceState, count, other.Sector);
+                    foreach (int slot in other.Slots) unbound[slot] = Unbound(otherFactory, slot);
                     mouse.SaveProfileButtons(hidpp, deviceState, other.Sector, other.Buttons, unbound, data => Backups.Save(BackupId, data, DeviceLabel));
                 }
             }, () =>

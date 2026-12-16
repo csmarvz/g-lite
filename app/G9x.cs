@@ -94,7 +94,7 @@ class G9xMouse : IMouse
     public bool Pages { get { return model.Pages; } }
 
     // No factory profile: the bindings LGS makes a profile with (G9xModel.DefaultButtons); null when not known.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count) { return DefaultButtons; }
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return DefaultButtons; }
 
     public byte[][] DefaultButtons
     {
@@ -124,7 +124,9 @@ class G9xMouse : IMouse
     public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile)
     {
         return state.SavesMacros ? G9xMacros.Backup(hidpp, ButtonsOf(profile)) : new Dictionary<string, byte[]>();
-    }    // Another profile's page is read to show where macros are bound; writing it isn't done (G9xRegisters.StorePage's checks are for
+    }
+
+    // Another profile's page is read to show where macros are bound; writing it isn't done (G9xRegisters.StorePage's checks are for
     // the running profile's save).
     public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
     {
@@ -278,7 +280,7 @@ class G5Mouse : IMouse
     public string Describe(byte[] profile) { return ""; }
     public int DefaultStage(byte[] profile) { return 0; }
     // No onboard macros on this mouse.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count) { return null; }
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
     public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
     public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
     {
@@ -876,7 +878,7 @@ static class G9xMacros
             if (!Macros.IsNew(buttons[i])) { turned[i] = buttons[i]; continue; }
             var steps = FromBody(Macros.NewBody(buttons[i]));
             if (steps == null) throw new RefusedException("This mouse's macros can't do a step of one: the horizontal wheel, or a media key held");
-            turned[i] = Macros.NewBinding(steps);
+            turned[i] = Macros.NewBinding(steps, Macros.NewNumber(buttons[i]));
         }
         var pages = Macros.Place(turned, FreePages(device, state, now, model, buttons), G9xRegisters.PageSize);
         // A reused page held macros nothing points to: on a failed write it gets them back.

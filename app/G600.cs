@@ -218,7 +218,7 @@ class G600Mouse : IMouse
     public string Describe(byte[] profile) { return "mode " + (profile[0] - FirstModeReport + 1); }
     public int DefaultStage(byte[] profile) { return DefaultLevelOf(profile); }
     // No onboard macros on this mouse.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count) { return null; }
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
     public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
     public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
     {

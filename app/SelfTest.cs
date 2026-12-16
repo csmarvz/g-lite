@@ -930,6 +930,11 @@ static class SelfTest
             && shortSectors[9].Take(5).SequenceEqual(Hex("FFFF2001FF"))
             && Refused(() => MouseProtocol.Build(proWireless.Sectors[1], new MouseSettings { Buttons = unplaced }, 0)),
             "a short new macro is placed like a long one, and a button that isn't 4 bytes isn't saved");
+        // The same steps twice from one list macro are written once; from two (a copy, its own number) each get a place, remembered apart.
+        var sameTwice = new[] { Macros.NewBinding(Hex("FF"), 1), Macros.NewBinding(Hex("FF"), 1), Macros.NewBinding(Hex("FF"), 2) };
+        Macros.Place(sameTwice, new[] { 9 }, 255);
+        Check(sameTwice[0].SequenceEqual(Hex("00090000")) && sameTwice[1].SequenceEqual(Hex("00090000")) && sameTwice[2].SequenceEqual(Hex("00090002")),
+            "one macro's steps on two buttons are placed once, a copy's with the same steps apart");
         var g604 = new FoundDevice { WirelessId = 0x4085 };
         var g604Names = Bindings.Names(g604, 16);
         Check(g604Names[3] == "G4" && g604Names[8] == "G9" && g604Names[14] == "Wheel up"

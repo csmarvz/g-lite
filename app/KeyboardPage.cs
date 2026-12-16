@@ -1538,6 +1538,10 @@ class KeyboardPage : DevicePage
             factory = G915Lighting.ReadFactoryButtons(hidpp, sector, size, count);
             if (others.Count > 0 && hidpp.Call(hidpp.FeatureIndex(0x8100), 2)[0] != 1)
                 throw new RefusedException("The keyboard isn't on its onboard profiles");
+            // A slot picked with its M key since the read would be written without a reload: it would keep playing what it held.
+            var runningNow = others.Count == 0 ? null : hidpp.Call(hidpp.FeatureIndex(0x8100), 4);
+            if (runningNow != null && others.Any(other => (runningNow[0] << 8 | runningNow[1]) == other.Sector))
+                throw new RefusedException("The keyboard switched profiles: nothing unbound");
             foreach (var other in others)
             {
                 var profile = MouseProtocol.ReadSector(hidpp, other.Sector, size);
