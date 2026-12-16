@@ -246,6 +246,38 @@ press Save to P2
   register 83 A2  03 E8
   register 83 A2  03 F0
   register 83 A2  03 F8
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
   register 81 0F
   register 80 0F  FF
   register 80 A1  01
@@ -458,6 +490,38 @@ press Save to P2
   register 83 A2  03 E8
   register 83 A2  03 F0
   register 83 A2  03 F8
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
   register 81 0F
   register 80 0F  FF
   register 80 A1  01
@@ -773,6 +837,38 @@ press Save to P3
   register 83 A2  04 E8
   register 83 A2  04 F0
   register 83 A2  04 F8
+  register 83 A2  07
+  register 83 A2  07 08
+  register 83 A2  07 10
+  register 83 A2  07 18
+  register 83 A2  07 20
+  register 83 A2  07 28
+  register 83 A2  07 30
+  register 83 A2  07 38
+  register 83 A2  07 40
+  register 83 A2  07 48
+  register 83 A2  07 50
+  register 83 A2  07 58
+  register 83 A2  07 60
+  register 83 A2  07 68
+  register 83 A2  07 70
+  register 83 A2  07 78
+  register 83 A2  07 80
+  register 83 A2  07 88
+  register 83 A2  07 90
+  register 83 A2  07 98
+  register 83 A2  07 A0
+  register 83 A2  07 A8
+  register 83 A2  07 B0
+  register 83 A2  07 B8
+  register 83 A2  07 C0
+  register 83 A2  07 C8
+  register 83 A2  07 D0
+  register 83 A2  07 D8
+  register 83 A2  07 E0
+  register 83 A2  07 E8
+  register 83 A2  07 F0
+  register 83 A2  07 F8
   register 81 0F
   register 80 0F  FF
   register 80 A1  01

@@ -827,8 +827,8 @@ static class SelfTest
         Check(MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]).Contains(7)
             && !MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1], new[] { Hex("00070000") }).Contains(7),
             "a sector a button being saved points to isn't free");
-        // A backup keeps the sectors its profile's macros use (G HUB's tap of A in sector 6, both layers). Restored after sector 6
-        // was written over, the macro goes to the first free sector, after a backup of it, and both layers point there; restored
+        // A backup keeps the sectors its profile's macros use (G HUB's tap of A in sector 6, on the wheel click). Restored after
+        // sector 6 was written over, the macro goes to the first free sector, after a backup of it, and the wheel click points there; restored
         // while sector 6 still holds it, or from a backup without it (taken before backups kept macros), the profile is as backed up.
         var revivedMouse = FakeMouse.ProWireless();
         var revivedState = MouseProtocol.Read(revivedMouse);
@@ -847,7 +847,7 @@ static class SelfTest
             sectors => revivedBackup = sectors);
         var revivedMacros = MouseProtocol.BindingsOf(revived, false).Where(Macros.IsMacro).ToList();
         Check(keptMacros.Keys.Single() == "M006" && unchanged == backedUpProfile && withoutMacros == backedUpProfile
-            && revivedMacros.Count == 2 && revivedMacros.All(binding => binding.SequenceEqual(Hex("00070000")))
+            && revivedMacros.Count == 1 && revivedMacros.All(binding => binding.SequenceEqual(Hex("00070000")))
             && revivedMouse.Sectors[7].Take(10).SequenceEqual(Hex("430004400032440004FF")) && MouseProtocol.Valid(revived)
             && revivedBackup != null && revivedBackup.Keys.Single() == "0007",
             "a backup keeps its macros, and restoring it puts back one written over since, in a free sector");

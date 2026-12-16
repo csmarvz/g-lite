@@ -1137,10 +1137,11 @@ class MousePage : DevicePage
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
             var now = mouse.ReadProfile(hidpp, deviceState);
-            // Restoring a backup takes none (each restore would add one, and push older ones out); the factory profile does.
+            // Restoring a backup takes none (each restore would add one, and push older ones out); the factory profile does. The free
+            // sectors a restore puts macros in may still hold something, so they're kept apart, where the Backups menu doesn't list them.
             if (entry == null) Backup(hidpp, deviceState, now)(new Dictionary<string, byte[]>());
             var restored = entry == null ? null : mouse.WithMacros(hidpp, deviceState, now, data,
-                sector => entry.Get(Macros.BackupKey(sector)), sectors => { });
+                sector => entry.Get(Macros.BackupKey(sector)), sectors => Backups.Save(BackupId + ".macros", sectors, DeviceLabel));
             mouse.Restore(hidpp, deviceState, now, restored);
         }, () =>
         {

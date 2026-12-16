@@ -781,8 +781,14 @@ static class MouseProtocol
     public static byte[] WithMacros(Hidpp hidpp, byte[] profile, bool wide, int sectorSize, Func<int, byte[]> backupSector,
         Func<byte[][], List<int>> freeSectors, Action<Dictionary<string, byte[]>> backup)
     {
-        var bindings = global::Macros.Revive(BindingsOf(profile, wide), backupSector,
-            SectorReader(hidpp, sectorSize, new Dictionary<int, byte[]>()), global::Macros.BodyAt);
+        // A sector whose CRC doesn't check (a save stopped halfway) holds nothing to trust, on the device or in the backup.
+        Func<Func<int, byte[]>, Func<int, byte[]>> checkedSectors = readSector => sector =>
+        {
+            var data = readSector(sector);
+            return data != null && Valid(data) ? data : null;
+        };
+        var bindings = global::Macros.Revive(BindingsOf(profile, wide), checkedSectors(backupSector),
+            checkedSectors(SectorReader(hidpp, sectorSize, new Dictionary<int, byte[]>())), global::Macros.BodyAt);
         if (!bindings.Any(global::Macros.IsNew)) return profile;
         WriteMacros(hidpp, freeSectors(bindings), sectorSize, bindings, backup);
         return WithBindings(profile, bindings, wide);

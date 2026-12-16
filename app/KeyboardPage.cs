@@ -2148,11 +2148,12 @@ class KeyboardPage : DevicePage
             if (backup == null && keyCount > 0) profile = G915Lighting.FactoryButtons(hidpp, now, profile, keyCount);
             // Restoring a backup takes none (each restore would add one, and push older ones out); the factory profile does.
             if (backup == null) BackUpProfile(hidpp, now, current);
-            // The backup's macros the keyboard no longer holds go back to free sectors first.
+            // The backup's macros the keyboard no longer holds go back to free sectors first, backed up as a save's are.
             if (backup != null && savesMacros)
                 profile = MouseProtocol.WithMacros(hidpp, profile, false, profile.Length,
                     number => entry.Get(Macros.BackupKey(number)),
-                    kept => G915Lighting.FreeMacroSectors(hidpp, now, current, kept), sectors => { });
+                    kept => G915Lighting.FreeMacroSectors(hidpp, now, current, kept),
+                    sectors => Backups.Save(MacroBackups, sectors, DeviceLabel));
             G915Lighting.Store(hidpp, now, profile, kind.ReloadThroughHostMode);
             claimed = false;
         }, () =>
