@@ -483,7 +483,7 @@ class MousePage : DevicePage
 
     protected override bool Damaged { get { return state != null && !state.ProfileOk; } }
 
-    protected override string Current() { return current.ToText(); }
+    protected override string Current() { return current.ToText(MacroBody, state != null ? state.Buttons : null); }
 
     // A preset saved before stages or the DPI shift were kept, or with an empty buttons field, matches without them.
     protected override bool Matches(string text)
@@ -493,7 +493,16 @@ class MousePage : DevicePage
         if (preset.StageDpis == null) { shown.StageDpis = null; shown.Stage = -1; }
         if (preset.ShiftStage < 0) shown.ShiftStage = -1;
         if (preset.ShiftDpi < 0) shown.ShiftDpi = -1;
-        return shown.ToText().TrimEnd(',') == text.TrimEnd(',');
+        // A preset's macro matches a button with the same steps, wherever the mouse holds them.
+        if (preset.MacroSteps != null && preset.Buttons != null)
+            foreach (var macro in preset.MacroSteps)
+            {
+                if (shown.Buttons == null || macro.Key >= shown.Buttons.Length || macro.Key >= preset.Buttons.Length
+                    || !SameMacro(shown.Buttons[macro.Key], macro.Value)) return false;
+                shown.Buttons[macro.Key] = preset.Buttons[macro.Key];
+            }
+        var parts = text.Split(',');
+        return shown.ToText().TrimEnd(',') == string.Join(",", parts.Take(12)).TrimEnd(',');
     }
 
     protected override void ApplyPreset(string text)
@@ -506,6 +515,14 @@ class MousePage : DevicePage
         else settings.Buttons = Enumerable.Range(0, current.Buttons.Length)
             .Select(i => i < settings.Buttons.Length ? settings.Buttons[i] : (byte[])saved[i].Clone())
             .ToArray();
+        // Each macro the preset holds goes back where the mouse holds it, else as new steps, written at the save; a mouse that
+        // can't save macros keeps the button as shown.
+        if (settings.Buttons != null && settings.MacroSteps != null && state != null)
+            foreach (var macro in settings.MacroSteps.Where(macro => macro.Key < settings.Buttons.Length))
+            {
+                var binding = MacroBinding(macro.Value, macro.Key);
+                settings.Buttons[macro.Key] = Macros.IsNew(binding) && !state.SavesMacros ? (byte[])current.Buttons[macro.Key].Clone() : binding;
+            }
         if (settings.Buttons != null && !Bindings.HasLeft(settings.Buttons, ButtonCount))
             settings.Buttons[0] = (byte[])Bindings.MouseActions[0].Bytes.Clone();
         Func<int, int> snap = value => state != null && state.Dpis.Length > 0 ? state.Dpis[Nearest(state.Dpis, value)] : value;

@@ -1617,6 +1617,19 @@ static class SelfTest
             && KeyLayout.Load("g19.json").KeyIds().Count(id => id >= 0) == 12 + 104,
             "the G19 gets the G510's screen, with its colour in feature 07 and its M keys lit in 05 (M3 as 20); 12 G keys, all lit in "
                 + "its picture with the 104 others");
+        var keyBTap = Macros.Taps(new[] { new byte[] { 0x00, 0x05 } });
+        var presetButtons = new[] { new byte[] { 0x80, 0x01, 0x00, 0x01 }, new byte[] { 0x00, 0x06, 0x00, 0x00 }, keyBTap };
+        Func<byte[], byte[]> presetSteps = binding => Macros.IsNew(binding) ? Macros.NewBody(binding)
+            : Macros.IsMacro(binding) ? Hex("430004FF") : null;
+        var macroPreset = new MouseSettings { Dpi = 1000, Buttons = presetButtons }.ToText(presetSteps, null);
+        var savedUnder = new MouseSettings { Dpi = 1000, Buttons = presetButtons }.ToText(presetSteps, new[] { presetButtons[0], presetButtons[1], new byte[] { 0x80, 0x01, 0x00, 0x04 } });
+        var macroPresetRead = MouseSettings.FromText(macroPreset);
+        Check(macroPreset == "1000,1,FFFFFF,5000,100,0,800100010006000000000000,,,,,,1:430004FF 2:" + Macros.Key(Macros.NewBody(keyBTap))
+            && macroPresetRead.MacroSteps.Count == 2 && macroPresetRead.MacroSteps[1].SequenceEqual(Hex("430004FF"))
+            && macroPresetRead.MacroSteps[2].SequenceEqual(Macros.NewBody(keyBTap)) && macroPresetRead.Buttons.Length == 3
+            && savedUnder.StartsWith("1000,1,FFFFFF,5000,100,0,800100010006000080010004,")
+            && MouseSettings.FromText("1000,1,FFFFFF,5000,100,0,80010001").MacroSteps == null,
+            "a preset keeps each macro button's steps by slot, a new macro's slot the saved binding in the buttons, else 00000000; older presets have none");
         var eachLed = new MouseLight { Effect = MouseProtocol.EachLed, Color = 0xFF2020, Bright = 50, Leds = new[] { 0xFF2020, 0x3080FF, 0x30D050 } };
         var eachPreset = new MouseSettings { Dpi = 1600, Rate = 1000, Light = eachLed }.ToText();
         Check(MouseLight.FromText(eachLed.ToText()).Same(eachLed) && !MouseLight.FromText("240,FF2020,5000,50,FF2020 3080FF 000000").Same(eachLed)

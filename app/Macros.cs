@@ -180,7 +180,7 @@ static class Macros
                 case 0x61: names.Add("Move pointer"); break;
             }
         }
-        string text = pressed.Count > 0 ? string.Join(", ", pressed) : "nothing";
+        string text = pressed.Count > 0 ? string.Join(", ", pressed) : "Custom";
         if (waits) text += released.Count > 0 ? "; on release: " + string.Join(", ", released) : ", held until released";
         return text + repeat;
     }
