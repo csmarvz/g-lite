@@ -113,13 +113,15 @@ static class Macros
         return Body(steps);
     }
 
-    // The steps from sector and offset to FF, jumps followed and left out; null when broken.
+    // The steps from sector and offset to FF, jumps followed and left out; null when broken, or when readSector gives null (a sector
+    // a backup doesn't hold).
     public static List<byte[]> Steps(Func<int, byte[]> readSector, int sector, int offset)
     {
         var steps = new List<byte[]>();
         var data = readSector(sector);
         while (steps.Count < MaxSteps)
         {
+            if (data == null) return null;
             // The last two bytes are the sector's CRC.
             if (offset >= data.Length - 2) return null;
             byte code = data[offset];
@@ -204,6 +206,37 @@ static class Macros
         try { Steps(sector => { used.Add(sector); return readSector(sector); }, binding[1], binding[2] << 8 | binding[3]); }
         catch (HidppError) { }
         return used;
+    }
+
+    // A backup keeps the sectors (or pages) its profile's macros use under M and three hex digits, apart from the sectors it holds
+    // under four (the profile, and those a save was about to write).
+    public static string BackupKey(int sector) { return "M" + sector.ToString("X3"); }
+
+    public static bool IsBackupKey(string key) { return key.StartsWith("M"); }
+
+    // The macro format 1 body a binding points to; null when broken or not held.
+    public static byte[] BodyAt(Func<int, byte[]> readSector, byte[] binding)
+    {
+        var steps = Steps(readSector, binding[1], binding[2] << 8 | binding[3]);
+        return steps == null ? null : Body(steps);
+    }
+
+    // A backup's bindings, for a restore: a macro the backup holds (bodyOf through backupSector) that the device no longer holds at
+    // the same place is made new (IsNew), so placing it puts it back; the rest as they are. A macro the backup doesn't hold (one taken
+    // before backups kept them) keeps its pointer.
+    public static byte[][] Revive(byte[][] bindings, Func<int, byte[]> backupSector, Func<int, byte[]> deviceSector,
+        Func<Func<int, byte[]>, byte[], byte[]> bodyOf)
+    {
+        return bindings.Select(binding =>
+        {
+            if (!IsMacro(binding)) return binding;
+            var saved = bodyOf(backupSector, binding);
+            if (saved == null) return binding;
+            byte[] held;
+            try { held = bodyOf(deviceSector, binding); }
+            catch (HidppError) { held = null; }
+            return held != null && held.SequenceEqual(saved) ? binding : NewBinding(saved);
+        }).ToArray();
     }
 
     // Places each new macro in bindings (IsNew) in the free sectors, in order, each at an even offset, whole in one sector before its

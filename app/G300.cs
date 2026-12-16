@@ -236,4 +236,10 @@ class G300Mouse : IMouse
     {
         if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
     }
+    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
+    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        return profile;
+    }
 }

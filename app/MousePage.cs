@@ -1001,7 +1001,7 @@ class MousePage : DevicePage
         const string bad = "The profile saved on the mouse is damaged.";
         if (fix != null)
             ShowStatus(bad + " Last good backup: " + When(fix) + ".", true,
-                () => Restore(Usable(fix), "the backup from " + When(fix)), "Restore backup");
+                () => Restore(fix, "the backup from " + When(fix)), "Restore backup");
         else if (state.Writable && mouse.HasFactory)
             ShowStatus(bad, true, () => Restore(null, "the factory profile"), "Restore factory profile");
         else ShowStatus(bad + " G-Lite can't repair it on this mouse.", true);
@@ -1022,7 +1022,7 @@ class MousePage : DevicePage
                 int sector = named ? state.Profiles.FirstOrDefault(profile => entry.Get(profile.ToString("X4")) != null) : 0;
                 return sector > 0 ? state.ProfileName(sector) + ", " + mouse.Describe(entry.Get(sector.ToString("X4"))) : "another profile";
             },
-            entry => Usable(entry) != null, entry => Restore(Usable(entry), "the backup from " + When(entry)));
+            entry => Usable(entry) != null, entry => Restore(entry, "the backup from " + When(entry)));
     }
 
     void Save()
@@ -1048,16 +1048,11 @@ class MousePage : DevicePage
             if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); return; }
             var now = mouse.ReadProfile(hidpp, deviceState);
             if (!Intact(deviceState, now)) throw new RefusedException("The profile on the mouse is damaged, not touching it");
-            // New macros go to their sectors before the profile that points to them; one backup holds the profile and those sectors.
+            // New macros go to their sectors before the profile that points to them.
             bool backedUp = false;
-            Action<Dictionary<string, byte[]>> backup = sectors =>
-            {
-                sectors[deviceState.Key] = now;
-                Backups.Save(BackupId, sectors, DeviceLabel);
-                backedUp = true;
-            };
-            if (want.Buttons != null) mouse.PlaceMacros(hidpp, deviceState, now, want.Buttons, backup);
-            if (!backedUp) Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
+            var backup = Backup(hidpp, deviceState, now);
+            if (want.Buttons != null) mouse.PlaceMacros(hidpp, deviceState, now, want.Buttons, sectors => { backup(sectors); backedUp = true; });
+            if (!backedUp) backup(new Dictionary<string, byte[]>());
             mouse.Save(hidpp, deviceState, now, want);
         }, () =>
         {
@@ -1113,10 +1108,24 @@ class MousePage : DevicePage
         });
     }
 
-    void Restore(byte[] data, string what)
+    // One backup before a write: the profile as read, the sectors its macros use, and those placed macros are about to take.
+    Action<Dictionary<string, byte[]>> Backup(Hidpp hidpp, MouseProtocol.State deviceState, byte[] now)
+    {
+        var data = mouse.MacroBackup(hidpp, deviceState, now);
+        data[deviceState.Key] = now;
+        return sectors =>
+        {
+            foreach (var pair in sectors) data[pair.Key] = pair.Value;
+            Backups.Save(BackupId, data, DeviceLabel);
+        };
+    }
+
+    // entry: the backup to restore, its macros put back where the mouse no longer holds them; null for the factory profile.
+    void Restore(Backups.Entry entry, string what)
     {
         var deviceState = state;
-        if (deviceState == null || !deviceState.Writable || deviceState.Fresh) return;
+        var data = entry == null ? null : Usable(entry);
+        if (deviceState == null || !deviceState.Writable || deviceState.Fresh || (entry != null && data == null)) return;
         debounce.Stop();
         sequence++;
         saveButton.Enabled = false;
@@ -1128,8 +1137,11 @@ class MousePage : DevicePage
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
             var now = mouse.ReadProfile(hidpp, deviceState);
-            Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
-            mouse.Restore(hidpp, deviceState, now, data);
+            // Restoring a backup takes none (each restore would add one, and push older ones out); the factory profile does.
+            if (entry == null) Backup(hidpp, deviceState, now)(new Dictionary<string, byte[]>());
+            var restored = entry == null ? null : mouse.WithMacros(hidpp, deviceState, now, data,
+                sector => entry.Get(Macros.BackupKey(sector)), sectors => { });
+            mouse.Restore(hidpp, deviceState, now, restored);
         }, () =>
         {
             lightSet = false;

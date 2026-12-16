@@ -115,6 +115,38 @@ class G9xMouse : IMouse
         G9xMacros.Place(hidpp, state, now, buttons, model, backup);
     }
 
+    byte[][] ButtonsOf(byte[] page)
+    {
+        return Enumerable.Range(0, model.ButtonCount)
+            .Select(i => G9xRegisters.Binding(page, model.ButtonsAt + G9xRegisters.ButtonLength * i)).ToArray();
+    }
+
+    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile)
+    {
+        return state.SavesMacros ? G9xMacros.Backup(hidpp, ButtonsOf(profile)) : new Dictionary<string, byte[]>();
+    }
+
+    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        if (!state.SavesMacros) return profile;
+        var pages = new Dictionary<int, byte[]>();
+        var buttons = Macros.Revive(ButtonsOf(profile), backupSector, number =>
+        {
+            byte[] page;
+            if (!pages.TryGetValue(number, out page)) pages[number] = page = G9xRegisters.ReadPage(hidpp, number);
+            return page;
+        }, G9xMacros.BodyAt);
+        var placed = Enumerable.Range(0, buttons.Length).Where(i => Macros.IsNew(buttons[i])).ToList();
+        if (placed.Count == 0) return profile;
+        G9xMacros.Place(hidpp, state, now, buttons, model, backup);
+        var built = (byte[])profile.Clone();
+        // Only those: the others keep their bytes, which Binding doesn't always turn back (an 8F entry's).
+        foreach (int i in placed) G9xRegisters.ButtonEntry(buttons[i]).CopyTo(built, model.ButtonsAt + G9xRegisters.ButtonLength * i);
+        MouseProtocol.WriteChecksum(built);
+        return built;
+    }
+
     public EffectInfo[] Effects { get { return G9xRegisters.Effects; } }
     public ButtonAction[] Actions
     {
@@ -235,6 +267,12 @@ class G5Mouse : IMouse
     public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
     {
         if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
+    }
+    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
+    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        return profile;
     }
 }
 
@@ -694,6 +732,32 @@ static class G9xMacros
             if (body != null) bodies[Macros.Key(binding)] = body;
         }
         return bodies;
+    }
+
+    // The macro format 1 body a button points to; null when it isn't a page's macro, or the page isn't held or valid, or its steps
+    // have no like there (a jump).
+    public static byte[] BodyAt(Func<int, byte[]> readPage, byte[] binding)
+    {
+        if (!PointsToPage(binding)) return null;
+        var page = readPage(binding[1]);
+        if (page == null || !G9xRegisters.Valid(page)) return null;
+        var steps = Steps(page, binding[2] * 2);
+        return steps == null ? null : Body(steps);
+    }
+
+    // The pages the buttons' macros are in, under Macros.BackupKey, for the profile's backup; jumps aren't followed (BodyAt reads a
+    // macro with one as broken). A page the mouse refuses to read is left out.
+    public static Dictionary<string, byte[]> Backup(Hidpp device, byte[][] buttons)
+    {
+        var pages = new Dictionary<string, byte[]>();
+        foreach (var binding in buttons.Where(PointsToPage))
+        {
+            string key = Macros.BackupKey(binding[1]);
+            if (pages.ContainsKey(key)) continue;
+            try { pages[key] = G9xRegisters.ReadPage(device, binding[1]); }
+            catch (HidppError) { }
+        }
+        return pages;
     }
 
     // The pages new macros can take: 2 to 16 (the flash), out of the directory, that no button of a profile in it points to, nor

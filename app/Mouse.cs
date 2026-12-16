@@ -156,6 +156,13 @@ interface IMouse
     // new macros in buttons (Macros.IsNew) written, each sector or page backed up first by backup, and pointers put in their place.
     List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now);
     void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup);
+    // The sectors or pages the profile's macros use, under Macros.BackupKey, for its backup; empty on a mouse G-Lite saves no
+    // macros to.
+    Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile);
+    // A backup's profile to restore, with the macros the device no longer holds placed again (each sector or page backed up first by
+    // backup) and pointed to; backupSector gives the backup's sectors or pages.
+    byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup);
 }
 
 class HidppMouse : IMouse
@@ -284,5 +291,16 @@ class HidppMouse : IMouse
     public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
     {
         MouseProtocol.PlaceMacros(hidpp, state, now, buttons, backup);
+    }
+    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile)
+    {
+        return state.SavesMacros ? MouseProtocol.MacroBackup(hidpp, profile, state.SectorSize, Wide) : new Dictionary<string, byte[]>();
+    }
+    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        if (!state.SavesMacros) return profile;
+        return MouseProtocol.WithMacros(hidpp, profile, Wide, state.SectorSize, backupSector,
+            kept => MouseProtocol.FreeSectors(hidpp, state, now, kept), backup);
     }
 }

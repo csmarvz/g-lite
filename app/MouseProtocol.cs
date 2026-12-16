@@ -722,21 +722,70 @@ static class MouseProtocol
             used.Add(sector);
         }
         foreach (var profile in used.Where(sector => sector > 0 && sector < 0x100).ToList())
-        {
-            var data = readSector(profile);
-            foreach (int layerAt in wide ? new[] { WideButtonsAt, WideShiftAt } : new[] { ButtonsAt, ShiftAt })
-                for (int at = layerAt; at < layerAt + (wide ? 12 : 16) * ButtonLength && at + ButtonLength <= data.Length; at += ButtonLength)
-                {
-                    var binding = data.Skip(at).Take(ButtonLength).ToArray();
-                    if (global::Macros.IsMacro(binding)) used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
-                }
-        }
+            foreach (var binding in BindingsOf(readSector(profile), wide).Where(global::Macros.IsMacro))
+                used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
         if (kept != null)
             foreach (var binding in kept.Where(global::Macros.IsMacro))
                 used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
         return Enumerable.Range(1, Math.Min(sectorCount, 0x100) - 1)
             .Where(sector => !used.Contains(sector) && (!wide || Reusable(readSector, sector)))
             .ToList();
+    }
+
+    // Where a profile's bindings are, both layers: 16 from 0x20 and 0x60, 12 from 0x30 and 0x70 on formats 6 to 8.
+    static IEnumerable<int> BindingPlaces(int length, bool wide)
+    {
+        foreach (int layerAt in wide ? new[] { WideButtonsAt, WideShiftAt } : new[] { ButtonsAt, ShiftAt })
+            for (int at = layerAt; at < layerAt + (wide ? 12 : 16) * ButtonLength && at + ButtonLength <= length; at += ButtonLength)
+                yield return at;
+    }
+
+    public static byte[][] BindingsOf(byte[] profile, bool wide)
+    {
+        return BindingPlaces(profile.Length, wide).Select(at => profile.Skip(at).Take(ButtonLength).ToArray()).ToArray();
+    }
+
+    // The profile with bindings (BindingsOf's order) in place, and its CRC.
+    public static byte[] WithBindings(byte[] profile, byte[][] bindings, bool wide)
+    {
+        var built = (byte[])profile.Clone();
+        int i = 0;
+        foreach (int at in BindingPlaces(profile.Length, wide)) bindings[i++].CopyTo(built, at);
+        WriteChecksum(built);
+        return built;
+    }
+
+    // The sectors the profile's macros use, both layers, through their jumps, under Macros.BackupKey: kept in the profile's backup,
+    // so restoring it can put back a macro written over since. A sector the device refuses to read is left out.
+    public static Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, byte[] profile, int sectorSize, bool wide)
+    {
+        var sectors = new Dictionary<int, byte[]>();
+        var readSector = SectorReader(hidpp, sectorSize, sectors);
+        foreach (var binding in BindingsOf(profile, wide).Where(global::Macros.IsMacro)) global::Macros.SectorsUsed(readSector, binding);
+        return sectors.ToDictionary(pair => global::Macros.BackupKey(pair.Key), pair => pair.Value);
+    }
+
+    // Reads each sector once, into sectors.
+    static Func<int, byte[]> SectorReader(Hidpp hidpp, int sectorSize, Dictionary<int, byte[]> sectors)
+    {
+        return sector =>
+        {
+            byte[] data;
+            if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, sectorSize);
+            return data;
+        };
+    }
+
+    // A backup's profile to write back, with its macros (Macros.Revive): those the device no longer holds as backed up are placed in
+    // free sectors (freeSectors, given the bindings to keep), after backup gets those sectors as they were.
+    public static byte[] WithMacros(Hidpp hidpp, byte[] profile, bool wide, int sectorSize, Func<int, byte[]> backupSector,
+        Func<byte[][], List<int>> freeSectors, Action<Dictionary<string, byte[]>> backup)
+    {
+        var bindings = global::Macros.Revive(BindingsOf(profile, wide), backupSector,
+            SectorReader(hidpp, sectorSize, new Dictionary<int, byte[]>()), global::Macros.BodyAt);
+        if (!bindings.Any(global::Macros.IsNew)) return profile;
+        WriteMacros(hidpp, freeSectors(bindings), sectorSize, bindings, backup);
+        return WithBindings(profile, bindings, wide);
     }
 
     // A sector the mouse refuses to read, or whose macro jumps to one, isn't free; nor one whose bytes only happen to parse as steps:

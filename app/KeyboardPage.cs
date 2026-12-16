@@ -1811,18 +1811,20 @@ class KeyboardPage : DevicePage
         var last = fix;
         if (last != null)
             ShowStatus(half + " Last backup: " + When(last) + ".", true,
-                () => Restore(last.Files, "the backup from " + When(last)), "Restore backup");
-        else ShowStatus(half, true, () => Restore(new G515Profile.Files(), "the factory lighting"), "Restore factory lighting");
+                () => Restore(last.Files, "the backup from " + When(last), false), "Restore backup");
+        else ShowStatus(half, true, () => Restore(new G515Profile.Files(), "the factory lighting", true), "Restore factory lighting");
     }
 
     void ShowBackups()
     {
-        BackupMenu(backupsButton, BackupId, "Restore the factory lighting", () => Restore(new G515Profile.Files(), "the factory lighting"),
+        BackupMenu(backupsButton, BackupId, "Restore the factory lighting",
+            () => Restore(new G515Profile.Files(), "the factory lighting", true),
             entry => Backups.Describe(entry.Files), entry => G515Profile.FilesAreValid(entry.Files),
-            entry => Restore(entry.Files, "the backup from " + When(entry)));
+            entry => Restore(entry.Files, "the backup from " + When(entry), false));
     }
 
-    void Restore(G515Profile.Files backup, string what)
+    // Restoring a backup takes none (each restore would add one, and push older ones out); the factory lighting does.
+    void Restore(G515Profile.Files backup, string what, bool factory)
     {
         debounce.Stop();
         previewSequence++;
@@ -1832,7 +1834,7 @@ class KeyboardPage : DevicePage
         int level = storedBrightness;
         RunOnDevice(hidpp =>
         {
-            Backups.Save(BackupId, G515Profile.Read(hidpp), DeviceLabel);
+            if (factory) Backups.Save(BackupId, G515Profile.Read(hidpp), DeviceLabel);
             G515Profile.Restore(hidpp, backup);
             claimed = false;
             if (level >= 0) G515Profile.SetBrightness(hidpp, level);
@@ -1947,16 +1949,16 @@ class KeyboardPage : DevicePage
             var built = lightingToo ? G915Lighting.Build(profile, clusters, lighting, others, !kind.NoIdleTimes) : profile;
             if (keys != null && sector != keysSector)
                 throw new RefusedException("The keyboard switched profiles: read it again before saving the G keys");
+            BackUpProfile(hidpp, sector, profile);
             if (keys != null)
             {
                 // The new macros' steps by G key, to name the pointers they get.
                 for (int i = 0; i < keys.Length; i++) if (Macros.IsNew(keys[i])) placedBodies[i] = Macros.NewBody(keys[i]);
-                // Their sectors' backup is apart from the profile's, which the Backups menu restores alone.
+                // The sectors they take are backed up apart from the profile, whose backup the Backups menu lists.
                 G915Lighting.PlaceMacros(hidpp, sector, profile, keys,
                     sectors => Backups.Save(MacroBackups, sectors, DeviceLabel));
                 built = G915Lighting.WithButtons(built, keys, keysWere);
             }
-            Backups.Save(ProfileBackups, new Dictionary<string, byte[]> { { sector.ToString("X4"), profile } }, DeviceLabel);
             G915Lighting.Store(hidpp, sector, built, kind.ReloadThroughHostMode);
             claimed = false;
         }, () =>
@@ -2076,10 +2078,7 @@ class KeyboardPage : DevicePage
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength, backup);
             if (runningProfile.Entry.File != file)
                 throw new RefusedException("The keyboard runs another profile than the one in this backup");
-            Backups.Save(ProfileBackups, new Dictionary<string, byte[]>
-            {
-                { "0000", runningProfile.Directory }, { runningProfile.Entry.File.ToString("X4"), runningProfile.Profile }
-            }, DeviceLabel);
+            // Restoring a backup takes none: each restore would add one, and push older ones out.
             G515Profile.StoreRunning(hidpp, runningProfile, backup);
             SetIdleTimes(hidpp, backup);
             claimed = false;
@@ -2092,13 +2091,24 @@ class KeyboardPage : DevicePage
         });
     }
 
+    // The profile and, on a keyboard G-Lite saves macros to, the sectors its macros use (under Macros.BackupKey), so its restore can
+    // put them back.
+    void BackUpProfile(Hidpp hidpp, int sector, byte[] profile)
+    {
+        var data = savesMacros ? MouseProtocol.MacroBackup(hidpp, profile, profile.Length, false) : new Dictionary<string, byte[]>();
+        data[sector.ToString("X4")] = profile;
+        Backups.Save(ProfileBackups, data, DeviceLabel);
+    }
+
+    // A profile backup's sector: its one key besides its macros'.
     static int BackupSector(Backups.Entry entry)
     {
+        var keys = entry.Data.Keys.Where(key => !Macros.IsBackupKey(key)).ToList();
         int sector;
-        return entry.Data.Count == 1
-            && int.TryParse(entry.Data.Keys.First(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out sector)
+        return keys.Count == 1
+            && int.TryParse(keys[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out sector)
             && sector > 0 && sector < 0x100
-            && MouseProtocol.Valid(entry.Data.Values.First()) ? sector : -1;
+            && MouseProtocol.Valid(entry.Data[keys[0]]) ? sector : -1;
     }
 
     void ShowProfileBackups()
@@ -2108,7 +2118,8 @@ class KeyboardPage : DevicePage
             entry =>
             {
                 if (BackupSector(entry) < 0) return "damaged, can't be restored";
-                var lighting = G915Lighting.Decode(entry.Data.Values.First(), clusters == null ? 1 : G915Lighting.Keys(clusters));
+                var lighting = G915Lighting.Decode(entry.Data[BackupSector(entry).ToString("X4")],
+                    clusters == null ? 1 : G915Lighting.Keys(clusters));
                 return lighting == null ? "an effect G-Lite doesn't know" : G515Profile.EffectById(lighting.Effect).Name;
             },
             entry => BackupSector(entry) > 0, RestoreProfile);
@@ -2119,7 +2130,7 @@ class KeyboardPage : DevicePage
     void RestoreProfile(Backups.Entry entry)
     {
         int sector = entry == null ? -1 : BackupSector(entry);
-        var backup = entry == null ? null : entry.Data.Values.First();
+        var backup = entry == null ? null : entry.Data[sector.ToString("X4")];
         int keyCount = kind.GKeys == null ? 0 : kind.GKeys.Length;
         string what = entry != null ? "the backup from " + When(entry) : keyCount > 0 ? "the factory profile" : "the factory lighting";
         debounce.Stop();
@@ -2135,7 +2146,13 @@ class KeyboardPage : DevicePage
                 throw new RefusedException("The keyboard runs another profile than the one in this backup");
             var profile = backup ?? G915Lighting.FactoryLighting(hidpp, now, current);
             if (backup == null && keyCount > 0) profile = G915Lighting.FactoryButtons(hidpp, now, profile, keyCount);
-            Backups.Save(ProfileBackups, new Dictionary<string, byte[]> { { now.ToString("X4"), current } }, DeviceLabel);
+            // Restoring a backup takes none (each restore would add one, and push older ones out); the factory profile does.
+            if (backup == null) BackUpProfile(hidpp, now, current);
+            // The backup's macros the keyboard no longer holds go back to free sectors first.
+            if (backup != null && savesMacros)
+                profile = MouseProtocol.WithMacros(hidpp, profile, false, profile.Length,
+                    number => entry.Get(Macros.BackupKey(number)),
+                    kept => G915Lighting.FreeMacroSectors(hidpp, now, current, kept), sectors => { });
             G915Lighting.Store(hidpp, now, profile, kind.ReloadThroughHostMode);
             claimed = false;
         }, () =>
