@@ -368,6 +368,7 @@ static class Traces
         KeyboardPage.TestDynamicLighting = 0;
         Settings.Location = Path.GetTempFileName();
         Settings.Init();
+        MacroList.Location = Path.GetTempFileName();
         Backups.Root = Path.Combine(Path.GetTempPath(), "glite-traces-" + Guid.NewGuid().ToString("N"));
         Log.File = Path.GetTempFileName();
         WindowHelpers.TestIdle = 0;
@@ -2659,6 +2660,7 @@ static class Traces
     static void DeleteTestFiles()
     {
         try { File.Delete(Settings.Location); } catch (Exception) { }
+        try { File.Delete(MacroList.Location); } catch (Exception) { }
         try { File.Delete(Log.File); } catch (Exception) { }
         try { if (Directory.Exists(Backups.Root)) Directory.Delete(Backups.Root, true); } catch (Exception) { }
     }

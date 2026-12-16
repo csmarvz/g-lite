@@ -179,6 +179,14 @@ interface IMouse
     // backup) and pointed to; backupSector gives the backup's sectors or pages.
     byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
         Action<Dictionary<string, byte[]>> backup);
+    // Another profile's buttons (sector: its sector or page), read without running it, and the macros they point to by Macros.Key;
+    // null on a mouse whose other profiles aren't read, or one that doesn't check.
+    byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros);
+    // Writes another profile than the one running, read again: each button that changed from before to after, and still holds
+    // before, takes after. Backed up first by backup (under its sector, with its macros' sectors); nothing written when no button
+    // changes. The mouse keeps running its profile. Refused where not supported.
+    void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
+        Action<Dictionary<string, byte[]>> backup);
 }
 
 class HidppMouse : IMouse
@@ -311,6 +319,30 @@ class HidppMouse : IMouse
     public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile)
     {
         return state.SavesMacros ? MouseProtocol.MacroBackup(hidpp, profile, state.SectorSize, Wide) : new Dictionary<string, byte[]>();
+    }
+    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
+    {
+        macros = null;
+        if (!state.SavesMacros) return null;
+        var profile = MouseProtocol.ReadSector(hidpp, sector, state.SectorSize);
+        if (!MouseProtocol.Valid(profile)) return null;
+        var buttons = MouseProtocol.ProfileButtons(profile, state.ButtonCount, Wide);
+        macros = Macros.Read(hidpp, buttons, state.SectorSize);
+        return buttons;
+    }
+    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        var profile = MouseProtocol.ReadSector(hidpp, sector, state.SectorSize);
+        var buttons = MouseProtocol.ProfileButtons(profile, state.ButtonCount, Wide);
+        bool changed = false;
+        for (int i = 0; i < buttons.Length && i < before.Length && i < after.Length; i++)
+            if (!before[i].SequenceEqual(after[i]) && buttons[i].SequenceEqual(before[i])) { buttons[i] = after[i]; changed = true; }
+        if (!changed) return;
+        var data = MacroBackup(hidpp, state, profile);
+        data[sector.ToString("X4")] = profile;
+        backup(data);
+        MouseProtocol.SaveProfileButtons(hidpp, state, sector, profile, buttons, Wide);
     }
     public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
         Action<Dictionary<string, byte[]>> backup)

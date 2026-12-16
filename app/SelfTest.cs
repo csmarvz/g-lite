@@ -660,6 +660,7 @@ static class SelfTest
             && Updater.TagFrom("https://github.com/csmarvz/g-lite/releases") == null, "latest tag read from the redirect");
         Settings.Location = System.IO.Path.GetTempFileName();
         Settings.Init();
+        MacroList.Location = System.IO.Path.GetTempFileName();
         Check(Settings.Get("check-updates") == "1" && Settings.Get("skip-version") == "", "settings file starts with the defaults");
         Settings.Set("skip-version", "0.0.3-alpha");
         Check(Settings.Get("skip-version") == "0.0.3-alpha"
@@ -873,15 +874,15 @@ static class SelfTest
         var macroFree = MouseProtocol.FreeSectors(macroMouse, macroState, macroMouse.Sectors[1]);
         Check(macroState.SavesMacros && macroState.MacrosExperimental && macroFree.SequenceEqual(new[] { 6, 7, 12, 13, 14, 15 }),
             "on format 7 only an empty sector or one holding a macro is free, and the G-shift layer at 0x70 counts");
-        // The kinds' bodies (PeriHub's steps, docs/macros-plan.md), and the model's list in settings.txt: G HUB's tap of A added once,
+        // The kinds' bodies (PeriHub's steps, docs/macros-plan.md), and the model's list in macros.txt: G HUB's tap of A added once,
         // named by what it presses, and the Bindings view naming macros by the list.
         var keyDownA = Hex("430004"); var keyUpA = Hex("440004");
         var holdA = Macros.Build(Macros.Kind.Sequence, new[] { keyDownA }, new[] { keyUpA });
         var spamA = Macros.Build(Macros.Kind.RepeatWhileHeld, new[] { keyDownA, Hex("400032"), keyUpA }, null);
-        var macroList = new MacroList("selftestmouse");
-        macroList.AddFound(new[] { Macros.NewBody(tapA), Macros.NewBody(tapA) });
+        var macroList = new MacroList("selftestmouse", "0A0B0C0D");
+        macroList.AddFound(new Dictionary<string, byte[]> { { "00060000", Macros.NewBody(tapA) }, { "00080010", Macros.NewBody(tapA) } });
         int holdNumber = macroList.Store(0, " Hold A ", holdA);
-        macroList.AddFound(new[] { holdA });
+        macroList.AddFound(new Dictionary<string, byte[]> { { "00070000", holdA } });
         var listed = macroList.Entries();
         var listNames = Macros.Names(new Dictionary<string, byte[]> { { "00070000", holdA }, { "00060000", Macros.NewBody(tapA) },
             { "00080000", spamA } }, macroList);
@@ -890,12 +891,35 @@ static class SelfTest
             && Macros.KindOf(Macros.Parse(Macros.NewBody(tapA))) == Macros.Kind.Once
             && Macros.KindOf(Macros.Parse(Hex("0343001CFF"))) == Macros.Kind.Forever
             && listed.Count == 2 && listed[0].Name == "A" && listed[0].Number == 1 && holdNumber == 2 && listed[1].Name == "Hold A"
-            && Settings.Get("macro.selftestmouse.2") == "43000401440004FF,Hold A"
+            && System.IO.File.ReadAllLines(MacroList.Location).Contains("selftestmouse.2=43000401440004FF,Hold A")
+            && listed[0].Spots.SequenceEqual(new[] { "0A0B0C0D:00060000", "0A0B0C0D:00080010" })
+            && listed[1].Spots.SequenceEqual(new[] { "0A0B0C0D:00070000" })
             && listNames["00070000"] == "Macro: Hold A" && listNames["00060000"] == "Macro: A"
             && listNames["00080000"] == "Macro: A (repeats while held)",
-            "macros are built as Once, Sequence and Repeat while held, and kept per model in settings.txt, those found added once");
+            "macros are built as Once, Sequence and Repeat while held, and kept per model in macros.txt, those found added once with "
+                + "where the device holds them");
+        // A copy with A's steps is told apart from A by where each is held, and a new binding by the number in its header.
+        var stepsOfA = Macros.NewBody(tapA);
+        int copyNumber = macroList.Store(0, "Copy of A", stepsOfA);
+        listed = macroList.Entries();
+        var ownerAtA = macroList.Owner(listed, Hex("00060000"), stepsOfA);
+        var ownerOfNew = macroList.Owner(listed, Macros.NewBinding(stepsOfA, copyNumber), stepsOfA);
+        var placing = new[] { Hex("80010001"), Macros.NewBinding(stepsOfA, copyNumber) };
+        var copyOwners = macroList.NewOwners(placing);
+        placing[1] = Hex("00090000");
+        macroList.RememberPlaced(copyOwners, placing);
+        listed = macroList.Entries();
+        Check(ownerAtA.Number == 1 && ownerOfNew.Number == copyNumber && Macros.NewNumber(Macros.NewBinding(stepsOfA, copyNumber)) == copyNumber
+            && copyOwners.Count == 1 && copyOwners[1] == copyNumber
+            && macroList.Owner(listed, Hex("00090000"), stepsOfA).Number == copyNumber
+            && new MacroList("selftestmouse", "").Owner(listed, Hex("00090000"), stepsOfA).Number == 1
+            && macroList.Owner(listed, Hex("00060000"), Hex("430005FF")) == null
+            && Macros.Names(new Dictionary<string, byte[]> { { "00090000", stepsOfA } }, macroList)["00090000"] == "Macro: Copy of A",
+            "a macro with the same steps as another is told apart by where this device holds it (the other device's by its steps), a "
+                + "new binding by its number, which the save's pointer is remembered for");
         macroList.Delete(1);
         macroList.Delete(2);
+        macroList.Delete(copyNumber);
         // An empty macro (FF alone) and one of 3 bytes are as long as a pointer once 00 is put before them: their bindings have a
         // header, are placed, and a binding left unplaced isn't saved (a G Pro Wireless got 00 FF 00 00, 2026-12-13). Each starts at an even offset.
         var shortMacros = new[] { Macros.NewBinding(Hex("FF")), Macros.NewBinding(Hex("2001FF")) };
@@ -2010,6 +2034,7 @@ static class SelfTest
             && KeyboardView.EffectColorAt(0x00, new byte[10], 0.5, 0.5, 0, 0).ToArgb() == System.Drawing.Color.Black.ToArgb(),
             "key colors for static and off");
         System.IO.File.Delete(Settings.Location);
+        System.IO.File.Delete(MacroList.Location);
         using (var logo = Logo.Draw(64))
             Check(logo.GetPixel(0, 0).A == 0 && logo.GetPixel(32, 4).A == 255 && logo.GetPixel(32, 32).A < 255,
                 "logo is a white disc with a transparent GL");

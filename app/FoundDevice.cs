@@ -5,6 +5,9 @@ using System.Text.RegularExpressions;
 class FoundDevice
 {
     public string Key, Path, ShortPath, Name = "", Kind = "device", Link = "", Firmware = "", Models = "";
+    // 0x0003 fn 0 bytes 1 to 4 in hex, one device's own (spec x0003); "" without 0x0003 or when all zero. Tells two devices of one
+    // model apart in MacroList.
+    public string UnitId = "";
     public byte Index;
     public int WirelessId, Battery = -1, Millivolts, BatteryId;
     public byte BatteryFeature;

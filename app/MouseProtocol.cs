@@ -367,6 +367,22 @@ static class MouseProtocol
         return Enumerable.Range(0, count).Select(i => profile.Skip(at + ButtonLength * i).Take(ButtonLength).ToArray()).ToArray();
     }
 
+    // A profile's buttons, as State.Buttons holds the running one's.
+    public static byte[][] ProfileButtons(byte[] profile, int count, bool wide) { return ButtonsOf(profile, wide ? WideButtonsAt : ButtonsAt, count); }
+
+    // Writes another listed profile than the one running, as read (profile), with buttons in place of its own and its CRC, and reads it
+    // back. Not reloaded: the mouse keeps running its profile.
+    public static void SaveProfileButtons(Hidpp hidpp, State state, int sector, byte[] profile, byte[][] buttons, bool wide)
+    {
+        if (!state.Writable || state.Fresh || sector == state.Sector || Array.IndexOf(state.Profiles, sector) < 0 || !Valid(profile))
+            throw new RefusedException("Refusing to write that profile");
+        var built = (byte[])profile.Clone();
+        int at = wide ? WideButtonsAt : ButtonsAt;
+        for (int i = 0; i < buttons.Length; i++) buttons[i].CopyTo(built, at + ButtonLength * i);
+        WriteChecksum(built);
+        WriteSector(hidpp, sector, built);
+    }
+
     // The shift stage read, or -1 when fn 0 says the mouse has no DPI shift or the byte isn't one of its stages.
     static int ShiftStageOf(byte[] info, byte stage, int stages)
     {

@@ -464,6 +464,8 @@ static class Devices
         byte firmwareFeature = featureIndex(0x0003);
         var entities = firmwareFeature == 0 ? null : probe.Call(index, firmwareFeature, 0);
         device.Models = FoundDevice.ModelText(entities, link == "Unifying" || link == "Bolt" ? link : "LIGHTSPEED");
+        if (entities != null && entities.Length >= 5 && entities.Skip(1).Take(4).Any(value => value != 0))
+            device.UnitId = Macros.Key(entities.Skip(1).Take(4).ToArray());
         // The running firmware is the main application (type 0) marked active, byte 8 bit 0: "exactly one entity will return 1"
         // (spec x0003 v4).
         byte[] info = null;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 // Onboard macros in macro format 1 (0x8100 fn 0 byte 2): read to name them in the Bindings view, and new ones placed in free sectors
@@ -16,7 +17,15 @@ static class Macros
     // macro's body is FF alone). Saving places it and puts a pointer in its place.
     public static bool IsNew(byte[] binding) { return binding != null && binding.Length > 4 && binding[0] == 0x00; }
 
-    public static byte[] NewBinding(byte[] body) { return new byte[] { 0x00, 0x00, 0x00, 0x00 }.Concat(body).ToArray(); }
+    public static byte[] NewBinding(byte[] body) { return NewBinding(body, 0); }
+
+    // The list's number of the macro (MacroList), 0 for none, rides in bytes 2 and 3 of a new one's header.
+    public static byte[] NewBinding(byte[] body, int number)
+    {
+        return new byte[] { 0x00, 0x00, (byte)(number >> 8), (byte)number }.Concat(body).ToArray();
+    }
+
+    public static int NewNumber(byte[] binding) { return binding[2] << 8 | binding[3]; }
 
     public static byte[] NewBody(byte[] binding) { return binding.Skip(4).ToArray(); }
 
@@ -80,7 +89,7 @@ static class Macros
         var listed = list == null ? new List<MacroList.Entry>() : list.Entries();
         foreach (var pair in bodies)
         {
-            var entry = listed.FirstOrDefault(macro => macro.Body.SequenceEqual(pair.Value));
+            var entry = list == null ? null : list.Owner(listed, Backups.Bytes(pair.Key), pair.Value);
             var steps = Parse(pair.Value);
             if (entry != null) names[pair.Key] = "Macro: " + entry.Name;
             else if (steps != null) names[pair.Key] = "Macro: " + Describe(steps);
@@ -271,8 +280,10 @@ static class Macros
     }
 }
 
-// A device model's macros in settings.txt, kept whether a button uses them or not (docs/macros-plan.md): each as
-// macro.<model>.<number>=<body in hex>,<name>, numbered in the order they were made. Two mice of one model share the list.
+// A device model's macros, kept whether a button uses them or not (docs/macros-plan.md), in macros.txt beside settings.txt: each as
+// <model>.<number>=<body in hex>,<name>, numbered in the order they were made, and where devices were seen holding it as
+// <model>.<number>.spots=<unit>:<pointer> ... apart by spaces, the unit a device's 0x0003 unit id (FoundDevice.UnitId, "" without
+// one). Two devices of one model share the macros, each with its own spots, which tell apart two macros with the same steps.
 class MacroList
 {
     public class Entry
@@ -280,48 +291,159 @@ class MacroList
         public int Number;
         public string Name;
         public byte[] Body;
+        // Where devices hold it: <unit>:<pointer as Macros.Key>.
+        public List<string> Spots = new List<string>();
     }
 
-    readonly string prefix;
+    // The self-test and traces point it at a file of their own.
+    public static string Location = Path.Combine(Path.GetDirectoryName(Settings.Location), "macros.txt");
 
-    public MacroList(string model) { prefix = "macro." + model + "."; }
+    // Every model's lines, read once from Location (G-Lite alone writes it); null until a read worked, and nothing is written before,
+    // which would drop the lines not read.
+    static Dictionary<string, string> lines;
+    static string linesAt;
+
+    readonly string prefix, unit;
+
+    public MacroList(string model, string deviceUnit) { prefix = model + "."; unit = deviceUnit ?? ""; }
+
+    static Dictionary<string, string> Lines()
+    {
+        if (lines != null && linesAt == Location) return lines;
+        try
+        {
+            var read = new Dictionary<string, string>();
+            if (File.Exists(Location))
+                foreach (var line in File.ReadAllLines(Location))
+                {
+                    int equalsAt = line.IndexOf('=');
+                    if (equalsAt > 0) read[line.Substring(0, equalsAt)] = line.Substring(equalsAt + 1);
+                }
+            lines = read;
+            linesAt = Location;
+            return lines;
+        }
+        catch (IOException) { return new Dictionary<string, string>(); }
+        catch (UnauthorizedAccessException) { return new Dictionary<string, string>(); }
+    }
+
+    static void Change(Action<Dictionary<string, string>> change)
+    {
+        var all = Lines();
+        if (all != lines) return;
+        change(all);
+        try { File.WriteAllLines(Location, all.Select(pair => pair.Key + "=" + pair.Value).ToArray()); }
+        catch (IOException ex) { Log.Add("macros", "error", "macros.txt not written: " + ex.Message); }
+        catch (UnauthorizedAccessException ex) { Log.Add("macros", "error", "macros.txt not written: " + ex.Message); }
+    }
 
     public List<Entry> Entries()
     {
+        var all = Lines();
         var entries = new List<Entry>();
-        foreach (var pair in Settings.All())
+        foreach (var pair in all)
         {
             int number, commaAt = pair.Value.IndexOf(',');
             if (!pair.Key.StartsWith(prefix) || !int.TryParse(pair.Key.Substring(prefix.Length), out number) || commaAt <= 0) continue;
             string hex = pair.Value.Substring(0, commaAt);
             if (hex.Length % 2 != 0 || !hex.All(Uri.IsHexDigit)) continue;
-            var body = Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
-            entries.Add(new Entry { Number = number, Name = pair.Value.Substring(commaAt + 1), Body = body });
+            string spots;
+            entries.Add(new Entry
+            {
+                Number = number, Name = pair.Value.Substring(commaAt + 1), Body = Backups.Bytes(hex),
+                Spots = all.TryGetValue(pair.Key + ".spots", out spots)
+                    ? spots.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>()
+            });
         }
         return entries.OrderBy(entry => entry.Number).ToList();
     }
 
-    // A new macro gets the next number; the number it was stored under is returned.
+    // A new macro gets the next number; the number it was stored under is returned. Its spots stay.
     public int Store(int number, string name, byte[] body)
     {
         if (number <= 0) number = Entries().Select(entry => entry.Number).DefaultIfEmpty(0).Max() + 1;
-        Settings.Set(prefix + number, Macros.Key(body) + "," + name.Trim());
+        Change(all => all[prefix + number] = Macros.Key(body) + "," + name.Trim());
         return number;
     }
 
-    public void Delete(int number) { Settings.Remove(prefix + number); }
-
-    // Adds each macro read from the device that the list doesn't have, named by what it presses, as G HUB's are.
-    public void AddFound(IEnumerable<byte[]> bodies)
+    public void Delete(int number)
     {
-        var entries = Entries();
-        foreach (var body in bodies)
+        Change(all => { all.Remove(prefix + number); all.Remove(prefix + number + ".spots"); });
+    }
+
+    string Spot(byte[] pointer) { return unit + ":" + Macros.Key(pointer); }
+
+    // The entry a binding's macro is, steps the steps it holds (null: none): a new one's by the number in its header
+    // (Macros.NewNumber); a pointer's by the spot this device was seen holding it at, while the steps there are the entry's; else the
+    // first entry with those steps. Null when none.
+    public Entry Owner(List<Entry> entries, byte[] binding, byte[] steps)
+    {
+        if (steps == null || binding == null) return null;
+        Entry owner = null;
+        if (Macros.IsNew(binding))
         {
-            if (entries.Any(entry => entry.Body.SequenceEqual(body))) continue;
-            var steps = Macros.Parse(body);
-            if (steps == null) continue;
-            int number = Store(0, Macros.Describe(steps), body);
-            entries.Add(new Entry { Number = number, Body = body });
+            int number = Macros.NewNumber(binding);
+            owner = entries.FirstOrDefault(entry => number > 0 && entry.Number == number);
         }
+        else if (Macros.IsMacro(binding))
+        {
+            string spot = Spot(binding);
+            owner = entries.FirstOrDefault(entry => entry.Spots.Contains(spot) && entry.Body.SequenceEqual(steps));
+        }
+        return owner ?? entries.FirstOrDefault(entry => entry.Body.SequenceEqual(steps));
+    }
+
+    // The entry numbered is this device's macro at pointer, and no other entry is.
+    public void Remember(int number, byte[] pointer)
+    {
+        string spot = Spot(pointer);
+        var entries = Entries();
+        if (entries.All(entry => entry.Spots.Contains(spot) == (entry.Number == number))) return;
+        Change(all =>
+        {
+            foreach (var entry in entries)
+            {
+                var spots = entry.Spots.Where(held => held != spot).ToList();
+                if (entry.Number == number) spots.Add(spot);
+                if (spots.Count == 0) all.Remove(prefix + entry.Number + ".spots");
+                else all[prefix + entry.Number + ".spots"] = string.Join(" ", spots);
+            }
+        });
+    }
+
+    // Each macro read from the device, by pointer (Macros.Key): its entry (Owner) remembers the spot; one the list doesn't have is
+    // added, named by what it presses, as G HUB's are.
+    public void AddFound(Dictionary<string, byte[]> held)
+    {
+        foreach (var pair in held)
+        {
+            var steps = Macros.Parse(pair.Value);
+            if (steps == null) continue;
+            var pointer = Backups.Bytes(pair.Key);
+            var owner = Owner(Entries(), pointer, pair.Value);
+            Remember(owner != null ? owner.Number : Store(0, Macros.Describe(steps), pair.Value), pointer);
+        }
+    }
+
+    // The entry of each new macro in bindings, by slot, before a save places them (RememberPlaced).
+    public Dictionary<int, int> NewOwners(byte[][] bindings)
+    {
+        var owners = new Dictionary<int, int>();
+        if (bindings == null) return owners;
+        var entries = Entries();
+        for (int slot = 0; slot < bindings.Length; slot++)
+        {
+            if (!Macros.IsNew(bindings[slot])) continue;
+            var owner = Owner(entries, bindings[slot], Macros.NewBody(bindings[slot]));
+            if (owner != null) owners[slot] = owner.Number;
+        }
+        return owners;
+    }
+
+    // After a save: each new macro's entry remembers the pointer it got.
+    public void RememberPlaced(Dictionary<int, int> owners, byte[][] placed)
+    {
+        foreach (var pair in owners)
+            if (placed != null && pair.Key < placed.Length && Macros.IsMacro(placed[pair.Key])) Remember(pair.Value, placed[pair.Key]);
     }
 }

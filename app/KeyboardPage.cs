@@ -558,7 +558,7 @@ class KeyboardPage : DevicePage
         if (kind.SavesMacros)
         {
             macrosButton = MacrosButton("keyboard");
-            macroList = new MacroList(found.SettingsKey);
+            macroList = new MacroList(found.SettingsKey, found.UnitId);
             macrosView = Ui.Add(this, new MacrosView(macroList), 0, 72, 656, Ui.PageSize.Height - 72);
             SetUpMacros();
         }
@@ -1389,16 +1389,16 @@ class KeyboardPage : DevicePage
         macrosView.SaveText = () => saveButton.Text;
         macrosView.CanSave = CanSaveMacros;
         // Save in Bind's list: the G key takes the macro, then the profile is saved, with the screen's other changes.
-        macrosView.BindSaved += (slot, body) =>
+        macrosView.BindSaved += (slot, number, body) =>
         {
             if (gKeys == null || slot >= gKeys.Length || !CanSaveMacros()) return;
-            Assign(slot, MacroBinding(body, slot));
+            Assign(slot, MacroBinding(body, slot, number));
             Save();
         };
         macrosView.UnbindAsked += Unbind;
-        macrosView.Unsaved = body => gKeys != null && storedGKeys != null
+        macrosView.Unsaved = macro => gKeys != null && storedGKeys != null
             && Enumerable.Range(0, Math.Min(gKeys.Length, storedGKeys.Length))
-                .Any(slot => SameMacro(gKeys[slot], body) && !gKeys[slot].SequenceEqual(storedGKeys[slot]));
+                .Any(slot => Uses(gKeys[slot], macro) && !gKeys[slot].SequenceEqual(storedGKeys[slot]));
         macrosView.SaveAsked += () => { if (CanSaveMacros()) Save(); };
         macrosView.BindProfiles = () => slotPicker != null && slotPicker.Visible ? slotPicker.Items : new string[0];
         macrosView.BindProfile = () => slotPicker != null ? slotPicker.Index : -1;
@@ -1443,30 +1443,42 @@ class KeyboardPage : DevicePage
         return bindingBody != null && bindingBody.SequenceEqual(body);
     }
 
-    // A G key's binding for a macro: where the keyboard already holds it (the key's own pointer first), else the steps, placed at the
-    // save.
-    byte[] MacroBinding(byte[] body, int slot)
+    // Whether a binding is the macro (MacroList.Owner), against the list as stored unless given.
+    bool Uses(byte[] binding, MacroList.Entry macro, List<MacroList.Entry> entries = null)
     {
-        var saved = storedGKeys;
-        var pointer = saved == null ? null
-            : slot < saved.Length && Macros.IsMacro(saved[slot]) && SameMacro(saved[slot], body) ? saved[slot]
-            : saved.FirstOrDefault(binding => Macros.IsMacro(binding) && SameMacro(binding, body));
-        return pointer != null ? (byte[])pointer.Clone() : Macros.NewBinding(body);
+        var owner = macroList.Owner(entries ?? macroList.Entries(), binding, MacroBody(binding));
+        return owner != null && owner.Number == macro.Number;
     }
 
-    // A macro edited in the view: the G keys that used it take its new steps, saved with the profile; not while another macro of the
-    // list still has the old steps, as on the mouse screen.
-    void MacroEdited(byte[] before, byte[] after)
+    // A G key's binding for the macro numbered: where the keyboard already holds it (the key's own pointer first), else the steps with
+    // the number, placed at the save.
+    byte[] MacroBinding(byte[] body, int slot, int number)
+    {
+        var saved = storedGKeys;
+        var entries = macroList.Entries();
+        Func<byte[], bool> holds = binding => Macros.IsMacro(binding) && SameMacro(binding, body)
+            && (number <= 0 || Uses(binding, new MacroList.Entry { Number = number }, entries));
+        var pointer = saved == null ? null : slot < saved.Length && holds(saved[slot]) ? saved[slot] : saved.FirstOrDefault(holds);
+        return pointer != null ? (byte[])pointer.Clone() : Macros.NewBinding(body, number);
+    }
+
+    // A macro edited in the view: the G keys that used it take its new steps, saved with the profile, told as on the mouse screen.
+    void MacroEdited(int number, byte[] before, byte[] after)
     {
         if (gKeys == null) return;
         bool changed = false;
-        if (!before.SequenceEqual(after) && !macroList.Entries().Any(entry => entry.Body.SequenceEqual(before)))
+        var entries = macroList.Entries();
+        var edited = entries.FirstOrDefault(entry => entry.Number == number);
+        if (edited != null && !before.SequenceEqual(after))
+        {
+            edited.Body = before;
             for (int slot = 0; slot < gKeys.Length; slot++)
             {
-                if (!SameMacro(gKeys[slot], before)) continue;
-                gKeys[slot] = MacroBinding(after, slot);
+                if (!Uses(gKeys[slot], edited, entries)) continue;
+                gKeys[slot] = MacroBinding(after, slot, number);
                 changed = true;
             }
+        }
         if (changed) GKeysEdited(); else ShowViews();
     }
 
@@ -1485,41 +1497,77 @@ class KeyboardPage : DevicePage
         }).ToList();
     }
 
-    // The list's line under a macro: the running profile's G keys that use it, as shown here, with the profile (sector N is MN).
-    string BoundTo(byte[] body)
+    // The list's line under a macro: the running profile's G keys that use it, as shown here, then the other slots' read
+    // (ReadOtherGKeys), each with its profile (sector N is MN).
+    string BoundTo(MacroList.Entry macro)
     {
         if (gKeys == null) return "";
-        var keys = Enumerable.Range(0, Math.Min(gKeys.Length, kind.GKeys.Length)).Where(slot => SameMacro(gKeys[slot], body))
+        var entries = macroList.Entries();
+        var places = new List<string>();
+        var keys = Enumerable.Range(0, Math.Min(gKeys.Length, kind.GKeys.Length)).Where(slot => Uses(gKeys[slot], macro, entries))
             .Select(slot => kind.GKeys[slot]).ToList();
-        if (keys.Count == 0) return "";
-        return string.Join(", ", keys) + (slots.Count > 1 ? " (M" + gKeysSector + ")" : "");
+        if (keys.Count > 0) places.Add(string.Join(", ", keys) + (slots.Count > 1 ? " (M" + gKeysSector + ")" : ""));
+        foreach (var pair in otherGKeys.OrderBy(pair => pair.Key))
+        {
+            var other = OtherSlots(pair.Value, macro, entries);
+            if (other.Count > 0) places.Add(string.Join(", ", other.Select(slot => kind.GKeys[slot])) + " (M" + pair.Key + ")");
+        }
+        return string.Join("; ", places);
     }
 
-    // Unbind gives the G keys using the macro their factory bindings, then saves.
-    void Unbind(byte[] body)
+    // Unbind gives the G keys using the macro their factory bindings, then saves; the other slots using it are written in place,
+    // without switching to them, each after a backup, a key changed since it was read keeping its binding.
+    void Unbind(MacroList.Entry macro)
     {
         if (gKeys == null || !CanSaveMacros()) return;
-        var bound = Enumerable.Range(0, gKeys.Length).Where(slot => SameMacro(gKeys[slot], body)).ToList();
-        if (bound.Count == 0) { macrosView.RefreshBind(); return; }
+        var entries = macroList.Entries();
+        var bound = Enumerable.Range(0, gKeys.Length).Where(slot => Uses(gKeys[slot], macro, entries)).ToList();
+        var others = otherGKeys.Select(pair => new { Sector = pair.Key, Keys = pair.Value.Keys, Slots = OtherSlots(pair.Value, macro, entries) })
+            .Where(other => other.Slots.Count > 0).ToList();
+        if (bound.Count == 0 && others.Count == 0) { macrosView.RefreshBind(); return; }
         int sector = gKeysSector, count = gKeys.Length, size = sectorSize;
         byte[][] factory = null;
         LogUserAction("Unbind a macro");
         unbinding = true;
         macrosView.RefreshBind();
-        ShowStatus("Reading the G keys' factory bindings…");
+        ShowStatus(others.Count > 0 ? "Unbinding from the other profiles…" : "Reading the G keys' factory bindings…");
         Action finished = () => { unbinding = false; macrosView.RefreshBind(); };
-        RunOnDevice(hidpp => factory = G915Lighting.ReadFactoryButtons(hidpp, sector, size, count), () =>
+        Action readOthers = () => { if (others.Count == 0) return; otherGKeys.Clear(); ReadOtherGKeys(); };
+        RunOnDevice(hidpp =>
+        {
+            factory = G915Lighting.ReadFactoryButtons(hidpp, sector, size, count);
+            if (others.Count > 0 && hidpp.Call(hidpp.FeatureIndex(0x8100), 2)[0] != 1)
+                throw new RefusedException("The keyboard isn't on its onboard profiles");
+            foreach (var other in others)
+            {
+                var profile = MouseProtocol.ReadSector(hidpp, other.Sector, size);
+                if (!MouseProtocol.Valid(profile)) throw new RefusedException("M" + other.Sector + "'s profile has a bad checksum");
+                var keysNow = G915Lighting.ReadButtons(profile, count);
+                var otherFactory = G915Lighting.ReadFactoryButtons(hidpp, other.Sector, size, count);
+                var unbound = Bindings.Copy(keysNow);
+                foreach (int slot in other.Slots.Where(slot => keysNow[slot].SequenceEqual(other.Keys[slot]))) unbound[slot] = otherFactory[slot];
+                if (Enumerable.Range(0, count).All(slot => unbound[slot].SequenceEqual(keysNow[slot]))) continue;
+                BackUpProfile(hidpp, other.Sector, profile);
+                MouseProtocol.WriteSector(hidpp, other.Sector, G915Lighting.WithButtons(profile, unbound, keysNow));
+            }
+        }, () =>
         {
             finished();
-            if (gKeysSector != sector || gKeys == null || !CanSaveMacros())
+            readOthers();
+            if (bound.Count == 0)
             {
-                ShowStatus("The keyboard changed meanwhile: nothing unbound", true);
+                ShowStatus("Unbound from " + string.Join(", ", others.Select(other => "M" + other.Sector)));
                 return;
             }
-            foreach (int slot in bound.Where(slot => SameMacro(gKeys[slot], body))) gKeys[slot] = factory[slot];
+            if (gKeysSector != sector || gKeys == null || !CanSaveMacros())
+            {
+                ShowStatus("The keyboard changed meanwhile: not unbound here", true);
+                return;
+            }
+            foreach (int slot in bound.Where(slot => Uses(gKeys[slot], macro))) gKeys[slot] = factory[slot];
             GKeysEdited();
             Save();
-        }, message => { finished(); ShowStatus(message, true); });
+        }, message => { finished(); readOthers(); ShowStatus(message, true); });
     }
 
     void OpenMacros()
@@ -1531,6 +1579,54 @@ class KeyboardPage : DevicePage
         macrosView.ShowStatus(statusText, statusWarn);
         macrosView.Open();
         CountFree();
+        ReadOtherGKeys();
+    }
+
+    // The other slots' G keys and the macros they point to, by sector, read while the Onboard macros view is open; emptied by each
+    // read of the keyboard.
+    class OtherGKeys
+    {
+        public byte[][] Keys;
+        public Dictionary<string, byte[]> Macros;
+    }
+    readonly Dictionary<int, OtherGKeys> otherGKeys = new Dictionary<int, OtherGKeys>();
+
+    // Reads each other slot in its own turn on the work queue, as the mouse screen reads its other profiles; nothing switches.
+    void ReadOtherGKeys()
+    {
+        if (!savesMacros || gKeys == null) return;
+        int runningSector = gKeysSector, size = sectorSize, count = gKeys.Length;
+        foreach (int sector in slots.Where(sector => sector != runningSector && !otherGKeys.ContainsKey(sector)))
+        {
+            int slotSector = sector;
+            byte[][] keys = null;
+            Dictionary<string, byte[]> macros = null;
+            RunOnDevice(hidpp =>
+            {
+                var profile = MouseProtocol.ReadSector(hidpp, slotSector, size);
+                if (!MouseProtocol.Valid(profile)) return;
+                keys = G915Lighting.ReadButtons(profile, count);
+                macros = Macros.Read(hidpp, keys, size);
+            }, () =>
+            {
+                if (gKeysSector != runningSector || keys == null) return;
+                otherGKeys[slotSector] = new OtherGKeys { Keys = keys, Macros = macros };
+                macroList.AddFound(macros);
+                macrosView.RefreshBind();
+            }, message => { });
+        }
+    }
+
+    // The G keys of another slot that are the macro.
+    List<int> OtherSlots(OtherGKeys other, MacroList.Entry macro, List<MacroList.Entry> entries)
+    {
+        return Enumerable.Range(0, Math.Min(kind.GKeys.Length, other.Keys.Length)).Where(slot =>
+        {
+            var binding = other.Keys[slot];
+            byte[] steps;
+            var owner = macroList.Owner(entries, binding, Macros.IsMacro(binding) && other.Macros.TryGetValue(Macros.Key(binding), out steps) ? steps : null);
+            return owner != null && owner.Number == macro.Number;
+        }).ToList();
     }
 
     // The bytes free on the keyboard for new macros, after the subtitle while the view is open.
@@ -1559,8 +1655,9 @@ class KeyboardPage : DevicePage
             var body = entry.Body;
             var steps = Macros.Parse(body);
             if (steps == null) continue;
+            int number = entry.Number;
             items.Add(new ToolStripMenuItem(entry.Name == "" ? "(no name)" : entry.Name, null,
-                (s, e) => { if (gKeys != null && !Screening) Assign(slot, MacroBinding(body, slot)); })
+                (s, e) => { if (gKeys != null && !Screening) Assign(slot, MacroBinding(body, slot, number)); })
                 { ShortcutKeyDisplayString = Macros.KindName(steps) });
         }
         return items.Count == 0 ? null : items.ToArray();
@@ -1936,6 +2033,8 @@ class KeyboardPage : DevicePage
         var keysWere = Bindings.Copy(storedGKeys);
         int keysSector = gKeysSector, editsAtStart = edits, keyEditsAtStart = gKeyEdits;
         var placedBodies = new Dictionary<int, byte[]>();
+        // Each new macro's entry in the list, which remembers where the save puts it.
+        var newOwners = savesMacros && macroList != null ? macroList.NewOwners(keys) : new Dictionary<int, int>();
         debounce.Stop();
         previewSequence++;
         saveButton.Enabled = false;
@@ -1971,6 +2070,7 @@ class KeyboardPage : DevicePage
             }
             if (keys != null) storedGKeys = keys;
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
+            if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == gKeyEdits) gKeys = Bindings.Copy(keys);
             if (savesMacros && macrosView.Visible) { macrosView.RefreshBind(); CountFree(); }
             if (editsAtStart == edits) dirty = false;
@@ -2326,7 +2426,7 @@ class KeyboardPage : DevicePage
             storedMacros = macrosRead ?? new Dictionary<string, byte[]>();
             savesMacros = macrosTaken;
             sectorSize = sectorSizeRead;
-            if (savesMacros) macroList.AddFound(storedMacros.Values);
+            if (savesMacros) macroList.AddFound(storedMacros);
             if (savesMacros && macrosView.Visible) CountFree();
             if (keyEditsAtStart == gKeyEdits || gKeys == null || !sameSlot)
             {
@@ -2334,6 +2434,8 @@ class KeyboardPage : DevicePage
                 gKeys = Bindings.Copy(keysRead);
             }
             gKeysSector = runningRead;
+            otherGKeys.Clear();
+            if (savesMacros && macrosView.Visible) ReadOtherGKeys();
             storedBrightness = level;
             if (editsAtStart == edits)
             {

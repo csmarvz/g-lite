@@ -36,14 +36,15 @@ class MacrosView : Control
     byte[] pickedBody, body;
     bool showing;
 
-    // The body before and after an edit (the same on a rename); the screen repoints its buttons.
-    public event Action<byte[], byte[]> Edited;
+    // The macro's number and its body before and after an edit (the same on a rename); the screen repoints its buttons.
+    public event Action<int, byte[], byte[]> Edited;
     public event Action Closed;
     // Bind's list: the mouse's buttons, each with what it does now; a row picked is only marked, and the list's Save (its label from
     // SaveText, on when CanSave) gives that button the macro and saves the profile (BindSaved). The onboard profiles with the one
     // running (none with fewer than two): picking one runs it (BindProfilePicked), and the list shows its buttons.
     public Func<byte[], List<BindPanel.Row>> BindRows;
-    public event Action<int, byte[]> BindSaved;
+    // The button's slot, the macro's number and its body.
+    public event Action<int, int, byte[]> BindSaved;
     public Func<string> SaveText;
     public Func<bool> CanSave;
     public Func<string[]> BindProfiles;
@@ -59,11 +60,11 @@ class MacrosView : Control
     // A button of the running profile uses the macro: Delete is Unbind. unsavedBinding: a button's binding to it isn't on the mouse
     // yet (an edit, or a bind not saved), and Bind is Save.
     bool bound, unsavedBinding;
-    // Whether a button uses these steps and the mouse doesn't have them yet.
-    public Func<byte[], bool> Unsaved;
+    // Whether a button uses the macro and the mouse doesn't have it there yet.
+    public Func<MacroList.Entry, bool> Unsaved;
     public event Action SaveAsked;
-    // Unbind: the buttons that use these steps go back to what they do by default, and the profile is saved.
-    public event Action<byte[]> UnbindAsked;
+    // Unbind: the buttons that use the macro go back to what they do by default, and the profile is saved.
+    public event Action<MacroList.Entry> UnbindAsked;
     // A Sequence's part the steps added go to: ON RELEASE when true.
     bool toRelease;
     // A Repeats until the profile changes macro (03) being edited, shown as Repeat.
@@ -71,7 +72,7 @@ class MacrosView : Control
     // The button picked in Bind's list, -1 none.
     int bindSlot = -1;
     // Where a macro is bound: the buttons using it, each with its profile, or "" when none.
-    public Func<byte[], string> BoundTo { set { listBox.BoundTo = value; } }
+    public Func<MacroList.Entry, string> BoundTo { set { listBox.BoundTo = value; } }
     // The longest body one sector holds, with its CRC.
     public int MaxLength = 253;
     // A body's size as the device stores it, which MaxLength counts in: the G9x family's steps are longer (G9xMacros.FromBody).
@@ -187,8 +188,8 @@ class MacrosView : Control
         confirmDeleteButton.Click += (s, e) =>
         {
             if (!bound) { Delete(); return; }
-            // The steps as stored, which BoundTo matched the buttons against.
-            var unbound = body;
+            // The macro as stored, which BoundTo matched the buttons against.
+            var unbound = Picked();
             AskDelete(false);
             if (UnbindAsked != null) UnbindAsked(unbound);
         };
@@ -218,7 +219,7 @@ class MacrosView : Control
         {
             int slot = bindSlot;
             EndBind();
-            if (slot >= 0 && BindSaved != null) BindSaved(slot, Body());
+            if (slot >= 0 && BindSaved != null) BindSaved(slot, number, Body());
         };
         bindProfiles = Ui.Add(this, new SegmentedPicker { AccessibleName = "Onboard profile" }, 300, 613, 144, 32);
         bindProfiles.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
@@ -282,9 +283,11 @@ class MacrosView : Control
     public void ShowStatus(string text, bool warn) { statusLine.Set(text, warn, null); }
 
     // Bind's list again, as the mouse's state changed (a pick, a profile run, a save).
+    // Also after macros found on the device joined the list.
     public void RefreshBind()
     {
-        listBox.Invalidate();
+        entries = list.Entries();
+        ShowList();
         ShowDelete();
         if (binding) ShowBind(false);
     }
@@ -450,7 +453,7 @@ class MacrosView : Control
         entries = list.Entries();
         ShowList();
         ShowSize();
-        if (Edited != null) Edited(before, body);
+        if (Edited != null) Edited(number, before, body);
     }
 
     void SetKind(Macros.Kind picked)
@@ -720,6 +723,9 @@ class MacrosView : Control
         ShowSteps();
     }
 
+    // The macro in the editor, as stored.
+    MacroList.Entry Picked() { return new MacroList.Entry { Number = number, Name = nameField.Box.Text, Body = body }; }
+
     void Delete()
     {
         if (number <= 0 || bound) return;
@@ -734,12 +740,12 @@ class MacrosView : Control
     // next read.
     void ShowDelete()
     {
-        bound = body != null && listBox.BoundTo(body) != "";
+        bound = body != null && listBox.BoundTo(Picked()) != "";
         deleteButton.Text = bound ? "Unbind" : "Delete";
         deleteButton.AccessibleName = bound ? "Unbind the macro from its buttons" : "Delete";
         deleteButton.Enabled = body != null && (!bound || CanSave == null || CanSave());
         deleteButton.Invalidate();
-        unsavedBinding = bound && Unsaved != null && Unsaved(body);
+        unsavedBinding = bound && Unsaved != null && Unsaved(Picked());
         bindButton.Text = unsavedBinding ? "Save" : "Bind";
         // An empty macro does nothing on a button: Bind waits for a step.
         bindButton.Enabled = press.Count + release.Count > 0 && (!unsavedBinding || CanSave == null || CanSave());
@@ -777,7 +783,7 @@ class MacrosView : Control
         Load(pickedName, pickedBody);
         showing = true;
         ShowList();
-        if (Edited != null) Edited(before, pickedBody);
+        if (Edited != null) Edited(number, before, pickedBody);
     }
 
     void ShowSteps()
@@ -815,7 +821,7 @@ class MacroListBox : DrawnControl
     int picked, scroll, hovered = -1;
     string empty = "";
     public event Action<MacroList.Entry> Picked;
-    public Func<byte[], string> BoundTo = macroBody => "";
+    public Func<MacroList.Entry, string> BoundTo = macro => "";
 
     const int RowHeight = 38;
     int Row { get { return (int)(RowHeight * DpiScale); } }
@@ -866,7 +872,7 @@ class MacroListBox : DrawnControl
             Ui.Draw(graphics, kindName, small, new RectangleF(row.Right - kindWidth - 12 * DpiScale, row.Top, kindWidth + 4, row.Height),
                 Theme.Dim, TextFormatFlags.VerticalCenter);
             // Bound: the name on top, the buttons under it, small.
-            string bound = BoundTo(shown[i].Body);
+            string bound = BoundTo(shown[i]);
             var nameBounds = new RectangleF(12 * DpiScale, row.Top, row.Width - kindWidth - 30 * DpiScale, row.Height);
             if (bound != "")
             {
