@@ -1407,6 +1407,7 @@ class KeyboardPage : DevicePage
             if (index >= 0 && index < slots.Count) SlotSwitched(slots[index], true, Screening && slots[index] == running);
         };
         StatusShown += (text, warn) => { statusText = text; statusWarn = warn; macrosView.ShowStatus(text, warn); };
+        macrosView.RecordingEnded += () => { RefreshControls(); ShowSets(); };
         macrosView.BoundTo = BoundTo;
         macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
         buttonRows.MacroAsked += PickMacro;
@@ -1595,12 +1596,32 @@ class KeyboardPage : DevicePage
     }
     readonly Dictionary<int, OtherGKeys> otherGKeys = new Dictionary<int, OtherGKeys>();
 
+    // The latest batch of those reads, its status while it runs, and the status before it, shown again when the batch ends.
+    int readBatch;
+    string readingText;
+    Action statusBeforeReads;
+
     // Reads each other slot in its own turn on the work queue, as the mouse screen reads its other profiles; nothing switches.
     void ReadOtherGKeys()
     {
         if (!savesMacros || gKeys == null) return;
         int runningSector = gKeysSector, size = sectorSize, count = gKeys.Length;
-        foreach (int sector in slots.Where(sector => sector != runningSector && !otherGKeys.ContainsKey(sector)))
+        var unread = slots.Where(sector => sector != runningSector && !otherGKeys.ContainsKey(sector)).ToList();
+        if (unread.Count == 0) return;
+        // Shown until the latest batch's last read ends, then the status before it again (a save's), unless another took its place.
+        int batch = ++readBatch;
+        if (readingText == null || statusText != readingText) statusBeforeReads = KeepStatus();
+        readingText = "Reading " + string.Join(", ", unread.Select(sector => "M" + sector)) + "…";
+        int left = unread.Count;
+        Action ended = () =>
+        {
+            if (--left > 0 || batch != readBatch) return;
+            bool shown = statusText == readingText;
+            readingText = null;
+            if (shown) statusBeforeReads();
+        };
+        ShowStatus(readingText);
+        foreach (int sector in unread)
         {
             int slotSector = sector;
             byte[][] keys = null;
@@ -1613,11 +1634,12 @@ class KeyboardPage : DevicePage
                 macros = Macros.Read(hidpp, keys, size);
             }, () =>
             {
+                ended();
                 if (gKeysSector != runningSector || keys == null) return;
                 otherGKeys[slotSector] = new OtherGKeys { Keys = keys, Macros = macros };
                 macroList.AddFound(macros);
                 macrosView.RefreshBind();
-            }, message => { });
+            }, message => ended());
         }
     }
 

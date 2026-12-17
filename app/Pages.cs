@@ -467,8 +467,17 @@ abstract class DevicePage : Control, IPage
     // Each status shown, for a view that covers the status line (the mouse screen's Onboard macros).
     public event Action<string, bool> StatusShown;
 
+    // The last status asked for, as KeepStatus shows it again.
+    string askedText = "", askedAction;
+    bool askedWarn;
+    Action askedClick;
+
     public void ShowStatus(string text, bool warn = false, Action click = null, string action = null)
     {
+        askedText = text;
+        askedWarn = warn;
+        askedClick = click;
+        askedAction = action;
         if (StatusShown != null) StatusShown(text, warn);
         ShowSets();
         int footerLeft = FooterPicker != null && FooterPickerShown ? FooterPicker.Left : undoButton.Left;
@@ -489,6 +498,15 @@ abstract class DevicePage : Control, IPage
         int right = footerLeft - (int)(8 * Ui.DpiScale);
         actionButton.Bounds = new Rectangle(right - width, actionButton.Top, width, actionButton.Height);
         status.Width = actionButton.Left - status.Left - (int)(12 * Ui.DpiScale);
+    }
+
+    // The status shown now, to show again after a passing one, with its action and its error dot.
+    protected Action KeepStatus()
+    {
+        string text = askedText, action = askedAction;
+        bool warn = askedWarn, error = status.Error;
+        var click = askedClick;
+        return () => { ShowStatus(text, warn, click, action); if (error) status.Error = true; };
     }
 
     protected void ShowError(string text)
@@ -736,7 +754,7 @@ abstract class DevicePage : Control, IPage
             && button.Style == ButtonStyle.Primary && button.Visible && button.Top >= actionButton.Top - 4);
     }
 
-    void ShowSets()
+    protected void ShowSets()
     {
         profiles.Visible = !naming;
         nameField.Visible = naming;

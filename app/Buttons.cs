@@ -304,7 +304,14 @@ class ButtonRows
     bool canMacro;
     string idleHint = "";
     // Recording is a row, Pressed a slot (the button spy's bit).
-    public int Recording = -1, Pressed = -1;
+    public int Pressed = -1;
+    int recordingRow = -1;
+    // A screen that ends the recording itself (a read, a profile switch) lets the key hook go at once.
+    public int Recording
+    {
+        get { return recordingRow; }
+        set { recordingRow = value; if (value < 0) Catch(false); }
+    }
     public event Action<int, byte[]> Assigned;
     // Macros picked on a row: the screen offers the device's macros for that slot, under the dropdown given.
     public event Action<int, Control> MacroAsked;
@@ -334,6 +341,62 @@ class ButtonRows
         }
         keyField = Rows.Place(parent, 0, new TextField { Visible = false }, Rows.ControlWidth, Rows.ControlHeight);
         keyField.Box.KeyDown += (s, e) => { e.Handled = e.SuppressKeyPress = true; Recorded(e.KeyData); };
+        keyField.Box.GotFocus += (s, e) => Catch(Recording >= 0);
+        keyField.Box.LostFocus += (s, e) => Catch(false);
+    }
+
+    // While Keystroke waits for keys, a low-level hook takes them before Windows acts on them, as the macro editor's recording does,
+    // so Alt + Tab, Win and Windows' other shortcuts are recorded. Only while the field has the focus; the field's own key events
+    // when the hook couldn't be set.
+    KeyCatcher catcher;
+    // Ctrl, Shift, Alt and Win held so far (the binding's modifier bits), and whether a key was pressed with them.
+    int heldModifiers;
+    bool keyPressed;
+
+    void Catch(bool on)
+    {
+        if (on && catcher == null && parent.IsHandleCreated)
+        {
+            heldModifiers = 0;
+            keyPressed = false;
+            catcher = new KeyCatcher((key, extended) => Post(() => CaughtDown(key)), key => Post(() => CaughtUp(key)));
+        }
+        else if (!on && catcher != null) { catcher.Finish(); catcher = null; }
+    }
+
+    void Post(Action action) { if (parent.IsHandleCreated && !parent.IsDisposed) parent.BeginInvoke(action); }
+
+    void CaughtDown(Keys key)
+    {
+        if (Recording < 0 || keyPressed) return;
+        int bit = StepList.ModifierBit(key);
+        if (bit != 0)
+        {
+            heldModifiers |= bit;
+            keyField.Box.Text = Bindings.Describe(Bindings.Key(heldModifiers, 0)) + " +";
+            return;
+        }
+        if (key == Keys.Escape && heldModifiers == 0) { Catch(false); Recording = -1; Sync(); return; }
+        int usage = Bindings.Usage(key);
+        if (usage == 0) return;
+        keyPressed = true;
+        Assign(Bindings.Key(heldModifiers, usage));
+    }
+
+    // Modifiers let go with no key pressed: the modifiers alone (Win opens Start).
+    void CaughtUp(Keys key)
+    {
+        if (Recording < 0 || keyPressed || (heldModifiers & StepList.ModifierBit(key)) == 0) return;
+        keyPressed = true;
+        Assign(Bindings.Key(heldModifiers, 0));
+    }
+
+    void Assign(byte[] binding)
+    {
+        Catch(false);
+        int row = Recording;
+        Recording = -1;
+        if (Assigned != null) Assigned(Slot(row), binding);
     }
 
     // Null bindings show no rows. hintText is the hint while nothing is being recorded. Names and bindings are by slot.
@@ -414,9 +477,7 @@ class ButtonRows
         int usage = Bindings.Usage(key);
         if (usage == 0) return;
         int modifiers = ((keys & Keys.Control) != 0 ? 1 : 0) | ((keys & Keys.Shift) != 0 ? 2 : 0) | ((keys & Keys.Alt) != 0 ? 4 : 0);
-        int row = Recording;
-        Recording = -1;
-        if (Assigned != null) Assigned(Slot(row), Bindings.Key(modifiers, usage));
+        Assign(Bindings.Key(modifiers, usage));
     }
 }
 

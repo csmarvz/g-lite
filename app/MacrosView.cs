@@ -22,8 +22,11 @@ class MacrosView : Control
     readonly StepList steps;
     readonly List<Control> editor = new List<Control>();
     readonly List<Control> covered = new List<Control>();
-    // The screen's controls a recording turned off (its header, presets and footer), turned on again when it stops.
+    // The screen's controls a recording turned off (its header, presets and footer), turned on again when it stops; one the screen
+    // turns on meanwhile (after a read) goes off again.
     readonly List<Control> lockedOutside = new List<Control>();
+    // A recording stopped: the screen works its controls out again, as one may have had to go off meanwhile.
+    public event Action RecordingEnded;
     List<MacroList.Entry> entries = new List<MacroList.Entry>();
 
     // The macro being edited: the press steps and, for a Sequence, those run when the button is let go. With standard delays on they
@@ -520,12 +523,26 @@ class MacrosView : Control
         if (recording == wasRecording) return;
         foreach (var control in new Control[] { search, listBox, newButton, nameField, standardToggle, downUpToggle, backButton })
             control.Enabled = !recording;
-        if (recording && Parent != null)
-            lockedOutside.AddRange(Parent.Controls.Cast<Control>().Where(control => control != this && control.Enabled));
+        var outside = Parent == null ? new List<Control>() : Parent.Controls.Cast<Control>().Where(control => control != this).ToList();
+        foreach (var control in outside)
+        {
+            if (recording) control.EnabledChanged += KeepLocked;
+            else control.EnabledChanged -= KeepLocked;
+        }
+        if (recording) lockedOutside.AddRange(outside.Where(control => control.Enabled));
         foreach (var control in lockedOutside) control.Enabled = !recording;
         if (!recording) lockedOutside.Clear();
         if (recording) LockWhileRecording();
         else if (body != null) ShowSteps();
+        if (!recording && RecordingEnded != null) RecordingEnded();
+    }
+
+    void KeepLocked(object sender, EventArgs e)
+    {
+        var control = (Control)sender;
+        if (steps.Capturing != StepList.CaptureMode.Record || !control.Enabled) return;
+        if (!lockedOutside.Contains(control)) lockedOutside.Add(control);
+        control.Enabled = false;
     }
 
     // While recording only Stop and the steps take clicks: a click elsewhere would leave the recording going without the steps' focus.
@@ -1569,7 +1586,7 @@ class StepList : DrawnControl
         return capturing == CaptureMode.None && base.ProcessCmdKey(ref message, keyData);
     }
 
-    static int ModifierBit(Keys key)
+    internal static int ModifierBit(Keys key)
     {
         switch (key)
         {

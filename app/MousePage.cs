@@ -466,6 +466,7 @@ class MousePage : DevicePage
             if (!loading && state != null && index >= 0 && index < state.Profiles.Length) SwitchProfile(state.Profiles[index]);
         };
         StatusShown += (text, warn) => { statusText = text; statusWarn = warn; macrosView.ShowStatus(text, warn); };
+        macrosView.RecordingEnded += () => { RefreshControls(); ShowSets(); };
         macrosView.BoundTo = BoundTo;
         macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
         buttonRows.MacroAsked += PickMacro;
@@ -1445,6 +1446,10 @@ class MousePage : DevicePage
         public Dictionary<string, byte[]> Macros;
     }
     readonly Dictionary<int, OtherProfile> otherProfiles = new Dictionary<int, OtherProfile>();
+    // The latest batch of those reads, its status while it runs, and the status before it, shown again when the batch ends.
+    int readBatch;
+    string readingText;
+    Action statusBeforeReads;
 
     // Reads each other profile in its own turn on the work queue, so a change made meanwhile isn't held up; nothing runs or changes on
     // the mouse. Their macros join the list as the running one's do.
@@ -1452,18 +1457,34 @@ class MousePage : DevicePage
     {
         if (state == null || !state.SavesMacros) return;
         var deviceState = state;
-        foreach (int sector in state.Profiles.Where(sector => sector != state.Sector && !otherProfiles.ContainsKey(sector)))
+        var unread = state.Profiles.Where(sector => sector != state.Sector && !otherProfiles.ContainsKey(sector)).ToList();
+        if (unread.Count == 0) return;
+        // Shown until the latest batch's last read ends, then the status before it again (a save's), unless another took its place.
+        int batch = ++readBatch;
+        if (readingText == null || statusText != readingText) statusBeforeReads = KeepStatus();
+        readingText = "Reading " + string.Join(", ", unread.Select(state.ProfileName)) + "…";
+        int left = unread.Count;
+        Action ended = () =>
+        {
+            if (--left > 0 || batch != readBatch) return;
+            bool shown = statusText == readingText;
+            readingText = null;
+            if (shown) statusBeforeReads();
+        };
+        ShowStatus(readingText);
+        foreach (int sector in unread)
         {
             int profileSector = sector;
             byte[][] buttons = null;
             Dictionary<string, byte[]> macros = null;
             RunOnDevice(hidpp => buttons = mouse.ProfileButtons(hidpp, deviceState, profileSector, out macros), () =>
             {
+                ended();
                 if (state != deviceState || buttons == null) return;
                 otherProfiles[profileSector] = new OtherProfile { Buttons = buttons, Macros = macros };
                 macroList.AddFound(macros);
                 macrosView.RefreshBind();
-            }, message => { });
+            }, message => ended());
         }
     }
 
