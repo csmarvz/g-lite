@@ -22,6 +22,8 @@ class MacrosView : Control
     readonly StepList steps;
     readonly List<Control> editor = new List<Control>();
     readonly List<Control> covered = new List<Control>();
+    // The screen's controls a recording turned off (its header, presets and footer), turned on again when it stops.
+    readonly List<Control> lockedOutside = new List<Control>();
     List<MacroList.Entry> entries = new List<MacroList.Entry>();
 
     // The macro being edited: the press steps and, for a Sequence, those run when the button is let go. With standard delays on they
@@ -370,7 +372,7 @@ class MacrosView : Control
 
     // Splits a body into the editor's parts: a Sequence at its 01, a repeat's 02 and what can't run after it left out, and standard
     // delays found when every gap between two steps holds one delay of the same length (a repeat's last one too) and nothing else.
-    void Load(string name, byte[] macroBody)
+    internal void Load(string name, byte[] macroBody)
     {
         body = macroBody;
         toRelease = false;
@@ -435,7 +437,7 @@ class MacrosView : Control
         return spaced;
     }
 
-    byte[] Body()
+    internal byte[] Body()
     {
         bool repeats = kind == Macros.Kind.RepeatWhileHeld;
         var pressed = standard ? WithDelays(press, repeats) : press;
@@ -456,7 +458,7 @@ class MacrosView : Control
         if (Edited != null) Edited(number, before, body);
     }
 
-    void SetKind(Macros.Kind picked)
+    internal void SetKind(Macros.Kind picked)
     {
         if (picked == kind) return;
         forever = false;
@@ -466,7 +468,7 @@ class MacrosView : Control
         ShowSteps();
     }
 
-    void SetStandard(bool on)
+    internal void SetStandard(bool on)
     {
         if (on == standard) return;
         bool repeats = kind == Macros.Kind.RepeatWhileHeld;
@@ -512,6 +514,26 @@ class MacrosView : Control
         var capture = steps.Capturing;
         recordButton.Text = capture == StepList.CaptureMode.Record ? "Stop" : "Record";
         recordButton.Invalidate();
+        bool recording = capture == StepList.CaptureMode.Record;
+        // search is off only while recording: a row edited in place (Replace) leaves everything as it is.
+        bool wasRecording = !search.Enabled;
+        if (recording == wasRecording) return;
+        foreach (var control in new Control[] { search, listBox, newButton, nameField, standardToggle, downUpToggle, backButton })
+            control.Enabled = !recording;
+        if (recording && Parent != null)
+            lockedOutside.AddRange(Parent.Controls.Cast<Control>().Where(control => control != this && control.Enabled));
+        foreach (var control in lockedOutside) control.Enabled = !recording;
+        if (!recording) lockedOutside.Clear();
+        if (recording) LockWhileRecording();
+        else if (body != null) ShowSteps();
+    }
+
+    // While recording only Stop and the steps take clicks: a click elsewhere would leave the recording going without the steps' focus.
+    void LockWhileRecording()
+    {
+        if (steps.Capturing != StepList.CaptureMode.Record) return;
+        foreach (var control in new Control[] { kindPicker, delayField, delayButton, deleteButton, revertButton, bindButton })
+            control.Enabled = false;
     }
 
     void ShowHint()
@@ -753,6 +775,7 @@ class MacrosView : Control
         bindButton.Invalidate();
         if (unsavedBinding) EndBind();
         if (!deleteButton.Enabled || confirmDeleteButton.Text != deleteButton.Text) AskDelete(false);
+        LockWhileRecording();
     }
 
     // Asking whether to delete (or unbind): Cancel and Delete (Unbind) in the footer, in place of Back, Delete, Revert and Bind.
@@ -810,6 +833,7 @@ class MacrosView : Control
         sizeLabel.Text = size + (size == 1 ? " byte" : " bytes") + (size > MaxLength ? ", more than the " + MaxLength + " a macro can take" : "");
         sizeLabel.ForeColor = size > MaxLength ? Theme.Error : Theme.Dim;
         sizeLabel.Left = steps.Right - (int)Math.Round(StepList.BarRoom * Ui.DpiScale) - sizeLabel.Width;
+        LockWhileRecording();
     }
 }
 

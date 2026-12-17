@@ -2041,6 +2041,51 @@ static class Traces
         }
     }
 
+    // A macro on the G815: in Onboard macros, New and two keys recorded, then picked with Macros on G5 in M2 and saved to the first
+    // free sector before M2. From M1 the view reads M2 in the background, and Unbind writes M2 in place, not run (no fn 3), G5 back
+    // to its factory key.
+    static string G815Macro()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g815macro", Name = "G815 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8100 }
+        };
+        var keyboard = new FakeG915();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "A, B", Keys.A, Keys.B);
+            script.Press("Stop");
+            script.Press("Onboard macros");
+            script.Pick("Onboard profile", "M2");
+            script.Pick("View", "Bindings");
+            script.PickInMenu("G5", "Macros", "Macro 1");
+            script.Press("Save to M2");
+            byte[] pointer = null;
+            script.Do("check G5 in M2 points to the macro, in a free sector", () =>
+            {
+                pointer = keyboard.Sectors[2].Skip(0x30).Take(4).ToArray();
+                byte[] sector;
+                if (pointer[0] != 0 || pointer[1] < 4 || !keyboard.Sectors.TryGetValue(pointer[1], out sector) || !MouseProtocol.Valid(sector))
+                    throw new InvalidOperationException("G5 in M2 holds " + BitConverter.ToString(pointer));
+            });
+            script.Pick("Onboard profile", "M1");
+            script.Press("Onboard macros");
+            script.Press("Unbind the macro from its buttons");
+            script.Press("Unbind the macro");
+            script.Do("check G5 in M2 is its factory key again, M1 still running", () =>
+            {
+                var unbound = keyboard.Sectors[2].Skip(0x30).Take(4).ToArray();
+                if (!unbound.SequenceEqual(keyboard.Sectors[0x102].Skip(0x30).Take(4)) || !MouseProtocol.Valid(keyboard.Sectors[2]) || keyboard.Running != 1)
+                    throw new InvalidOperationException("G5 in M2 holds " + BitConverter.ToString(unbound) + ", profile " + keyboard.Running + " runs");
+            });
+            return script.Text;
+        }
+    }
+
     // A G Pro Wireless G HUB left in host mode: while G HUB runs, the screen says so and its Stop G HUB stops it, then the mouse is
     // switched back to its onboard profiles; G HUB taking it again before a save leaves the profile unwritten and the edit kept,
     // saved once Settings stopped G HUB; once G HUB is gone, opening the screen switches it back.
@@ -2594,6 +2639,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g515game", G515Game);
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
+        yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);
         yield return new KeyValuePair<string, Func<string>>("g915game", G915Game);
         yield return new KeyValuePair<string, Func<string>>("g915keys", G915Keys);
         yield return new KeyValuePair<string, Func<string>>("g915xgame", G915XGame);

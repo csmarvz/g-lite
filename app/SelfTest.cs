@@ -1861,6 +1861,31 @@ static class SelfTest
         }
         Check(comboRows == "Ctrl + Left click; 50 ms; Ctrl + Scroll down; 50 ms; Ctrl",
             "the Onboard macros view shows Ctrl held around a click or a notch as one row, and Ctrl alone as its own: " + comboRows);
+        // The editor splits a body into its type, parts and standard delays and builds it back the same; a type or standard delays
+        // changed give the body that type makes. A Repeat's steps after its 02 never run, so they go.
+        using (var editorView = new MacrosView(new MacroList("selftesteditor", "")))
+        {
+            Func<string, string> roundTrip = hex => { editorView.Load("Test", Hex(hex)); return Macros.Key(editorView.Body()); };
+            string pressA = "430004" + "400032" + "440004";
+            string uneven = "430004" + "400010" + "440004" + "400020" + "430005" + "FF";
+            string sequence = "430004" + "400032" + "430005" + "01" + "440004" + "400032" + "440005" + "FF";
+            string repeat = pressA + "400032" + "02" + "FF";
+            string forever = pressA + "400032" + "03" + "FF";
+            bool roundTrips = new[] { pressA + "FF", uneven, sequence, "43000401440004FF", repeat, forever, "FF" }.All(hex => roundTrip(hex) == hex)
+                && roundTrip(pressA + "400032" + "02" + "430005" + "FF") == repeat;
+            editorView.Load("Test", Hex(pressA + "FF"));
+            editorView.SetKind(Macros.Kind.RepeatWhileHeld);
+            string asRepeat = Macros.Key(editorView.Body());
+            editorView.SetStandard(false);
+            editorView.SetKind(Macros.Kind.Once);
+            string unstandard = Macros.Key(editorView.Body());
+            editorView.Load("Test", Hex(forever));
+            editorView.SetKind(Macros.Kind.Once);
+            string foreverAsOnce = Macros.Key(editorView.Body());
+            Check(roundTrips && asRepeat == repeat && unstandard == pressA + "400032" + "FF" && foreverAsOnce == pressA + "FF",
+                "the macro editor builds back each type's body it loads (standard delays, uneven ones, a Sequence's parts, Repeat, its endless 03), "
+                + "and a type or standard delays changed give that type's body: " + asRepeat + " " + unstandard + " " + foreverAsOnce);
+        }
         // Recording: modifiers around one key's tap fold into its step, released in either order; around two keys they stay.
         Func<string, string[], string> fold = (recorded, ups) =>
         {

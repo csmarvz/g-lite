@@ -502,6 +502,9 @@ class FakeG915 : Hidpp
         Sectors[0] = directory;
         Sectors[2] = Recolored(Sectors[1], "01FF0000");
         Sectors[3] = Recolored(Sectors[1], "010000FF");
+        // Each profile's factory copy, as Unbind reads for M2 and M3.
+        Sectors[0x102] = (byte[])Sectors[0x101].Clone();
+        Sectors[0x103] = (byte[])Sectors[0x101].Clone();
     }
 
     static byte[] Recolored(byte[] profile, string record)
