@@ -98,6 +98,20 @@ static class MouseProtocol
         public int[] Leds = new int[0];
         public bool HasLight { get { return Zones.Count > 0 || LedLogo >= 0 || Clusters.Count > 0; } }
         public byte[][] Buttons;
+        // The macros Buttons point to, their bodies by binding (Macros.Read); empty when none or not macro format 1.
+        public Dictionary<string, byte[]> Macros = new Dictionary<string, byte[]>();
+        // 0x8100 fn 0 bytes 2 and 6: the macro format and the sector count.
+        public int MacroFormat, SectorCount;
+        // New macros are saved on formats 1 to 5, and on 6 to 8 as experimental: no macro has been seen on one, nor played
+        // (docs/macros-plan.md), so there they go only to sectors that read empty or hold a macro (MouseProtocol.FreeSectors).
+        // The G9x family's macros, in their flash pages (G9xMacros), saved as experimental but on the G9, tried on a real one
+        // (2026-12-15): LGS's macros read, new ones saved and played.
+        public bool PageMacros, MacrosTried;
+        public bool SavesMacros
+        {
+            get { return (MacroFormat == 1 && (ClassicFormat(Format) || WideFormat(Format)) && !Fresh && SectorCount > 2 || PageMacros) && Savable; }
+        }
+        public bool MacrosExperimental { get { return (WideFormat(Format) || PageMacros) && !MacrosTried; } }
         public byte[] Current, Profile;
         // The SUPERSTRIKE's left and right click (0x1B0C), as fn 2 reads them: actuation, rapid trigger and haptics, each a level
         // shifted left by 2 (docs/superstrike.md); null without the feature. AnalogLimits: fn 0's top levels, in that order.
@@ -171,9 +185,12 @@ static class MouseProtocol
 
     // Profile N's factory copy is 0x0100 + N when the mouse has that many (the G502's 0x0102 and 0x0103 are its profiles 2 and 3 as
     // they left the factory, docs/reports/g502-c07d.txt); otherwise the first.
-    public static int FactorySector(State state)
+    public static int FactorySector(State state) { return FactorySector(state, state.Sector); }
+
+    // The factory profile of the profile at sector, as FactorySector(state) gives the running one's.
+    public static int FactorySector(State state, int sector)
     {
-        return state.Sector >= 1 && state.Sector <= state.FactoryProfiles ? 0x0100 + state.Sector : RomSector;
+        return sector >= 1 && sector <= state.FactoryProfiles ? 0x0100 + sector : RomSector;
     }
 
     // The directory: 4 bytes per profile, its sector (big-endian), enabled, then 00 (LGS, G-Lite) or FF (G HUB), up to FF FF. Only
@@ -298,7 +315,8 @@ static class MouseProtocol
     // SUPERLIGHT 2 and its live rate over the receiver followed), the default stage at 2, five 5-byte stage records from 4 (X and Y
     // little-endian, lift-off), the buttons from 0x30 (docs/newer-mice.md).
     public const int WideRateAt = 0, WideWiredRateAt = 1, WideDefaultStageAt = 2;
-    const int WideStagesAt = 4, WideStageLength = 5, WideButtonsAt = 0x30;
+    // The G-shift layers: 0x60 on formats 1 to 5 (docs/G502.md), 0x70 on 6 to 8 (OMM's builders, linux-superstrike).
+    const int WideStagesAt = 4, WideStageLength = 5, WideButtonsAt = 0x30, ShiftAt = 0x60, WideShiftAt = 0x70;
     // Formats 5 to 8: the lighting flags after the 0x8071 records (OMM's builders; format 4 has none).
     const int LightFlagsAt = 0xFC;
     // Format 8 (the SUPERSTRIKE): left and right click's analog settings at 0x26, 3 bytes each as 0x1B0C fn 2 reads them, which the
@@ -350,6 +368,25 @@ static class MouseProtocol
     static byte[][] ButtonsOf(byte[] profile, int at, int count)
     {
         return Enumerable.Range(0, count).Select(i => profile.Skip(at + ButtonLength * i).Take(ButtonLength).ToArray()).ToArray();
+    }
+
+    // A profile's buttons, as State.Buttons holds the running one's.
+    public static byte[][] ProfileButtons(byte[] profile, int count, bool wide) { return ButtonsOf(profile, wide ? WideButtonsAt : ButtonsAt, count); }
+
+    // Writes another listed profile than the one running, as read (profile), with buttons in place of its own and its CRC, and reads it
+    // back. Not reloaded: the mouse keeps running its profile.
+    public static void SaveProfileButtons(Hidpp hidpp, State state, int sector, byte[] profile, byte[][] buttons, bool wide)
+    {
+        if (!state.Writable || state.Fresh || sector == state.Sector || Array.IndexOf(state.Profiles, sector) < 0 || !Valid(profile))
+            throw new RefusedException("Refusing to write that profile");
+        // A profile picked on the mouse since the read would be written without a reload: it would keep playing what it held.
+        var running = hidpp.Call(hidpp.FeatureIndex(0x8100), 4);
+        if ((running[0] << 8 | running[1]) == sector) throw new RefusedException("That profile runs now: nothing unbound there");
+        var built = (byte[])profile.Clone();
+        int at = wide ? WideButtonsAt : ButtonsAt;
+        for (int i = 0; i < buttons.Length; i++) buttons[i].CopyTo(built, at + ButtonLength * i);
+        WriteChecksum(built);
+        WriteSector(hidpp, sector, built);
     }
 
     // The shift stage read, or -1 when fn 0 says the mouse has no DPI shift or the byte isn't one of its stages.
@@ -554,6 +591,10 @@ static class MouseProtocol
         var before = ButtonsOf(built, at, count);
         if (Bindings.HasLeft(before, count) && !Bindings.HasLeft(buttons, count))
             throw new RefusedException("No button is set to Left click, not saving");
+        // A binding of another length (a new macro not placed) would leave part of the old one behind: a G Pro Wireless was saved
+        // with 00 FF 00 00 from an empty macro's 00 FF over a pointer (2026-12-13).
+        if (buttons.Take(count).Any(binding => binding == null || binding.Length != ButtonLength))
+            throw new RefusedException("A button's macro wasn't placed, not saving");
         for (int button = 0; button < count; button++) buttons[button].CopyTo(built, at + ButtonLength * button);
     }
 
@@ -577,6 +618,22 @@ static class MouseProtocol
         if (Valid(current)) Array.Copy(current, NameAt, built, NameAt, NameLength);
         WriteChecksum(built);
         return built;
+    }
+
+    // The factory profile's buttons: what each does by default, for Unbind. Read, never written.
+    // sector: the profile they're for, the running one or another.
+    public static byte[][] FactoryButtons(Hidpp hidpp, State state, int count, int sector)
+    {
+        var bytes = new byte[count * ButtonLength];
+        int buttonsAt = State.WideFormat(state.Format) ? WideButtonsAt : ButtonsAt;
+        if (sector >= 0x100) Array.Copy(state.Profile, buttonsAt, bytes, 0, bytes.Length);
+        else
+        {
+            byte feature = hidpp.FeatureIndex(0x8100);
+            for (int offset = 0; offset < bytes.Length; offset += 16)
+                Array.Copy(Memory(hidpp, feature, FactorySector(state, sector), buttonsAt + offset), 0, bytes, offset, Math.Min(16, bytes.Length - offset));
+        }
+        return Enumerable.Range(0, count).Select(i => bytes.Skip(i * ButtonLength).Take(ButtonLength).ToArray()).ToArray();
     }
 
     public static byte[] ReadSector(Hidpp hidpp, int sector, int size)
@@ -654,6 +711,159 @@ static class MouseProtocol
                 "Onboard memory set up: the profile at 0001, built from the factory profile at " + state.Sector.ToString("X4")
                     + ", and the directory at 0000",
                 "ok");
+    }
+
+    // The user sectors no profile in the directory, nor the running one, uses, nor any macro a button of theirs points to, in either
+    // layer (0x20 and 0x60; 0x30 and 0x70 on formats 6 to 8), through its jumps. now: the running profile as just read. On formats 6
+    // to 8, whose fn 0 byte 10 OMM calls a restricted sector rule nobody has explained, only a sector that reads all FF or all 00, or
+    // holds a macro from its start, counts as free: a G305 X SUPERLIGHT's sectors 0006 to 000F read empty
+    // (docs/reports/g305xsuperlight-40bb.txt).
+    // kept: the bindings about to be saved; a pointer among them (a preset's, a backup's) keeps its macro's sectors too, though no
+    // profile on the mouse points there any more.
+    public static List<int> FreeSectors(Hidpp hidpp, State state, byte[] now, IEnumerable<byte[]> kept = null)
+    {
+        return FreeSectors(hidpp, state.Sector, state.SectorSize, state.SectorCount, State.WideFormat(state.Format), now, kept);
+    }
+
+    // The same from the running sector, the sector size and count (0x8100 fn 0) and the layout: the G815's profile is format 4's.
+    public static List<int> FreeSectors(Hidpp hidpp, int running, int sectorSize, int sectorCount, bool wide, byte[] now,
+        IEnumerable<byte[]> kept = null)
+    {
+        var sectors = new Dictionary<int, byte[]> { { running, now } };
+        Func<int, byte[]> readSector = sector =>
+        {
+            byte[] data;
+            if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, sectorSize);
+            return data;
+        };
+        var directory = readSector(0x0000);
+        var used = new HashSet<int> { 0x0000, running };
+        for (int i = 0; i + 1 < directory.Length - 2; i += 4)
+        {
+            int sector = ReadUInt16BigEndian(directory, i);
+            if (sector == 0xFFFF) break;
+            used.Add(sector);
+        }
+        foreach (var profile in used.Where(sector => sector > 0 && sector < 0x100).ToList())
+            foreach (var binding in BindingsOf(readSector(profile), wide).Where(global::Macros.IsMacro))
+                used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
+        if (kept != null)
+            foreach (var binding in kept.Where(global::Macros.IsMacro))
+                used.UnionWith(global::Macros.SectorsUsed(readSector, binding));
+        return Enumerable.Range(1, Math.Min(sectorCount, 0x100) - 1)
+            .Where(sector => !used.Contains(sector) && (!wide || Reusable(readSector, sector)))
+            .ToList();
+    }
+
+    // Where a profile's bindings are, both layers: 16 from 0x20 and 0x60, 12 from 0x30 and 0x70 on formats 6 to 8.
+    static IEnumerable<int> BindingPlaces(int length, bool wide)
+    {
+        foreach (int layerAt in wide ? new[] { WideButtonsAt, WideShiftAt } : new[] { ButtonsAt, ShiftAt })
+            for (int at = layerAt; at < layerAt + (wide ? 12 : 16) * ButtonLength && at + ButtonLength <= length; at += ButtonLength)
+                yield return at;
+    }
+
+    public static byte[][] BindingsOf(byte[] profile, bool wide)
+    {
+        return BindingPlaces(profile.Length, wide).Select(at => profile.Skip(at).Take(ButtonLength).ToArray()).ToArray();
+    }
+
+    // The profile with bindings (BindingsOf's order) in place, and its CRC.
+    public static byte[] WithBindings(byte[] profile, byte[][] bindings, bool wide)
+    {
+        var built = (byte[])profile.Clone();
+        int i = 0;
+        foreach (int at in BindingPlaces(profile.Length, wide)) bindings[i++].CopyTo(built, at);
+        WriteChecksum(built);
+        return built;
+    }
+
+    // The sectors the profile's macros use, both layers, through their jumps, under Macros.BackupKey: kept in the profile's backup,
+    // so restoring it can put back a macro written over since. A sector the device refuses to read is left out.
+    public static Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, byte[] profile, int sectorSize, bool wide)
+    {
+        var sectors = new Dictionary<int, byte[]>();
+        var readSector = SectorReader(hidpp, sectorSize, sectors);
+        foreach (var binding in BindingsOf(profile, wide).Where(global::Macros.IsMacro)) global::Macros.SectorsUsed(readSector, binding);
+        return sectors.ToDictionary(pair => global::Macros.BackupKey(pair.Key), pair => pair.Value);
+    }
+
+    // Reads each sector once, into sectors.
+    static Func<int, byte[]> SectorReader(Hidpp hidpp, int sectorSize, Dictionary<int, byte[]> sectors)
+    {
+        return sector =>
+        {
+            byte[] data;
+            if (!sectors.TryGetValue(sector, out data)) sectors[sector] = data = ReadSector(hidpp, sector, sectorSize);
+            return data;
+        };
+    }
+
+    // A backup's profile to write back, with its macros (Macros.Revive): those the device no longer holds as backed up are placed in
+    // free sectors (freeSectors, given the bindings to keep), after backup gets those sectors as they were.
+    public static byte[] WithMacros(Hidpp hidpp, byte[] profile, bool wide, int sectorSize, Func<int, byte[]> backupSector,
+        Func<byte[][], List<int>> freeSectors, Action<Dictionary<string, byte[]>> backup)
+    {
+        // A sector whose CRC doesn't check (a save stopped halfway) holds nothing to trust, on the device or in the backup.
+        Func<Func<int, byte[]>, Func<int, byte[]>> checkedSectors = readSector => sector =>
+        {
+            var data = readSector(sector);
+            return data != null && Valid(data) ? data : null;
+        };
+        var bindings = global::Macros.Revive(BindingsOf(profile, wide), checkedSectors(backupSector),
+            checkedSectors(SectorReader(hidpp, sectorSize, new Dictionary<int, byte[]>())), global::Macros.BodyAt);
+        if (!bindings.Any(global::Macros.IsNew)) return profile;
+        WriteMacros(hidpp, freeSectors(bindings), sectorSize, bindings, backup);
+        return WithBindings(profile, bindings, wide);
+    }
+
+    // A sector the mouse refuses to read, or whose macro jumps to one, isn't free; nor one whose bytes only happen to parse as steps:
+    // each must be a step macro format 1 is known to have (docs/macros-plan.md).
+    static readonly byte[] KnownSteps = { 0x01, 0x02, 0x03, 0x20, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46 };
+
+    static bool Reusable(Func<int, byte[]> readSector, int sector)
+    {
+        try
+        {
+            var data = readSector(sector);
+            if (data.All(value => value == 0xFF) || data.All(value => value == 0x00)) return true;
+            if (!Valid(data)) return false;
+            var steps = global::Macros.Steps(readSector, sector, 0);
+            return steps != null && steps.Count > 0 && steps.All(step => KnownSteps.Contains(step[0]));
+        }
+        catch (HidppError) { return false; }
+    }
+
+    // Writes the new macros in want's buttons to free sectors, each backed up first by backup, and puts pointers to them in their
+    // place, before the profile that points to them is written: a save stopped halfway leaves every profile pointing to intact macros.
+    public static void PlaceMacros(Hidpp hidpp, State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        if (!buttons.Any(global::Macros.IsNew)) return;
+        if (!state.SavesMacros) throw new RefusedException("This mouse can't save macros");
+        WriteMacros(hidpp, FreeSectors(hidpp, state, now, buttons.ToList()), state.SectorSize, buttons, backup);
+    }
+
+    public static void WriteMacros(Hidpp hidpp, List<int> free, int sectorSize, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        var sectors = global::Macros.Place(buttons, free, sectorSize);
+        backup(sectors.ToDictionary(pair => pair.Key.ToString("X4"), pair => ReadOrUnwritten(hidpp, pair.Key, sectorSize)));
+        foreach (var pair in sectors)
+        {
+            WriteChecksum(pair.Value);
+            WriteSector(hidpp, pair.Key, pair.Value);
+        }
+    }
+
+    // A sector never written reads as error 02 on a G305 (its directory did too before the first save; its free sector 0002 at a macro's
+    // save, 2026-12-15): it holds nothing to keep, so it's backed up as all FF. Any other error stops the save.
+    static byte[] ReadOrUnwritten(Hidpp hidpp, int sector, int size)
+    {
+        try { return ReadSector(hidpp, sector, size); }
+        catch (HidppError ex)
+        {
+            if (ex.Code != 2) throw;
+            return Enumerable.Repeat((byte)0xFF, size).ToArray();
+        }
     }
 
     public static void Store(Hidpp hidpp, State state, byte[] profile)
@@ -914,6 +1124,8 @@ static class MouseProtocol
                 state.ButtonCount = Math.Min(16, (int)info[5]);
                 state.Format = info[1];
                 state.FactoryProfiles = info[4];
+                state.MacroFormat = info[2];
+                state.SectorCount = info[6];
                 // Formats 1 to 5 keep the rate as an interval in ms, so a faster rate couldn't be saved.
                 if (State.ClassicFormat(state.Format)) state.Rates = state.Rates.Where(hz => hz <= 1000).ToArray();
                 state.SectorSize = ReadUInt16BigEndian(info, 7);
@@ -943,6 +1155,7 @@ static class MouseProtocol
                         {
                             state.Stages = WideStages(state.Profile, state.Dpis);
                             state.Buttons = ButtonsOf(state.Profile, WideButtonsAt, state.ButtonCount);
+                            if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, state.Buttons, state.SectorSize);
                             state.ShiftStage = ShiftStageOf(info, state.Profile[WideShiftStageAt], state.Stages.Length);
                             if (state.Format == 8) state.ProfileAnalogButtons = AnalogButtonsOf(state.Profile);
                             if (state.Clusters.Count > 0)
@@ -956,6 +1169,7 @@ static class MouseProtocol
                     {
                         state.Stages = StagesOf(state.Profile);
                         state.Buttons = ButtonsOf(state.Profile, ButtonsAt, state.ButtonCount);
+                        if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, state.Buttons, state.SectorSize);
                         if (State.ClassicFormat(state.Format) && state.ProfileOk)
                             state.ShiftStage = ShiftStageOf(info, state.Profile[ShiftStageAt], state.Stages.Length);
                         if (State.ClassicFormat(state.Format) && state.ProfileOk && UsesTimeouts(hidpp, profilesFeature, state))

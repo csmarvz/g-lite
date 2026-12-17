@@ -480,7 +480,8 @@ class OtherDevicePage : DevicePage
         RunOnDevice(device =>
         {
             var now = OtherDevice.ReadKeys(device, at);
-            Backups.Save(BackupId, now, DeviceLabel);
+            // Restoring a backup takes none (each restore would add one, and push older ones out); the keys' own actions do.
+            if (entry == null) Backups.Save(BackupId, now, DeviceLabel);
             foreach (int control in at.Keys)
             {
                 string name = control.ToString("X4");

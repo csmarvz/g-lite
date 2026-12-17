@@ -9,7 +9,7 @@ pick Report rate 500
 press Color FFD000
   = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1500 DPI Shift=0 Report rate=500 Effect=Static <Color FFD000> Speed=0 (off) [Revert] [Save to mouse]
 pick View Bindings
-  = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Button 4=DPI up Button 5=DPI down Button 6=DPI cycle Button 7=Back Button 8=Forward [Revert] [Save to mouse] Button 9=Next profile
+  = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Left button=Left click (no Macros) Right button=Right click (no Macros) Wheel click=Middle click (no Macros) Button 4=DPI up (no Macros) Button 5=DPI down (no Macros) Button 6=DPI cycle (no Macros) Button 7=Back (no Macros) Button 8=Forward (no Macros) [Revert] [Save to mouse] Button 9=Next profile (no Macros)
 pick View Settings
   = status "DPI, lighting and report rate change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1500 DPI Shift=0 Report rate=500 Effect=Static <Color FFD000> Speed=0 (off) [Revert] [Save to mouse]
 press Save to mouse

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -147,6 +148,10 @@ class MousePage : DevicePage
     const int PictureHeight = 168, PickerWidth = 336, NotePadding = 14;
     const string UnsupportedLight = "G-Lite can't set this mouse's lighting yet.";
     readonly ButtonRows buttonRows;
+    // The model's macros (settings.txt), shown and edited in the Onboard macros view.
+    readonly MacroList macroList;
+    readonly MacrosView macrosView;
+    readonly FlatButton macrosButton;
     readonly Timer pressedTimer = new Timer { Interval = 1500 };
     bool showingButtons, spying;
     ButtonSpy spy;
@@ -182,6 +187,8 @@ class MousePage : DevicePage
         ledRelease.Tick += (s, e) => { ledRelease.Stop(); ReleaseLogo(); };
         backupsButton = BackupsButton("mouse's profile");
         backupsButton.Click += (s, e) => ShowBackups();
+        macrosButton = MacrosButton("mouse");
+        macrosButton.Visible = false;
 
         // The picture stays above the rows, which scroll under it.
         picture = Ui.Add(this, new MousePicture(), 20, BodyTop, Rows.Width, PictureHeight);
@@ -372,7 +379,98 @@ class MousePage : DevicePage
         int buttonsTop = 0;
         buttonsBox = Rows.Section(sheet, "Buttons", ref buttonsTop, new RoundedBox(), 0, out buttonsHeading);
         // The hint (the button to press while finding one) on the title's line, at its right.
-        buttonRows = new ButtonRows(buttonsBox, mouse.Actions, Value(sheet, 220, 0, Rows.Width - 200));
+        buttonRows = new ButtonRows(buttonsBox, mouse.Actions, Value(sheet, 220, 0, Rows.Width - 200), true);
+        macroList = new MacroList(found.SettingsKey, found.UnitId);
+        macrosView = Ui.Add(this, new MacrosView(macroList), 0, 72, 656, Ui.PageSize.Height - 72);
+        macrosView.Anchor = Ui.Tall;
+        macrosView.Closed += () => { SubtitleNote(null, ""); macrosButton.On = false; macrosButton.Invalidate(); macrosButton.Focus(); };
+        macrosView.Edited += MacroEdited;
+        macrosView.BindRows = BindRows;
+        macrosView.SaveText = () => saveButton.Text;
+        // Not while a save runs (the screen's Save off with changes left): a second one would place the new macros again.
+        macrosView.CanSave = () => state != null && state.Savable && !unbinding && !(dirty && !saveButton.Enabled);
+        // Save in Bind's list: the button takes the macro, then the profile is saved, with the screen's other changes.
+        macrosView.BindSaved += (slot, number, body) =>
+        {
+            if (state == null || current.Buttons == null || slot >= current.Buttons.Length || !macrosView.CanSave()) return;
+            Assign(slot, MacroBinding(body, slot, number));
+            Save();
+        };
+        macrosView.UnbindAsked += macro =>
+        {
+            if (state == null || current.Buttons == null || !macrosView.CanSave()) return;
+            int count = ButtonCount;
+            var entries = macroList.Entries();
+            var slots = Enumerable.Range(0, count).Where(slot => Uses(current.Buttons[slot], macro, entries)).ToList();
+            // The other profiles using it are written in place, without running them (the buttons as read, then as unbound); not on the
+            // G9x family, whose other pages aren't written (G9xMouse.SaveProfileButtons).
+            var others = otherProfiles.Where(pair => !state.PageMacros).Select(pair => new { Sector = pair.Key, Buttons = pair.Value.Buttons, Slots = OtherSlots(pair.Value, macro, entries) })
+                .Where(other => other.Slots.Count > 0).ToList();
+            // No button uses it any more (the buttons changed since the view showed Unbind): the view shows Delete again.
+            if (slots.Count == 0 && others.Count == 0)
+            {
+                if (otherProfiles.Values.Any(profile => OtherSlots(profile, macro, entries).Count > 0))
+                    ShowStatus("Bound in another profile: pick it to unbind it there", true);
+                macrosView.RefreshBind();
+                return;
+            }
+            var deviceState = state;
+            byte[][] factory = null;
+            bool taken = false;
+            LogUserAction("Unbind a macro");
+            // No other save (Unbind again, Bind's Save) while the factory bindings are read.
+            unbinding = true;
+            macrosView.RefreshBind();
+            ShowStatus(others.Count > 0 ? "Unbinding from the other profiles…" : "Reading the buttons' factory bindings…");
+            Action finished = () => { unbinding = false; macrosView.RefreshBind(); };
+            // Without a save after (whose read does it), the other profiles are read again.
+            Action readOthers = () => { if (others.Count == 0) return; otherProfiles.Clear(); ReadOtherProfiles(); };
+            RunOnDevice(hidpp =>
+            {
+                factory = mouse.FactoryButtons(hidpp, deviceState, count, deviceState.Sector);
+                if (others.Count == 0) return;
+                taken = TakenSinceRead(hidpp, deviceState);
+                if (taken) return;
+                foreach (var other in others)
+                {
+                    var unbound = Bindings.Copy(other.Buttons);
+                    var otherFactory = mouse.FactoryButtons(hidpp, deviceState, count, other.Sector);
+                    foreach (int slot in other.Slots) unbound[slot] = Unbound(otherFactory, slot);
+                    mouse.SaveProfileButtons(hidpp, deviceState, other.Sector, other.Buttons, unbound, data => Backups.Save(BackupId, data, DeviceLabel));
+                }
+            }, () =>
+            {
+                finished();
+                if (taken) { Note = NotWritten; Load(); return; }
+                if (slots.Count == 0)
+                {
+                    readOthers();
+                    ShowStatus("Unbound from " + string.Join(", ", others.Select(other => deviceState.ProfileName(other.Sector))));
+                    return;
+                }
+                if (state != deviceState || !macrosView.CanSave()) { readOthers(); ShowStatus("The mouse changed meanwhile: not unbound here", true); return; }
+                // A slot changed meanwhile keeps its new binding.
+                foreach (int slot in slots.Where(slot => Uses(current.Buttons[slot], macro))) current.Buttons[slot] = Unbound(factory, slot);
+                ButtonsEdited();
+                Save();
+            }, message => { finished(); readOthers(); ShowStatus(message, true); });
+        };
+        macrosView.Unsaved = macro => state != null && state.Buttons != null
+            && Enumerable.Range(0, Math.Min(ButtonCount, state.Buttons.Length))
+                .Any(slot => Uses(current.Buttons[slot], macro) && !current.Buttons[slot].SequenceEqual(state.Buttons[slot]));
+        macrosView.SaveAsked += () => { if (macrosView.CanSave()) Save(); };
+        macrosView.BindProfiles = () => profilePicker.Visible ? profilePicker.Items : new string[0];
+        macrosView.BindProfile = () => profilePicker.Index;
+        macrosView.BindProfilePicked += index =>
+        {
+            if (!loading && state != null && index >= 0 && index < state.Profiles.Length) SwitchProfile(state.Profiles[index]);
+        };
+        StatusShown += (text, warn) => { statusText = text; statusWarn = warn; macrosView.ShowStatus(text, warn); };
+        macrosView.RecordingEnded += () => { RefreshControls(); ShowSets(); };
+        macrosView.BoundTo = BoundTo;
+        macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
+        buttonRows.MacroAsked += PickMacro;
+        buttonRows.MacroItems = MacroItems;
         buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(slot, binding); };
         pressedTimer.Tick += (s, e) => { pressedTimer.Stop(); buttonRows.Pressed = -1; SyncButtons(); };
 
@@ -417,7 +515,7 @@ class MousePage : DevicePage
 
     protected override bool Damaged { get { return state != null && !state.ProfileOk; } }
 
-    protected override string Current() { return current.ToText(); }
+    protected override string Current() { return current.ToText(MacroBody, state != null ? state.Buttons : null); }
 
     // A preset saved before stages or the DPI shift were kept, or with an empty buttons field, matches without them.
     protected override bool Matches(string text)
@@ -427,7 +525,16 @@ class MousePage : DevicePage
         if (preset.StageDpis == null) { shown.StageDpis = null; shown.Stage = -1; }
         if (preset.ShiftStage < 0) shown.ShiftStage = -1;
         if (preset.ShiftDpi < 0) shown.ShiftDpi = -1;
-        return shown.ToText().TrimEnd(',') == text.TrimEnd(',');
+        // A preset's macro matches a button with the same steps, wherever the mouse holds them.
+        if (preset.MacroSteps != null && preset.Buttons != null)
+            foreach (var macro in preset.MacroSteps)
+            {
+                if (shown.Buttons == null || macro.Key >= shown.Buttons.Length || macro.Key >= preset.Buttons.Length
+                    || !SameMacro(shown.Buttons[macro.Key], macro.Value)) return false;
+                shown.Buttons[macro.Key] = preset.Buttons[macro.Key];
+            }
+        var parts = text.Split(',');
+        return shown.ToText().TrimEnd(',') == string.Join(",", parts.Take(12)).TrimEnd(',');
     }
 
     protected override void ApplyPreset(string text)
@@ -440,6 +547,14 @@ class MousePage : DevicePage
         else settings.Buttons = Enumerable.Range(0, current.Buttons.Length)
             .Select(i => i < settings.Buttons.Length ? settings.Buttons[i] : (byte[])saved[i].Clone())
             .ToArray();
+        // Each macro the preset holds goes back where the mouse holds it, else as new steps, written at the save; a mouse that
+        // can't save macros keeps the button as shown.
+        if (settings.Buttons != null && settings.MacroSteps != null && state != null)
+            foreach (var macro in settings.MacroSteps.Where(macro => macro.Key < settings.Buttons.Length))
+            {
+                var binding = MacroBinding(macro.Value, macro.Key, 0);
+                settings.Buttons[macro.Key] = Macros.IsNew(binding) && !state.SavesMacros ? (byte[])current.Buttons[macro.Key].Clone() : binding;
+            }
         if (settings.Buttons != null && !Bindings.HasLeft(settings.Buttons, ButtonCount))
             settings.Buttons[0] = (byte[])Bindings.MouseActions[0].Bytes.Clone();
         Func<int, int> snap = value => state != null && state.Dpis.Length > 0 ? state.Dpis[Nearest(state.Dpis, value)] : value;
@@ -641,6 +756,10 @@ class MousePage : DevicePage
         profilePicker.Invalidate();
         saveButton.Text = picking && profilePicker.Index >= 0 ? "Save to " + state.ProfileName(state.Sector) : "Save to mouse";
         backupsButton.Visible = mouse.HasFactory || (ready && state.Writable);
+        macrosButton.Visible = ready && state.SavesMacros;
+        if (macrosButton.Visible) macrosView.Experimental = state.MacrosExperimental;
+        macrosView.RefreshBind();
+        if (!macrosButton.Visible) macrosView.Close();
 
         picture.Display(lit ? light : new MouseLight { Effect = 0 }, ready ? current.Dpi : 0,
             !ready ? ""
@@ -931,7 +1050,7 @@ class MousePage : DevicePage
         const string bad = "The profile saved on the mouse is damaged.";
         if (fix != null)
             ShowStatus(bad + " Last good backup: " + When(fix) + ".", true,
-                () => Restore(Usable(fix), "the backup from " + When(fix)), "Restore backup");
+                () => Restore(fix, "the backup from " + When(fix)), "Restore backup");
         else if (state.Writable && mouse.HasFactory)
             ShowStatus(bad, true, () => Restore(null, "the factory profile"), "Restore factory profile");
         else ShowStatus(bad + " G-Lite can't repair it on this mouse.", true);
@@ -952,7 +1071,7 @@ class MousePage : DevicePage
                 int sector = named ? state.Profiles.FirstOrDefault(profile => entry.Get(profile.ToString("X4")) != null) : 0;
                 return sector > 0 ? state.ProfileName(sector) + ", " + mouse.Describe(entry.Get(sector.ToString("X4"))) : "another profile";
             },
-            entry => Usable(entry) != null, entry => Restore(Usable(entry), "the backup from " + When(entry)));
+            entry => Usable(entry) != null, entry => Restore(entry, "the backup from " + When(entry)));
     }
 
     void Save()
@@ -971,6 +1090,8 @@ class MousePage : DevicePage
         ShowStatus("Saving to the mouse…");
         LogUserAction("Save to mouse");
         bool taken = false;
+        // Each new macro's entry in the list, which remembers where the save puts it.
+        var newOwners = macroList.NewOwners(want.Buttons);
         RunOnDevice(hidpp =>
         {
             taken = TakenSinceRead(hidpp, deviceState);
@@ -978,11 +1099,16 @@ class MousePage : DevicePage
             if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); return; }
             var now = mouse.ReadProfile(hidpp, deviceState);
             if (!Intact(deviceState, now)) throw new RefusedException("The profile on the mouse is damaged, not touching it");
-            Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
+            // New macros go to their sectors before the profile that points to them.
+            bool backedUp = false;
+            var backup = Backup(hidpp, deviceState, now);
+            if (want.Buttons != null) mouse.PlaceMacros(hidpp, deviceState, now, want.Buttons, sectors => { backup(sectors); backedUp = true; });
+            if (!backedUp) backup(new Dictionary<string, byte[]>());
             mouse.Save(hidpp, deviceState, now, want);
         }, () =>
         {
             if (taken) { editsSector = deviceState.Sector; Note = NotWritten; Load(); return; }
+            macroList.RememberPlaced(newOwners, want.Buttons);
             // Each LED stays on the mouse, unsaved, and on the screen.
             if (!eachLed) lightSet = false;
             Note = eachLed ? "Saved to the mouse, but for Each LED" : "Saved to the mouse";
@@ -1034,10 +1160,24 @@ class MousePage : DevicePage
         });
     }
 
-    void Restore(byte[] data, string what)
+    // One backup before a write: the profile as read, the sectors its macros use, and those placed macros are about to take.
+    Action<Dictionary<string, byte[]>> Backup(Hidpp hidpp, MouseProtocol.State deviceState, byte[] now)
+    {
+        var data = mouse.MacroBackup(hidpp, deviceState, now);
+        data[deviceState.Key] = now;
+        return sectors =>
+        {
+            foreach (var pair in sectors) data[pair.Key] = pair.Value;
+            Backups.Save(BackupId, data, DeviceLabel);
+        };
+    }
+
+    // entry: the backup to restore, its macros put back where the mouse no longer holds them; null for the factory profile.
+    void Restore(Backups.Entry entry, string what)
     {
         var deviceState = state;
-        if (deviceState == null || !deviceState.Writable || deviceState.Fresh) return;
+        var data = entry == null ? null : Usable(entry);
+        if (deviceState == null || !deviceState.Writable || deviceState.Fresh || (entry != null && data == null)) return;
         debounce.Stop();
         sequence++;
         saveButton.Enabled = false;
@@ -1049,8 +1189,12 @@ class MousePage : DevicePage
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
             var now = mouse.ReadProfile(hidpp, deviceState);
-            Backups.Save(BackupId, new Dictionary<string, byte[]> { { deviceState.Key, now } }, DeviceLabel);
-            mouse.Restore(hidpp, deviceState, now, data);
+            // Restoring a backup takes none (each restore would add one, and push older ones out); the factory profile does. The free
+            // sectors a restore puts macros in may still hold something, so they're kept apart, where the Backups menu doesn't list them.
+            if (entry == null) Backup(hidpp, deviceState, now)(new Dictionary<string, byte[]>());
+            var restored = entry == null ? null : mouse.WithMacros(hidpp, deviceState, now, data,
+                sector => entry.Get(Macros.BackupKey(sector)), sectors => Backups.Save(BackupId + ".macros", sectors, DeviceLabel));
+            mouse.Restore(hidpp, deviceState, now, restored);
         }, () =>
         {
             lightSet = false;
@@ -1140,7 +1284,8 @@ class MousePage : DevicePage
             ? 0
             : Math.Min(state.ButtonCount, current.Buttons.Length);
         buttonRows.Show(Bindings.Names(found, count), current.Buttons, state != null && state.Savable,
-            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count));
+            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count), MacroNames(),
+            state != null && state.SavesMacros);
     }
 
     protected override bool Keepable
@@ -1162,6 +1307,248 @@ class MousePage : DevicePage
     }
 
     internal void Recorded(Keys keys) { buttonRows.Recorded(keys); }
+
+    // The Bindings view's names of the macros the buttons point to, those read and those not saved yet, by the model's list.
+    Dictionary<string, string> MacroNames()
+    {
+        if (state == null) return null;
+        var bodies = new Dictionary<string, byte[]>(state.Macros);
+        if (current.Buttons != null)
+            foreach (var binding in current.Buttons.Where(Macros.IsNew)) bodies[Macros.Key(binding)] = Macros.NewBody(binding);
+        return bodies.Count == 0 ? null : Macros.Names(bodies, state.SavesMacros ? macroList : null);
+    }
+
+    // A binding's macro steps: a new one's, or those read where it points; null for any other binding.
+    byte[] MacroBody(byte[] binding)
+    {
+        byte[] body;
+        if (Macros.IsNew(binding)) return Macros.NewBody(binding);
+        return Macros.IsMacro(binding) && state != null && state.Macros.TryGetValue(Macros.Key(binding), out body) ? body : null;
+    }
+
+    // Unbind reading the factory bindings: the macros view saves nothing meanwhile.
+    bool unbinding;
+
+    bool SameMacro(byte[] binding, byte[] body)
+    {
+        var bindingBody = MacroBody(binding);
+        return bindingBody != null && bindingBody.SequenceEqual(body);
+    }
+
+    // Whether a binding is the macro (MacroList.Owner), against the list as stored unless given.
+    bool Uses(byte[] binding, MacroList.Entry macro, List<MacroList.Entry> entries = null)
+    {
+        var owner = macroList.Owner(entries ?? macroList.Entries(), binding, MacroBody(binding));
+        return owner != null && owner.Number == macro.Number;
+    }
+
+    // A slot's binding for the macro numbered (0: any with these steps, as a preset's): where the mouse already holds it (the slot's own
+    // pointer first), else the steps with the number, placed at the save.
+    byte[] MacroBinding(byte[] body, int slot, int number)
+    {
+        var saved = state.Buttons;
+        var entries = macroList.Entries();
+        Func<byte[], bool> holds = binding => Macros.IsMacro(binding) && SameMacro(binding, body)
+            && (number <= 0 || Uses(binding, new MacroList.Entry { Number = number }, entries));
+        var pointer = saved == null ? null : slot < saved.Length && holds(saved[slot]) ? saved[slot] : saved.FirstOrDefault(holds);
+        return pointer != null ? (byte[])pointer.Clone() : Macros.NewBinding(body, number);
+    }
+
+    // A macro edited in the Onboard macros view: the buttons that used it take its new steps, saved with the profile. They're told by
+    // the list as it was (the macro's steps before the edit): a new macro typed key by key passes through an existing one's steps (Macro
+    // 2 through A, the trace gpromacro), whose buttons stay its.
+    void MacroEdited(int number, byte[] before, byte[] after)
+    {
+        if (state == null || current.Buttons == null) return;
+        bool changed = false;
+        var entries = macroList.Entries();
+        var edited = entries.FirstOrDefault(entry => entry.Number == number);
+        if (edited != null && !before.SequenceEqual(after))
+        {
+            edited.Body = before;
+            for (int slot = 0; slot < current.Buttons.Length; slot++)
+            {
+                if (!Uses(current.Buttons[slot], edited, entries)) continue;
+                current.Buttons[slot] = MacroBinding(after, slot, number);
+                changed = true;
+            }
+        }
+        if (changed) ButtonsEdited(); else SyncButtons();
+    }
+
+    // Bind in the Onboard macros view: the buttons as the Bindings view shows them. The left button is off while it's the only Left
+    // click, which a save refuses to lose.
+    List<BindPanel.Row> BindRows(byte[] body)
+    {
+        int count = ButtonCount;
+        if (count == 0 || !state.Savable) return null;
+        var names = Bindings.Names(found, count);
+        var macroNames = MacroNames();
+        var order = Bindings.Order(found, count) ?? Enumerable.Range(0, count).ToArray();
+        var leftClicks = current.Buttons.Take(count).Count(binding => binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes));
+        return order.Where(slot => slot < count && slot < names.Length).Select(slot =>
+        {
+            var binding = current.Buttons[slot];
+            int actionIndex = Bindings.Find(mouse.Actions, binding);
+            bool onlyLeft = leftClicks == 1 && binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes);
+            return new BindPanel.Row
+            {
+                Slot = slot, Name = names[slot], Off = onlyLeft,
+                Now = actionIndex >= 0 ? mouse.Actions[actionIndex].Name : Macros.Describe(binding, macroNames)
+            };
+        }).ToList();
+    }
+
+    // The Onboard macros list's line under a macro: the buttons of the running profile that use it, as shown here (not saved yet too),
+    // then those of the other profiles read (ReadOtherProfiles), each with its profile.
+    string BoundTo(MacroList.Entry macro)
+    {
+        int count = ButtonCount;
+        if (count == 0) return "";
+        var names = Bindings.Names(found, count);
+        var entries = macroList.Entries();
+        var places = new List<string>();
+        var buttons = Enumerable.Range(0, Math.Min(count, names.Length)).Where(slot => Uses(current.Buttons[slot], macro, entries))
+            .Select(slot => names[slot]).ToList();
+        if (buttons.Count > 0) places.Add(string.Join(", ", buttons) + (state.Profiles.Length > 1 ? " (" + state.ProfileName(state.Sector) + ")" : ""));
+        foreach (var pair in otherProfiles.OrderBy(pair => pair.Key))
+        {
+            var slots = OtherSlots(pair.Value, macro, entries).Where(slot => slot < names.Length).ToList();
+            if (slots.Count > 0) places.Add(string.Join(", ", slots.Select(slot => names[slot])) + " (" + state.ProfileName(pair.Key) + ")");
+        }
+        return string.Join("; ", places);
+    }
+
+    void OpenMacros(byte[] showBody = null)
+    {
+        if (state == null || !state.SavesMacros) return;
+        macrosButton.On = true;
+        macrosButton.Invalidate();
+        macrosView.MaxLength = state.SectorSize - 2;
+        // A step the G9x family has no like for (the horizontal wheel) leaves the size as macro format 1's: the save refuses it.
+        bool pageMacros = state.PageMacros;
+        macrosView.StoredLength = macroBody =>
+        {
+            var stored = pageMacros ? G9xMacros.FromBody(macroBody) : null;
+            return stored != null ? stored.Length : macroBody.Length;
+        };
+        macrosView.ShowStatus(statusText, statusWarn);
+        macrosView.Open(showBody);
+        CountFree();
+        ReadOtherProfiles();
+    }
+
+    // The other profiles' buttons and the macros they point to, by sector, read while the Onboard macros view is open; emptied by each
+    // read of the mouse.
+    class OtherProfile
+    {
+        public byte[][] Buttons;
+        public Dictionary<string, byte[]> Macros;
+    }
+    readonly Dictionary<int, OtherProfile> otherProfiles = new Dictionary<int, OtherProfile>();
+    // The latest batch of those reads, its status while it runs, and the status before it, shown again when the batch ends.
+    int readBatch;
+    string readingText;
+    Action statusBeforeReads;
+
+    // Reads each other profile in its own turn on the work queue, so a change made meanwhile isn't held up; nothing runs or changes on
+    // the mouse. Their macros join the list as the running one's do.
+    void ReadOtherProfiles()
+    {
+        if (state == null || !state.SavesMacros) return;
+        var deviceState = state;
+        var unread = state.Profiles.Where(sector => sector != state.Sector && !otherProfiles.ContainsKey(sector)).ToList();
+        if (unread.Count == 0) return;
+        // Shown until the latest batch's last read ends, then the status before it again (a save's), unless another took its place.
+        int batch = ++readBatch;
+        if (readingText == null || statusText != readingText) statusBeforeReads = KeepStatus();
+        readingText = "Reading " + string.Join(", ", unread.Select(state.ProfileName)) + "…";
+        int left = unread.Count;
+        Action ended = () =>
+        {
+            if (--left > 0 || batch != readBatch) return;
+            bool shown = statusText == readingText;
+            readingText = null;
+            if (shown) statusBeforeReads();
+        };
+        ShowStatus(readingText);
+        foreach (int sector in unread)
+        {
+            int profileSector = sector;
+            byte[][] buttons = null;
+            Dictionary<string, byte[]> macros = null;
+            RunOnDevice(hidpp => buttons = mouse.ProfileButtons(hidpp, deviceState, profileSector, out macros), () =>
+            {
+                ended();
+                if (state != deviceState || buttons == null) return;
+                otherProfiles[profileSector] = new OtherProfile { Buttons = buttons, Macros = macros };
+                macroList.AddFound(macros);
+                macrosView.RefreshBind();
+            }, message => ended());
+        }
+    }
+
+    // The slots of another profile whose buttons are the macro.
+    List<int> OtherSlots(OtherProfile profile, MacroList.Entry macro, List<MacroList.Entry> entries)
+    {
+        return Enumerable.Range(0, Math.Min(ButtonCount, profile.Buttons.Length)).Where(slot =>
+        {
+            var binding = profile.Buttons[slot];
+            byte[] steps;
+            var owner = macroList.Owner(entries, binding, Macros.IsMacro(binding) && profile.Macros.TryGetValue(Macros.Key(binding), out steps) ? steps : null);
+            return owner != null && owner.Number == macro.Number;
+        }).ToList();
+    }
+
+    // A button Unbind clears: its factory binding, or disabled for a mouse with no default to go back to (no factory profile, nor one
+    // its software makes) and a factory binding that isn't a button's (80) or a special function's (90).
+    static byte[] Unbound(byte[][] factory, int slot)
+    {
+        return factory != null && slot < factory.Length && (factory[slot][0] == 0x80 || factory[slot][0] == 0x90)
+            ? factory[slot] : new byte[] { 0x80, 0x00, 0x00, 0x00 };
+    }
+
+    // The bytes free on the mouse for new macros, after the subtitle while the view is open.
+    void CountFree()
+    {
+        var deviceState = state;
+        int free = -1;
+        RunOnDevice(hidpp => free = mouse.FreeMacroSpace(hidpp, deviceState, mouse.ReadProfile(hidpp, deviceState)).Count, () =>
+        {
+            if (free >= 0 && macrosView.Visible)
+                SubtitleNote("memory", (free * (deviceState.SectorSize - 2)).ToString("N0", CultureInfo.InvariantCulture) + " bytes free");
+        }, message => { });
+    }
+
+    // The status line's text, for the view, which covers it, to show as it opens.
+    string statusText = "";
+    bool statusWarn;
+
+    // Macros on a button's dropdown: the model's macros, each with its type, as its submenu (or this menu when picked another way, as
+    // the traces do); with none yet, the Onboard macros view opens to make one.
+    ToolStripItem[] MacroItems(int slot)
+    {
+        if (state == null || !state.SavesMacros || current.Buttons == null) return null;
+        var items = new List<ToolStripItem>();
+        foreach (var entry in macroList.Entries())
+        {
+            var body = entry.Body;
+            var steps = Macros.Parse(body);
+            if (steps == null) continue;
+            int number = entry.Number;
+            items.Add(new ToolStripMenuItem(entry.Name == "" ? "(no name)" : entry.Name, null, (s, e) => Assign(slot, MacroBinding(body, slot, number)))
+                { ShortcutKeyDisplayString = Macros.KindName(steps) });
+        }
+        return items.Count == 0 ? null : items.ToArray();
+    }
+
+    void PickMacro(int slot, Control anchor)
+    {
+        if (state == null || !state.SavesMacros || current.Buttons == null) return;
+        var items = MacroItems(slot);
+        if (items == null) { OpenMacros(); return; }
+        ShowMacroMenu(items, anchor);
+    }
 
     void ButtonsEdited()
     {
@@ -1241,6 +1628,7 @@ class MousePage : DevicePage
         ledRelease.Stop();
         ReleaseLogo();
         StopSpy();
+        macrosView.Close();
         base.Hidden();
     }
 
@@ -1499,6 +1887,10 @@ class MousePage : DevicePage
         {
             var previous = state;
             state = read;
+            if (read.SavesMacros) macroList.AddFound(read.Macros);
+            // A read after a save, a profile run or a restore: the room left, and the other profiles' buttons, may have changed.
+            otherProfiles.Clear();
+            if (read.SavesMacros && macrosView.Visible) { CountFree(); ReadOtherProfiles(); }
             powerOn = powerOnRead;
             hostSoftware = software != null && software.Count > 0 ? software : null;
             if (hostSoftware != null) Log.Add(DeviceLabel, "found", "in host mode, run by " + Names(hostSoftware));

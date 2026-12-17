@@ -36,7 +36,7 @@ static class Backups
 
     static string Hex(byte[] bytes) { return bytes == null ? "" : string.Concat(bytes.Select(value => value.ToString("x2"))); }
 
-    static byte[] Bytes(string hex)
+    public static byte[] Bytes(string hex)
     {
         return hex == ""
             ? null

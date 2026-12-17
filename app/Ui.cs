@@ -335,6 +335,11 @@ static class Icons
                         graphics.DrawEllipse(pen, 9, 9, 6, 6);
                     }
                     break;
+                // A chip with three pins each side: the device's memory.
+                case "memory":
+                    using (var path = Ui.Round(new RectangleF(6.5f, 5, 11, 14), 2)) graphics.DrawPath(pen, path);
+                    foreach (var y in new[] { 8.5f, 12, 15.5f }) { graphics.DrawLine(pen, 3.5f, y, 6.5f, y); graphics.DrawLine(pen, 17.5f, y, 20.5f, y); }
+                    break;
                 case "mouse":
                     using (var path = Ui.Round(new RectangleF(6, 3, 12, 18), 6)) graphics.DrawPath(pen, path);
                     graphics.DrawLine(pen, 12, 7, 12, 10);

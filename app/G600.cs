@@ -217,4 +217,27 @@ class G600Mouse : IMouse
     }
     public string Describe(byte[] profile) { return "mode " + (profile[0] - FirstModeReport + 1); }
     public int DefaultStage(byte[] profile) { return DefaultLevelOf(profile); }
+    // No onboard macros on this mouse.
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
+    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
+    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
+    }
+    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
+    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
+    {
+        macros = null;
+        return null;
+    }
+    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        throw new RefusedException("This mouse's other profiles can't be written");
+    }
+    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        return profile;
+    }
 }

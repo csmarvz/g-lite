@@ -38,51 +38,51 @@ open
   8100 fn5  01 01 00 10
   8100 fnB
   8070 fn0
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 right-click DPI stage 800 > Assign DPI Shift
   menu: Assign DPI Shift
-  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 pick DPI stage 800
   8100 fnC  01
-  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 pick DPI stage 800
-  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) DPI=14 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=800 (marked 800) DPI=14 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 slide DPI 20
   2201 fn3  00 04 4C
-  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1100 (marked 1100) DPI=20 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI Shift changes when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1100 (marked 1100) DPI=20 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 pick DPI stage 3200
   8100 fnC  03
-  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 pick DPI stage 3200
-  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 1100) DPI=62 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 1100) DPI=62 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 slide DPI 50
   2201 fn3  00 0A 28
-  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 1100) DPI=50 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2600 (marked 1100) DPI=50 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 pick DPI stage 1100
   8100 fnC  01
   2201 fn3  00 04 4C
-  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 menu More preset actions > Save as new preset…
   menu: Save as new preset… | Rename… (off) | Delete (off)
-  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Save] [Cancel] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 type Stages
-  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Save] [Cancel] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "DPI and DPI Shift change when saved to the mouse" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 press Save
-  = status "Saved the preset Stages" [Report] [Backups] G-Lite preset=Stages [Update (off)] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse]
+  = status "Saved the preset Stages" [Report] [Backups] [Onboard macros] G-Lite preset=Stages [Update (off)] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse]
 pick G-Lite preset –
   8100 fnC  02
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 pick DPI stage 1600
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) DPI=30 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) DPI=30 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 slide DPI 30
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) DPI=30 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 1600) DPI=30 Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 pick DPI stage 400
   8100 fnC
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=400 (marked 1600) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=400 (marked 1600) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert] [Save to mouse]
 pick G-Lite preset Stages
   8100 fnC  01
   2201 fn3  00 04 4C
-  = status "DPI, DPI Shift and buttons change when saved to the mouse" [Report] [Backups] G-Lite preset=Stages [Update (off)] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse]
+  = status "DPI, DPI Shift and buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=Stages [Update (off)] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse]
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -175,5 +175,5 @@ press Save to mouse
   8100 fn5  01 01 00 10
   8100 fnB
   8070 fn0
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=Stages [Update (off)] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=Stages [Update (off)] […] View=Settings DPI stage=1100 (marked 1100) Report rate=1k Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)]
 stages after the save: 400 1100 1600 2600 6400, DPI Shift: stage 1

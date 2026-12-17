@@ -296,18 +296,36 @@ class ButtonRows
     byte[][] bindings;
     // The slot each row shows (Bindings.Order); every slot in turn when null.
     int[] order;
+    // The macros the bindings point to, named (Macros.Read); null when none were read.
+    Dictionary<string, string> macros;
     bool editable;
+    // Macros is offered (the mouse screen) and can be saved on this device.
+    readonly bool offersMacros;
+    bool canMacro;
     string idleHint = "";
     // Recording is a row, Pressed a slot (the button spy's bit).
-    public int Recording = -1, Pressed = -1;
+    public int Pressed = -1;
+    int recordingRow = -1;
+    // A screen that ends the recording itself (a read, a profile switch) lets the key hook go at once.
+    public int Recording
+    {
+        get { return recordingRow; }
+        set { recordingRow = value; if (value < 0) Catch(false); }
+    }
     public event Action<int, byte[]> Assigned;
+    // Macros picked on a row: the screen offers the device's macros for that slot, under the dropdown given.
+    public event Action<int, Control> MacroAsked;
+    // The macros a slot's Macros row opens as its submenu, null for none (then picking Macros raises MacroAsked).
+    public Func<int, ToolStripItem[]> MacroItems;
 
-    public ButtonRows(Control parent, ButtonAction[] actions, Label hint)
+    public ButtonRows(Control parent, ButtonAction[] actions, Label hint, bool offerMacros = false)
     {
         this.parent = parent;
         this.actions = actions;
         Hint = hint;
-        var actionNames = actions.Select(action => action.Name).Concat(new[] { "Keystroke…" }).ToList();
+        offersMacros = offerMacros;
+        var actionNames = actions.Select(action => action.Name).Concat(new[] { "Keystroke…" })
+            .Concat(offerMacros ? new[] { "Macros" } : new string[0]).ToList();
         for (int i = 0; i < Max; i++)
         {
             int row = i, y = i * Ui.RowHeight;
@@ -317,17 +335,79 @@ class ButtonRows
             rowNames[i].Visible = rowDropdowns[i].Visible = false;
             rowDropdowns[i].Items.AddRange(actionNames);
             rowDropdowns[i].Picked += actionIndex => Pick(row, actionIndex);
+            // Macros opens the device's macros as its submenu.
+            rowDropdowns[i].SubItems = actionIndex =>
+                offersMacros && actionIndex == actions.Length + 1 && MacroItems != null && bindings != null ? MacroItems(Slot(row)) : null;
         }
         keyField = Rows.Place(parent, 0, new TextField { Visible = false }, Rows.ControlWidth, Rows.ControlHeight);
         keyField.Box.KeyDown += (s, e) => { e.Handled = e.SuppressKeyPress = true; Recorded(e.KeyData); };
+        keyField.Box.GotFocus += (s, e) => Catch(Recording >= 0);
+        keyField.Box.LostFocus += (s, e) => Catch(false);
+    }
+
+    // While Keystroke waits for keys, a low-level hook takes them before Windows acts on them, as the macro editor's recording does,
+    // so Alt + Tab, Win and Windows' other shortcuts are recorded. Only while the field has the focus; the field's own key events
+    // when the hook couldn't be set.
+    KeyCatcher catcher;
+    // Ctrl, Shift, Alt and Win held so far (the binding's modifier bits), and whether a key was pressed with them.
+    int heldModifiers;
+    bool keyPressed;
+
+    void Catch(bool on)
+    {
+        if (on && catcher == null && parent.IsHandleCreated)
+        {
+            heldModifiers = 0;
+            keyPressed = false;
+            catcher = new KeyCatcher((key, extended) => Post(() => CaughtDown(key)), key => Post(() => CaughtUp(key)));
+        }
+        else if (!on && catcher != null) { catcher.Finish(); catcher = null; }
+    }
+
+    void Post(Action action) { if (parent.IsHandleCreated && !parent.IsDisposed) parent.BeginInvoke(action); }
+
+    void CaughtDown(Keys key)
+    {
+        if (Recording < 0 || keyPressed) return;
+        int bit = StepList.ModifierBit(key);
+        if (bit != 0)
+        {
+            heldModifiers |= bit;
+            keyField.Box.Text = Bindings.Describe(Bindings.Key(heldModifiers, 0)) + " +";
+            return;
+        }
+        if (key == Keys.Escape && heldModifiers == 0) { Catch(false); Recording = -1; Sync(); return; }
+        int usage = Bindings.Usage(key);
+        if (usage == 0) return;
+        keyPressed = true;
+        Assign(Bindings.Key(heldModifiers, usage));
+    }
+
+    // Modifiers let go with no key pressed: the modifiers alone (Win opens Start).
+    void CaughtUp(Keys key)
+    {
+        if (Recording < 0 || keyPressed || (heldModifiers & StepList.ModifierBit(key)) == 0) return;
+        keyPressed = true;
+        Assign(Bindings.Key(heldModifiers, 0));
+    }
+
+    void Assign(byte[] binding)
+    {
+        Catch(false);
+        int row = Recording;
+        Recording = -1;
+        if (Assigned != null) Assigned(Slot(row), binding);
     }
 
     // Null bindings show no rows. hintText is the hint while nothing is being recorded. Names and bindings are by slot.
-    public void Show(string[] buttonNames, byte[][] buttonBindings, bool canEdit, string hintText, int[] slotOrder = null)
+    public void Show(string[] buttonNames, byte[][] buttonBindings, bool canEdit, string hintText, int[] slotOrder = null,
+        Dictionary<string, string> macroNames = null, bool savesMacros = false)
     {
+        canMacro = savesMacros;
         names = buttonNames;
         bindings = buttonBindings;
         order = slotOrder;
+        macros = macroNames;
         editable = canEdit;
         idleHint = hintText;
         Sync();
@@ -350,14 +430,16 @@ class ButtonRows
             rowDropdowns[i].AccessibleName = names[slot];
             int actionIndex = Bindings.Find(actions, bindings[slot]);
             rowDropdowns[i].Index = actionIndex;
-            if (actionIndex < 0) rowDropdowns[i].Text = Bindings.Describe(bindings[slot]);
+            if (actionIndex < 0) rowDropdowns[i].Text = Macros.Describe(bindings[slot], macros);
             rowDropdowns[i].Enabled = editable && Recording < 0;
+            rowDropdowns[i].Off = offersMacros && !canMacro ? new[] { actions.Length + 1 } : new int[0];
         }
         parent.Invalidate(true);
         bool recording = Recording >= 0 && Recording < count;
         keyField.Visible = recording;
         if (recording) keyField.Top = rowDropdowns[Recording].Top;
-        Hint.Text = Recording >= 0 ? "Press the keys, or Esc to cancel." : idleHint;
+        Hint.Text = Recording < 0 ? idleHint
+            : "Press the keys, or Esc to cancel.";
     }
 
     int Slot(int row)
@@ -370,7 +452,13 @@ class ButtonRows
     void Pick(int row, int actionIndex)
     {
         if (bindings == null) return;
-        if (actionIndex >= actions.Length)
+        if (actionIndex > actions.Length)
+        {
+            if (MacroAsked != null) MacroAsked(Slot(row), rowDropdowns[row]);
+            Sync();
+            return;
+        }
+        if (actionIndex == actions.Length)
         {
             Recording = row;
             Sync();
@@ -389,9 +477,7 @@ class ButtonRows
         int usage = Bindings.Usage(key);
         if (usage == 0) return;
         int modifiers = ((keys & Keys.Control) != 0 ? 1 : 0) | ((keys & Keys.Shift) != 0 ? 2 : 0) | ((keys & Keys.Alt) != 0 ? 4 : 0);
-        int row = Recording;
-        Recording = -1;
-        if (Assigned != null) Assigned(Slot(row), Bindings.Key(modifiers, usage));
+        Assign(Bindings.Key(modifiers, usage));
     }
 }
 

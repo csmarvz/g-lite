@@ -26,7 +26,7 @@ abstract class DevicePage : Control, IPage
     readonly Dropdown profiles;
     readonly TextField nameField;
     readonly FlatButton updateButton, moreButton, undoButton, reportButton;
-    FlatButton headerBackupsButton;
+    FlatButton headerBackupsButton, headerMacrosButton;
     readonly Label heading;
     readonly StatusLine status;
     readonly FlatButton actionButton;
@@ -116,6 +116,28 @@ abstract class DevicePage : Control, IPage
             118, 10, 104, 28);
         PlaceHeaderButtons();
         return headerBackupsButton;
+    }
+
+    protected FlatButton MacrosButton(string noun)
+    {
+        headerMacrosButton = Ui.Add(this,
+            new FlatButton { Style = ButtonStyle.Ghost, Icon = "keyboard", Text = "Onboard macros", AccessibleName = "Onboard macros of the " + noun },
+            226, 10, 150, 28);
+        headerMacrosButton.VisibleChanged += (s, e) => PlaceHeaderButtons();
+        PlaceHeaderButtons();
+        return headerMacrosButton;
+    }
+
+    // Macros on a binding's dropdown, picked another way than through its submenu (as the traces do): the macros as a menu.
+    protected void ShowMacroMenu(ToolStripItem[] items, Control anchor)
+    {
+        var menu = new ContextMenuStrip { Renderer = Ui.Menus, Font = Ui.Get(9.75f, Ui.Regular), ShowImageMargin = false };
+        menu.BackColor = Theme.Card;
+        menu.ForeColor = Theme.Text;
+        menu.Items.AddRange(items);
+        menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+        if (Ui.Popped != null) { Ui.Popped(menu); return; }
+        menu.Show(anchor, new Point(0, anchor.Height + (int)(2 * Ui.DpiScale)));
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -308,14 +330,18 @@ abstract class DevicePage : Control, IPage
         }
     }
 
-    // Report and Backups follow the device's name, as far as the page's width lets them.
+    // Report, Backups and Onboard macros follow the device's name, as far as the page's width lets them.
     void PlaceHeaderButtons()
     {
         if (reportButton == null) return;
         int gap = (int)Math.Round(4 * Ui.DpiScale);
-        int width = reportButton.Width + (headerBackupsButton != null ? gap + headerBackupsButton.Width : 0);
+        bool macros = headerMacrosButton != null && headerMacrosButton.Visible;
+        int width = reportButton.Width + (headerBackupsButton != null ? gap + headerBackupsButton.Width : 0)
+            + (macros ? gap + headerMacrosButton.Width : 0);
         reportButton.Left = Math.Min(heading.Right + 3 * gap, Width - 5 * gap - width);
         if (headerBackupsButton != null) headerBackupsButton.Left = reportButton.Right + gap;
+        if (headerMacrosButton != null)
+            headerMacrosButton.Left = (headerBackupsButton != null ? headerBackupsButton.Right : reportButton.Right) + gap;
     }
 
     public static string When(Backups.Entry entry)
@@ -421,7 +447,16 @@ abstract class DevicePage : Control, IPage
 
     void ShowSub()
     {
-        subtitle.Set(found.Subtitle, found.Level, found.BatteryText, "");
+        subtitle.Set(found.Subtitle, found.Level, found.BatteryText, subtitleNote, subtitleIcon);
+    }
+
+    // A note after the subtitle, with its icon: the Onboard macros view's bytes free on the device.
+    string subtitleNote = "", subtitleIcon;
+    protected void SubtitleNote(string icon, string text)
+    {
+        subtitleIcon = icon;
+        subtitleNote = text ?? "";
+        ShowSub();
     }
 
     static int ActionWidth(string action, bool primary)
@@ -429,8 +464,21 @@ abstract class DevicePage : Control, IPage
         return TextRenderer.MeasureText(action, Ui.Get(9.75f, primary ? Ui.Semibold : Ui.Regular)).Width + (int)(28 * Ui.DpiScale);
     }
 
+    // Each status shown, for a view that covers the status line (the mouse screen's Onboard macros).
+    public event Action<string, bool> StatusShown;
+
+    // The last status asked for, as KeepStatus shows it again.
+    string askedText = "", askedAction;
+    bool askedWarn;
+    Action askedClick;
+
     public void ShowStatus(string text, bool warn = false, Action click = null, string action = null)
     {
+        askedText = text;
+        askedWarn = warn;
+        askedClick = click;
+        askedAction = action;
+        if (StatusShown != null) StatusShown(text, warn);
         ShowSets();
         int footerLeft = FooterPicker != null && FooterPickerShown ? FooterPicker.Left : undoButton.Left;
         // With too little room left for the text beside a button, the text itself takes the click and names the action.
@@ -450,6 +498,15 @@ abstract class DevicePage : Control, IPage
         int right = footerLeft - (int)(8 * Ui.DpiScale);
         actionButton.Bounds = new Rectangle(right - width, actionButton.Top, width, actionButton.Height);
         status.Width = actionButton.Left - status.Left - (int)(12 * Ui.DpiScale);
+    }
+
+    // The status shown now, to show again after a passing one, with its action and its error dot.
+    protected Action KeepStatus()
+    {
+        string text = askedText, action = askedAction;
+        bool warn = askedWarn, error = status.Error;
+        var click = askedClick;
+        return () => { ShowStatus(text, warn, click, action); if (error) status.Error = true; };
     }
 
     protected void ShowError(string text)
@@ -697,7 +754,7 @@ abstract class DevicePage : Control, IPage
             && button.Style == ButtonStyle.Primary && button.Visible && button.Top >= actionButton.Top - 4);
     }
 
-    void ShowSets()
+    protected void ShowSets()
     {
         profiles.Visible = !naming;
         nameField.Visible = naming;

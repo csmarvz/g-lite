@@ -27,6 +27,10 @@ class KeyboardKinds
     // The G keys come from a layout seen in one report (the G915 TKL's F1-F12) or inferred (the G915's G1-G5, as the G815's), so
     // they're shown only when 0x8100 counts exactly them and M1-M3, and the view says it's experimental.
     public bool GKeysExperimental;
+    // The G keys take macros made in G-Lite (docs/macros-plan.md, step 5): the G815, whose macros G HUB placed as a mouse's, tried on a
+    // real one (2026-12-15); the G915, its profiles laid out the same, experimental (said in the README and on the site). Not yet the
+    // G915 TKL: its entries 2 bytes apart need a report first.
+    public bool SavesMacros;
     // Whether the Game view can set the Game mode key's list of keys: through 0x4522, tried on the G815, and experimental on the G915s,
     // which have 0x4522 but where OpenGHub saw it change nothing; through 0x4523 (GameModeKeys.Bitmap), tried on the G515, and
     // experimental on the G915 X and the G512 X 75, whose reports list the same 0x4523 and 0x1B10 versions.
@@ -104,12 +108,12 @@ class KeyboardKinds
         G915 = new KeyboardKinds
         {
             Keys = KeyLayout.Load("g915.json"), Prefix = "profile.g915.", Profile = true, GameMode = GameModeSupport.Experimental,
-            GKeys = new[] { "G1", "G2", "G3", "G4", "G5" }, GKeysExperimental = true
+            GKeys = new[] { "G1", "G2", "G3", "G4", "G5" }, GKeysExperimental = true, SavesMacros = true
         },
         G815 = new KeyboardKinds { Keys = KeyLayout.Load("g815.json"), Prefix = "profile.g815.", Profile = true, NoIdleTimes = true,
             ReloadThroughHostMode = true, BrightnessLevels = new[] { 0, 12, 25, 50, 100 },
             GKeys = new[] { "G1", "G2", "G3", "G4", "G5" }, GameMode = GameModeSupport.Tested, VerticalWave = true,
-            Intensity = true },
+            Intensity = true, SavesMacros = true },
         G512X = new KeyboardKinds
         {
             Keys = KeyLayout.Load("g512-x-75.json"), Prefix = "profile.g512x.", Bar = Enumerable.Range(0xA0, 33).ToArray(),

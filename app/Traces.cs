@@ -150,6 +150,49 @@ class Script : IDisposable
         Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
     }
 
+    // A dropdown's item that opens a menu (Macros, picked as the traces pick, without its submenu), then an item of the menu.
+    public void PickInMenu(string name, string item, string menuItem)
+    {
+        Do("pick " + name + " " + item + " > " + menuItem, () =>
+        {
+            var drop = Find<Dropdown>(name);
+            PickInMenu(name + " " + item, menuItem, () => drop.Pick(Index(drop.Items, item, name)));
+        });
+    }
+
+    // Keys pressed and let go on a control, each down then up, as Windows sends them to the control with the focus.
+    public void PressKeys(string name, string what, params Keys[] keys)
+    {
+        Do("keys " + what, () =>
+        {
+            var control = Find<Control>(name);
+            foreach (var key in keys)
+                foreach (var handler in new[] { "OnKeyDown", "OnKeyUp" })
+                    control.GetType().GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(control, new object[] { new KeyEventArgs(key) });
+        });
+    }
+
+    // Keys as a person types them, which Record hears: each key's modifiers down first, the key down and up, then the modifiers up.
+    public void TypeKeys(string name, string what, params Keys[] keys)
+    {
+        Do("type keys " + what, () =>
+        {
+            var control = Find<Control>(name);
+            Action<string, Keys> send = (handler, key) => control.GetType().GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(control, new object[] { new KeyEventArgs(key) });
+            foreach (var key in keys)
+            {
+                var modifiers = new[] { Keys.Control, Keys.Shift, Keys.Alt }.Where(modifier => (key & modifier) != 0).ToList();
+                var modifierKeys = modifiers.Select(modifier => modifier == Keys.Control ? Keys.ControlKey : modifier == Keys.Shift ? Keys.ShiftKey : Keys.Menu).ToList();
+                for (int i = 0; i < modifiers.Count; i++) send("OnKeyDown", modifierKeys[i] | key & Keys.Modifiers);
+                send("OnKeyDown", key);
+                send("OnKeyUp", key);
+                for (int i = modifiers.Count - 1; i >= 0; i--) send("OnKeyUp", modifierKeys[i]);
+            }
+        });
+    }
+
     // A right click on a picker's segment, then an item of its menu.
     public void RightClick(string name, string segment, string item)
     {
@@ -325,6 +368,8 @@ static class Traces
         KeyboardPage.TestDynamicLighting = 0;
         Settings.Location = Path.GetTempFileName();
         Settings.Init();
+        MacroList.Location = Path.GetTempFileName();
+        KeyCatcher.Off = true;
         Backups.Root = Path.Combine(Path.GetTempPath(), "glite-traces-" + Guid.NewGuid().ToString("N"));
         Log.File = Path.GetTempFileName();
         WindowHelpers.TestIdle = 0;
@@ -1965,6 +2010,96 @@ static class Traces
         }
     }
 
+    // A macro made on a G Pro Wireless whose wheel click holds G HUB's (a tap of A in sector 6): in Onboard macros, New and three keys
+    // recorded (Shift + S folded into one key step), then picked with Macros on both left side buttons, saved once to sector 7, the first free one, before the profile
+    // that points to it.
+    static string ProWirelessMacro()
+    {
+        var device = FakeMouse.ProWireless();
+        var found = new FoundDevice
+        {
+            Key = "trace|gpromacro", Name = "G Pro Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
+            WirelessId = 0x4079, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 }
+        };
+        MousePage page = null;
+        using (var script = Begin(() => page = (MousePage)DeviceTable.For(found).Make(found, device)))
+        {
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "A, Shift+S, D", Keys.A, Keys.Shift | Keys.S, Keys.D);
+            script.Press("Stop");
+            script.Press("Onboard macros");
+            script.Pick("View", "Bindings");
+            foreach (var button in new[] { "Left side, back", "Left side, front" }) script.PickInMenu(button, "Macros", "Macro 2");
+            script.Press("Save to P1");
+            script.Do("check both buttons point to one macro in sector 7", () =>
+            {
+                if (!device.Sectors[1].Skip(0x2C).Take(8).SequenceEqual(FakeHidpp.Hex("0007000000070000")))
+                    throw new InvalidOperationException("the buttons hold " + BitConverter.ToString(device.Sectors[1].Skip(0x2C).Take(8).ToArray()));
+            });
+            return script.Text;
+        }
+    }
+
+    // A macro on the G815: in Onboard macros, New and two keys recorded, then picked with Macros on G5 in M2 and saved to the first
+    // free sector before M2. From M1 the view reads M2 in the background, and Unbind writes M2 in place, not run (no fn 3), G5 back
+    // to its factory key.
+    static string G815Macro()
+    {
+        return KeyboardMacro(new FoundDevice
+        {
+            Key = "trace|g815macro", Name = "G815 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8100 }
+        }, new FakeG915());
+    }
+
+    // The same on a full-size G915 (experimental), which has the G815's G1 to G5 and M1 to M3: 8 button slots.
+    static string G915Macro()
+    {
+        return KeyboardMacro(new FoundDevice
+        {
+            Key = "trace|g915macro", Name = "G915 LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard", Link = "LIGHTSPEED",
+            Index = 1, WirelessId = 0x407C, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x8040, 0x8071, 0x8081, 0x8100 }
+        }, new FakeG915 { ButtonSlots = 8 });
+    }
+
+    static string KeyboardMacro(FoundDevice found, FakeG915 keyboard)
+    {
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "A, B", Keys.A, Keys.B);
+            script.Press("Stop");
+            script.Press("Onboard macros");
+            script.Pick("Onboard profile", "M2");
+            script.Pick("View", "Bindings");
+            script.PickInMenu("G5", "Macros", "Macro 1");
+            script.Press("Save to M2");
+            byte[] pointer = null;
+            script.Do("check G5 in M2 points to the macro, in a free sector", () =>
+            {
+                pointer = keyboard.Sectors[2].Skip(0x30).Take(4).ToArray();
+                byte[] sector;
+                if (pointer[0] != 0 || pointer[1] < 4 || !keyboard.Sectors.TryGetValue(pointer[1], out sector) || !MouseProtocol.Valid(sector))
+                    throw new InvalidOperationException("G5 in M2 holds " + BitConverter.ToString(pointer));
+            });
+            script.Pick("Onboard profile", "M1");
+            script.Press("Onboard macros");
+            script.Press("Unbind the macro from its buttons");
+            script.Press("Unbind the macro");
+            script.Do("check G5 in M2 is its factory key again, M1 still running", () =>
+            {
+                var unbound = keyboard.Sectors[2].Skip(0x30).Take(4).ToArray();
+                if (!unbound.SequenceEqual(keyboard.Sectors[0x102].Skip(0x30).Take(4)) || !MouseProtocol.Valid(keyboard.Sectors[2]) || keyboard.Running != 1)
+                    throw new InvalidOperationException("G5 in M2 holds " + BitConverter.ToString(unbound) + ", profile " + keyboard.Running + " runs");
+            });
+            return script.Text;
+        }
+    }
+
     // A G Pro Wireless G HUB left in host mode: while G HUB runs, the screen says so and its Stop G HUB stops it, then the mouse is
     // switched back to its onboard profiles; G HUB taking it again before a save leaves the profile unwritten and the edit kept,
     // saved once Settings stopped G HUB; once G HUB is gone, opening the screen switches it back.
@@ -2518,6 +2653,8 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g515game", G515Game);
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
+        yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);
+        yield return new KeyValuePair<string, Func<string>>("g915macro", G915Macro);
         yield return new KeyValuePair<string, Func<string>>("g915game", G915Game);
         yield return new KeyValuePair<string, Func<string>>("g915keys", G915Keys);
         yield return new KeyValuePair<string, Func<string>>("g915xgame", G915XGame);
@@ -2546,6 +2683,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("superstrike", Superstrike);
         yield return new KeyValuePair<string, Func<string>>("g502core", ProteusCore);
         yield return new KeyValuePair<string, Func<string>>("gproslots", ProWirelessSlots);
+        yield return new KeyValuePair<string, Func<string>>("gpromacro", ProWirelessMacro);
         yield return new KeyValuePair<string, Func<string>>("gprohost", ProWirelessHost);
         yield return new KeyValuePair<string, Func<string>>("g600", G600);
         yield return new KeyValuePair<string, Func<string>>("g300", G300);
@@ -2583,6 +2721,7 @@ static class Traces
     static void DeleteTestFiles()
     {
         try { File.Delete(Settings.Location); } catch (Exception) { }
+        try { File.Delete(MacroList.Location); } catch (Exception) { }
         try { File.Delete(Log.File); } catch (Exception) { }
         try { if (Directory.Exists(Backups.Root)) Directory.Delete(Backups.Root, true); } catch (Exception) { }
     }

@@ -45,17 +45,17 @@ open
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Matches the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)] Startup effect=on
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Cycle Brightness=100 Speed=63 [Revert (off)] [Save to mouse (off)] Startup effect=on
 pick Effect Static
   8071 fn5  01 03 05
   8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
   8071 fn1  01 01 FF FF FF 02 00 00 00 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Static <Color FFFFFF> Brightness=100 Speed=63 (off) [Revert] [Save to mouse] Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Static <Color FFFFFF> Brightness=100 Speed=63 (off) [Revert] [Save to mouse] Startup effect=on
 press Color FF2020
   8071 fn5  01 03 05
   8071 fn1  00 01 FF 20 20 02 00 00 00 00 00 00 01
   8071 fn1  01 01 FF 20 20 02 00 00 00 00 00 00 01
-  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Static <Color FF2020> Brightness=100 Speed=63 (off) [Revert] [Save to mouse] Startup effect=on
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Static <Color FF2020> Brightness=100 Speed=63 (off) [Revert] [Save to mouse] Startup effect=on
 press Save to mouse
   8100 fn2
   8100 fn5  00 01
@@ -155,5 +155,5 @@ press Save to mouse
   8071 fn0  FF FF
   8071 fn3  00 00 01
   8071 fn5  01
-  = status "Saved to the mouse" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Static <Color FF2020> Brightness=100 Speed=63 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=6400 (marked 1600) Report rate=1k Invert scrolling=off Effect=Static <Color FF2020> Brightness=100 Speed=63 (off) [Revert (off)] [Save to mouse (off)] Startup effect=on
 records 01 FF 20 20 02 00 00 00 00 00 00, 01 FF 20 20 02 00 00 00 00 00 00, 01 7F 10 10 02 00 00 00 00 00 00, 01 7F 10 10 02 00 00 00 00 00 00, profile valid

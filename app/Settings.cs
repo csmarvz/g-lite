@@ -88,6 +88,8 @@ static class Settings
 
     public static IEnumerable<string> Keys() { return Read().Keys; }
 
+    public static Dictionary<string, string> All() { return Read(); }
+
     public static void Remove(string key)
     {
         var settings = Read();

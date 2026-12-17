@@ -502,6 +502,9 @@ class FakeG915 : Hidpp
         Sectors[0] = directory;
         Sectors[2] = Recolored(Sectors[1], "01FF0000");
         Sectors[3] = Recolored(Sectors[1], "010000FF");
+        // Each profile's factory copy, as Unbind reads for M2 and M3.
+        Sectors[0x102] = (byte[])Sectors[0x101].Clone();
+        Sectors[0x103] = (byte[])Sectors[0x101].Clone();
     }
 
     static byte[] Recolored(byte[] profile, string record)
@@ -1160,6 +1163,14 @@ class FakeMouse : Hidpp
         for (int sector = 2; sector <= 5; sector++)
             mouse.Sectors[sector] = FakeHidpp.Hex("010100900120034006800C0019FFFFFFFF000100FFFFFFFFFFFFFFFFFFFFFFFF8001000180010002800100048001000880010010900500008001000880010010FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF8001000180010002800100048001000880010010900500008001000880010010FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF0300000000001F400000000300000000001F40000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAE6E");
         mouse.Sectors[0x0101] = FakeHidpp.Hex("010100900120034006800C0019FFFFFFFF00FFFFFFFFFFFFFFFFFFFFFFFFFFFF8001000180010002800100048001000880010010900500008001000880010010FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF0300000000001F400000000300000000001F40000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF");
+        // The macro G HUB saved on the wheel click, a tap of A, with the copy it makes for the G-shift layer at 0x0A
+        // (docs/reports/gprowireless-4079-20261211-1604.txt).
+        FakeHidpp.Hex("00060000").CopyTo(mouse.Sectors[0x0001], 0x28);
+        MouseProtocol.WriteChecksum(mouse.Sectors[0x0001]);
+        mouse.Sectors[0x0006] = FakeHidpp.Hex("430004400032440004FF430004400032440004FF").Concat(Enumerable.Repeat((byte)0xFF, 235)).ToArray();
+        MouseProtocol.WriteChecksum(mouse.Sectors[0x0006]);
+        // The other sectors of its 16 unused, all FF.
+        for (int sector = 7; sector < 16; sector++) mouse.Sectors[sector] = Enumerable.Repeat((byte)0xFF, 255).ToArray();
         return mouse;
     }
 
@@ -1264,6 +1275,7 @@ class FakeMouse : Hidpp
             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" +
             "183FE1FFFEABFD1B586400000000000000000000000019FEABFD0000000FA06400000000000000000000000000FFFF");
         foreach (var sector in new[] { 0x0003, 0x0004, 0x0005 }) mouse.Sectors[sector] = (byte[])mouse.Sectors[0x0002].Clone();
+        Unused(mouse, 6);
         return mouse;
     }
 
@@ -1299,7 +1311,14 @@ class FakeMouse : Hidpp
         MouseProtocol.WriteChecksum(profile);
         mouse.Sectors[0x0001] = profile;
         mouse.Sectors[0x0101] = (byte[])profile.Clone();
+        Unused(mouse, 2);
         return mouse;
+    }
+
+    // The sectors from first to 000F, all FF, as a G305 X SUPERLIGHT reads its unused ones (docs/reports/g305xsuperlight-40bb.txt).
+    static void Unused(FakeMouse mouse, int first)
+    {
+        for (int sector = first; sector <= 0x0F; sector++) mouse.Sectors[sector] = Enumerable.Repeat((byte)0xFF, 255).ToArray();
     }
 
     int[] Stages
@@ -1555,6 +1574,9 @@ class FakeG9x : Hidpp
             + "0700000705008F0000814000818000830400830800" + "8F0000");
         mouse.Pages[4] = Page("0000FF008222118422128822220012220012210121A202810100810200810400"
             + "070A00070F008F0000814000818000830400830800" + "8F0000");
+        // Its macros page, read from it: Ctrl+0x31 and Ctrl+0x34 held, Ctrl and the wheel down, then up, repeated while held.
+        mouse.Pages[7] = Page("2201203101230121 31FF2201203401213423 01FF220124FFA18002 2301FF22012401A1 80022301FF".Replace(" ", ""));
+        for (int number = 8; number <= 16; number++) mouse.Pages[number] = Enumerable.Repeat((byte)0xFF, 512).ToArray();
         return mouse;
     }
 

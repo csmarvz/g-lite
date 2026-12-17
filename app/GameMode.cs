@@ -338,16 +338,22 @@ sealed class KeyCatcher : IDisposable
     // hook still calling it (G-Lite ended, 0xC000041D).
     static readonly HashSet<KeyCatcher> Hooked = new HashSet<KeyCatcher>();
     readonly Action<Keys, bool> pressed;
+    readonly Action<Keys> released;
     readonly HashSet<int> held = new HashSet<int>();
     IntPtr hook;
     bool finishing;
 
-    // pressed runs inside the hook, which must return quickly: callers post their work.
-    public KeyCatcher(Action<Keys, bool> keyPressed)
+    // Off in the self-test: the traces type their own keys, and a hook would take the keys typed on the real keyboard meanwhile.
+    public static bool Off;
+
+    // pressed (each key down once, and whether it's extended) and released (its up, optional) run inside the hook, which must return
+    // quickly: callers post their work.
+    public KeyCatcher(Action<Keys, bool> keyPressed, Action<Keys> keyReleased = null)
     {
         pressed = keyPressed;
+        released = keyReleased;
         callback = OnKey;
-        hook = SetWindowsHookEx(KeyboardLowLevel, callback, GetModuleHandle(null), 0);
+        hook = Off ? IntPtr.Zero : SetWindowsHookEx(KeyboardLowLevel, callback, GetModuleHandle(null), 0);
         if (hook != IntPtr.Zero) Hooked.Add(this);
     }
 
@@ -357,7 +363,7 @@ sealed class KeyCatcher : IDisposable
         try { return Handle(code, message, data); }
         catch (Exception ex)
         {
-            Log.Add("", "error", "Game mode key: " + ex.Message);
+            Log.Add("", "error", "Catching keys: " + ex.Message);
             Dispose();
             return CallNextHookEx(IntPtr.Zero, code, message, data);
         }
@@ -376,17 +382,21 @@ sealed class KeyCatcher : IDisposable
         }
         else
         {
-            held.Remove(info.VirtualKey);
+            if (held.Remove(info.VirtualKey) && released != null && !finishing) released((Keys)info.VirtualKey);
             if (finishing && held.Count == 0) Dispose();
         }
         return (IntPtr)1;
     }
 
-    // Ends once no key is held.
+    // Ends once no key is held, or after a second at most: an up the hook never sees (Ctrl + Alt + Del's, taken by the secure desktop)
+    // would leave it swallowing every key.
     public void Finish()
     {
         finishing = true;
-        if (held.Count == 0) Dispose();
+        if (held.Count == 0) { Dispose(); return; }
+        var limit = new Timer { Interval = 1000 };
+        limit.Tick += (s, e) => { limit.Dispose(); Dispose(); };
+        limit.Start();
     }
 
     public void Dispose()
@@ -402,16 +412,19 @@ sealed class KeyCatcher : IDisposable
 // no focus (labels, the picture, blank space), so the field wouldn't lose it.
 sealed class ClickOutside : IMessageFilter
 {
-    readonly Control field;
+    readonly Control[] fields;
     readonly Action clicked;
 
-    public ClickOutside(Control watchedField, Action onClick) { field = watchedField; clicked = onClick; }
+    public ClickOutside(Action onClick, params Control[] watchedFields) { fields = watchedFields; clicked = onClick; }
 
     public bool PreFilterMessage(ref Message message)
     {
         // Left, right and middle button down, in a window's client area or its frame.
         bool press = message.Msg == 0x201 || message.Msg == 0x204 || message.Msg == 0x207 || message.Msg == 0xA1 || message.Msg == 0xA4;
-        if (press && !field.IsDisposed && message.HWnd != field.Handle) clicked();
+        if (!press || fields.Any(field => field.IsDisposed)) return false;
+        for (var control = Control.FromHandle(message.HWnd); control != null; control = control.Parent)
+            if (fields.Contains(control)) return false;
+        clicked();
         return false;
     }
 }
@@ -599,7 +612,7 @@ sealed class GameModeSection
         keyField.Box.Text = "";
         keyField.Box.Focus();
         catcher = new KeyCatcher((key, extended) => page.BeginInvoke((Action)(() => KeyPressed(key, extended))));
-        clicks = new ClickOutside(keyField.Box, () => page.BeginInvoke((Action)(() => { if (recording) Record(false); })));
+        clicks = new ClickOutside(() => page.BeginInvoke((Action)(() => { if (recording) Record(false); })), keyField.Box);
         Application.AddMessageFilter(clicks);
         watchedForm = page.FindForm();
         if (watchedForm != null) watchedForm.Deactivate += WindowLeft;

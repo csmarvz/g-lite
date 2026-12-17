@@ -68,6 +68,9 @@ class MouseSettings
     public byte[][] Buttons;
     // The SUPERSTRIKE's left and right click, as MouseProtocol.State.AnalogButtons; null on other mice. Not in presets.
     public byte[][] AnalogButtons;
+    // A preset's macros by button slot: their steps, so applying it binds the same macro wherever the mouse holds it now; null in
+    // a preset without them (docs/macros-plan.md, "In presets").
+    public Dictionary<int, byte[]> MacroSteps;
 
     public MouseSettings Clone()
     {
@@ -88,16 +91,28 @@ class MouseSettings
 
     // Each LED's colours (MouseLight.Leds) after the buttons, then the stages' DPIs, the picked stage, the DPI shift stage and the
     // DPI shift's DPI; a field left empty when there's none, and left out at the end, so older text stays the same.
-    public string ToText()
+    // Then each macro button's slot and steps (macroSteps gives them, null for another binding), as <slot>:<steps> apart by
+    // spaces. A new macro's slot holds the saved binding in the buttons (00000000 without one): an older G-Lite reads only the
+    // buttons, and 00000000 would point it to sector 0.
+    public string ToText() { return ToText(null, null); }
+
+    public string ToText(Func<byte[], byte[]> macroSteps, byte[][] saved)
     {
         var light = Light ?? new MouseLight();
         var fields = new List<string> { string.Join(",", Dpi, light.Effect, light.Color.ToString("X6"), light.Period, light.Bright, Rate) };
-        fields.Add(Buttons == null ? "" : string.Concat(Buttons.Select(binding => BitConverter.ToString(binding).Replace("-", ""))));
+        fields.Add(Buttons == null ? ""
+            : string.Concat(Buttons.Select((binding, slot) => !Macros.IsNew(binding) ? Macros.Key(binding)
+                : saved != null && slot < saved.Length && saved[slot] != null && saved[slot].Length == 4 ? Macros.Key(saved[slot])
+                : "00000000")));
         fields.Add(light.Leds == null ? "" : MouseLight.LedsText(light.Leds));
         fields.Add(StageDpis == null ? "" : string.Join(" ", StageDpis));
         fields.Add(StageDpis == null ? "" : Stage.ToString());
         fields.Add(ShiftStage < 0 ? "" : ShiftStage.ToString());
         fields.Add(ShiftDpi < 0 ? "" : ShiftDpi.ToString());
+        var steps = Buttons == null || macroSteps == null ? new string[0]
+            : Enumerable.Range(0, Buttons.Length).Where(i => macroSteps(Buttons[i]) != null)
+                .Select(i => i + ":" + Macros.Key(macroSteps(Buttons[i]))).ToArray();
+        fields.Add(string.Join(" ", steps));
         while (fields.Count > 1 && fields[fields.Count - 1] == "") fields.RemoveAt(fields.Count - 1);
         return string.Join(",", fields);
     }
@@ -125,6 +140,9 @@ class MouseSettings
             Stage = parts.Length > 9 && parts[9].Length > 0 ? int.Parse(parts[9]) : -1,
             ShiftStage = parts.Length > 10 && parts[10].Length > 0 ? int.Parse(parts[10]) : -1,
             ShiftDpi = parts.Length > 11 && parts[11].Length > 0 ? int.Parse(parts[11]) : -1,
+            MacroSteps = parts.Length > 12 && parts[12].Length > 0
+                ? parts[12].Split(' ').Select(entry => entry.Split(':')).ToDictionary(entry => int.Parse(entry[0]), entry => Backups.Bytes(entry[1]))
+                : null,
         };
     }
 }
@@ -148,6 +166,28 @@ interface IMouse
     void Restore(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] data);
     string Describe(byte[] profile);
     int DefaultStage(byte[] profile);
+    // The bindings Unbind gives back (the factory profile's, or what the mouse's software makes a profile with); null when none.
+    // sector: the profile they're for, the running one or another.
+    byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector);
+    // Where new macros can go (sectors or pages), each taking a sector's size less its CRC, and their placing before a save: the
+    // new macros in buttons (Macros.IsNew) written, each sector or page backed up first by backup, and pointers put in their place.
+    List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now);
+    void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup);
+    // The sectors or pages the profile's macros use, under Macros.BackupKey, for its backup; empty on a mouse G-Lite saves no
+    // macros to.
+    Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile);
+    // A backup's profile to restore, with the macros the device no longer holds placed again (each sector or page backed up first by
+    // backup) and pointed to; backupSector gives the backup's sectors or pages.
+    byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup);
+    // Another profile's buttons (sector: its sector or page), read without running it, and the macros they point to by Macros.Key;
+    // null on a mouse whose other profiles aren't read, or one that doesn't check.
+    byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros);
+    // Writes another profile than the one running, read again: each button that changed from before to after, and still holds
+    // before, takes after. Backed up first by backup (under its sector, with its macros' sectors); nothing written when no button
+    // changes. The mouse keeps running its profile. Refused where not supported.
+    void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
+        Action<Dictionary<string, byte[]>> backup);
 }
 
 class HidppMouse : IMouse
@@ -268,4 +308,48 @@ class HidppMouse : IMouse
     }
     public string Describe(byte[] profile) { return Wide ? MouseProtocol.DescribeWide(profile) : MouseProtocol.Describe(profile); }
     public int DefaultStage(byte[] profile) { return profile[Wide ? MouseProtocol.WideDefaultStageAt : MouseProtocol.DefaultStageAt]; }
+    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector)
+    {
+        return HasFactory ? MouseProtocol.FactoryButtons(hidpp, state, count, sector) : null;
+    }
+    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return MouseProtocol.FreeSectors(hidpp, state, now); }
+    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
+    {
+        MouseProtocol.PlaceMacros(hidpp, state, now, buttons, backup);
+    }
+    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile)
+    {
+        return state.SavesMacros ? MouseProtocol.MacroBackup(hidpp, profile, state.SectorSize, Wide) : new Dictionary<string, byte[]>();
+    }
+    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
+    {
+        macros = null;
+        if (!state.SavesMacros) return null;
+        var profile = MouseProtocol.ReadSector(hidpp, sector, state.SectorSize);
+        if (!MouseProtocol.Valid(profile)) return null;
+        var buttons = MouseProtocol.ProfileButtons(profile, state.ButtonCount, Wide);
+        macros = Macros.Read(hidpp, buttons, state.SectorSize);
+        return buttons;
+    }
+    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        var profile = MouseProtocol.ReadSector(hidpp, sector, state.SectorSize);
+        var buttons = MouseProtocol.ProfileButtons(profile, state.ButtonCount, Wide);
+        bool changed = false;
+        for (int i = 0; i < buttons.Length && i < before.Length && i < after.Length; i++)
+            if (!before[i].SequenceEqual(after[i]) && buttons[i].SequenceEqual(before[i])) { buttons[i] = after[i]; changed = true; }
+        if (!changed) return;
+        var data = MacroBackup(hidpp, state, profile);
+        data[sector.ToString("X4")] = profile;
+        backup(data);
+        MouseProtocol.SaveProfileButtons(hidpp, state, sector, profile, buttons, Wide);
+    }
+    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
+        Action<Dictionary<string, byte[]>> backup)
+    {
+        if (!state.SavesMacros) return profile;
+        return MouseProtocol.WithMacros(hidpp, profile, Wide, state.SectorSize, backupSector,
+            kept => MouseProtocol.FreeSectors(hidpp, state, now, kept), backup);
+    }
 }

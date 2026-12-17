@@ -36,6 +36,19 @@ class MenuRenderer : ToolStripProfessionalRenderer
         if (choice != null) choice.DrawBadge(e.Graphics);
     }
 
+    // A Dropdown row's submenu arrow (Macros): a chevron at the row's right end, in the text's colour; the default one sits where
+    // the row ended before it was widened to the menu.
+    protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+    {
+        var choice = e.Item as DropdownItem;
+        if (choice == null) { base.OnRenderArrow(e); return; }
+        float scale = choice.Owner != null ? choice.Owner.DeviceDpi / 96f : 1, size = 4 * scale, x = choice.Width - 14 * scale;
+        float y = choice.Height / 2f;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var pen = new Pen(choice.Current ? Theme.OnAccent : Theme.Text, 1.4f * scale))
+            e.Graphics.DrawLines(pen, new[] { new PointF(x - size / 2, y - size), new PointF(x + size / 2, y), new PointF(x - size / 2, y + size) });
+    }
+
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
         var choice = e.Item as DropdownItem;

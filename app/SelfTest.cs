@@ -660,6 +660,7 @@ static class SelfTest
             && Updater.TagFrom("https://github.com/csmarvz/g-lite/releases") == null, "latest tag read from the redirect");
         Settings.Location = System.IO.Path.GetTempFileName();
         Settings.Init();
+        MacroList.Location = System.IO.Path.GetTempFileName();
         Check(Settings.Get("check-updates") == "1" && Settings.Get("skip-version") == "", "settings file starts with the defaults");
         Settings.Set("skip-version", "0.0.3-alpha");
         Check(Settings.Get("skip-version") == "0.0.3-alpha"
@@ -764,6 +765,176 @@ static class SelfTest
             && Bindings.Describe(Hex("80020062")) == "Keypad 0" && Bindings.Usage(System.Windows.Forms.Keys.NumPad6) == 0x5E
             && Bindings.Usage(System.Windows.Forms.Keys.Subtract) == 0x56 && Bindings.Usage(System.Windows.Forms.Keys.NumPad0) == 0x62,
             "keypad keys are named and recorded (a G604's G HUB profile binds them, docs/reports/g604-4085.txt)");
+        // Macro sectors of 255 bytes, FF after the steps given (their CRC isn't read).
+        Func<string, byte[]> macroSector = steps => Hex(steps).Concat(Enumerable.Repeat((byte)0xFF, 255)).Take(255).ToArray();
+        var macroSectors = new Dictionary<int, byte[]>
+        {
+            // The G Pro Wireless's, as G HUB saved a tap of A on the wheel click (docs/reports/gprowireless-4079-20261211-1604.txt).
+            { 6, macroSector("430004400032440004FF430004400032440004FF") },
+            // The G815's asd (docs/G815-G915.md), its last key after a jump to sector 5.
+            { 4, macroSector("430004400032440004400032430016400032440016400032600005000A") },
+            { 5, macroSector("FFFFFFFFFFFFFFFFFFFF430007400032440007FF") },
+            // PeriHub's steps (docs/macros-plan.md): a key held until released, a click repeated while held, Shift with Mute and the
+            // wheel, a repeat; then broken ones: no end before the CRC, a jump to itself, an unknown step.
+            { 7, macroSector("43000401440004FF" + "024100014000324200" + "01FF" + "43020045" + "00E2" + "2002FF" + "0343001CFF") },
+            { 8, Enumerable.Repeat((byte)0x43, 255).ToArray() },
+            { 9, Hex("43000460000900000000").Concat(Enumerable.Repeat((byte)0x00, 245)).ToArray() },
+            { 10, macroSector("430004800000FF") },
+        };
+        Func<int, int, string> macroText = (sector, offset) =>
+        {
+            var steps = Macros.Steps(at => macroSectors[at], sector, offset);
+            return steps == null ? null : Macros.Describe(steps);
+        };
+        Check(macroText(6, 0) == "A" && macroText(6, 0x0A) == "A" && macroText(4, 0) == "A, S, D"
+            && macroText(7, 0) == "A, held until released" && macroText(7, 8) == "Left click (repeats while held)"
+            && macroText(7, 0x13) == "Shift, Mute, Scroll up ×2" && macroText(7, 0x1C) == "Y (repeats until the profile changes)"
+            && macroText(8, 0) == null && macroText(9, 0) == null && macroText(10, 0) == null
+            && Macros.Describe(Hex("00060000"), new Dictionary<string, string> { { "00060000", "Macro: A" } }) == "Macro: A"
+            && Macros.Describe(Hex("00060000"), null) == "Macro",
+            "macros (format 1) are followed through jumps and named by what they press, and broken ones read as null");
+        // A tap of A as G HUB saved it on a G Pro Wireless, then a save of a new macro there: sector 6 holds G HUB's, so the first free
+        // one is 7; the same macro on two buttons written once; the backup taken before the write.
+        var tapA = Macros.Taps(new[] { new byte[] { 0x00, 0x04 } });
+        var proWireless = FakeMouse.ProWireless();
+        var proState = MouseProtocol.Read(proWireless);
+        var proButtons = Bindings.Copy(proState.Buttons);
+        var asd = Macros.Taps(new[] { new byte[] { 0x00, 0x04 }, new byte[] { 0x02, 0x16 }, new byte[] { 0x00, 0x07 } });
+        proButtons[3] = asd;
+        proButtons[4] = (byte[])asd.Clone();
+        var free = MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]);
+        Dictionary<string, byte[]> macroBackup = null;
+        MouseProtocol.PlaceMacros(proWireless, proState, proWireless.Sectors[1], proButtons, sectors => macroBackup = sectors);
+        Check(Macros.NewBody(tapA).SequenceEqual(Hex("430004400032440004FF")) && proState.SavesMacros
+            && Macros.Describe(asd, null) == "Macro: A, Shift + S, D"
+            && proButtons[3].SequenceEqual(Hex("00070000")) && proButtons[4].SequenceEqual(Hex("00070000"))
+            && proWireless.Sectors[7].Take(Macros.NewBody(asd).Length).SequenceEqual(Macros.NewBody(asd)) && MouseProtocol.Valid(proWireless.Sectors[7])
+            && macroBackup != null && macroBackup.Keys.Single() == "0007" && macroBackup["0007"].All(value => value == 0xFF)
+            && free.First() == 7 && free.Count == 9
+            && Macros.Place(new[] { asd, tapA }, new[] { 9 }, 255)[9].Skip(34).Take(10).SequenceEqual(Macros.NewBody(tapA)),
+            "a new macro is G HUB's taps, placed once in the first free sector with its CRC, after a backup, at an even offset after another");
+        // A free sector never written, which a G305 refuses to read (error 02): backed up as all FF, then written.
+        var unwrittenMouse = FakeMouse.ProWireless();
+        unwrittenMouse.Sectors.Remove(7);
+        var unwrittenState = MouseProtocol.Read(unwrittenMouse);
+        var unwrittenButtons = Bindings.Copy(unwrittenState.Buttons);
+        unwrittenButtons[3] = (byte[])tapA.Clone();
+        Dictionary<string, byte[]> unwrittenBackup = null;
+        MouseProtocol.PlaceMacros(unwrittenMouse, unwrittenState, unwrittenMouse.Sectors[1], unwrittenButtons, sectors => unwrittenBackup = sectors);
+        Check(unwrittenButtons[3].SequenceEqual(Hex("00070000")) && unwrittenBackup["0007"].All(value => value == 0xFF)
+            && unwrittenMouse.Sectors[7].Take(10).SequenceEqual(Macros.NewBody(tapA)) && MouseProtocol.Valid(unwrittenMouse.Sectors[7]),
+            "a macro goes to a free sector the mouse refuses to read (never written, as on a G305), backed up as all FF");
+        // Sector 7 now holds asd, which no profile points to yet: free, unless the buttons being saved point there (a preset's pointer).
+        Check(MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1]).Contains(7)
+            && !MouseProtocol.FreeSectors(proWireless, proState, proWireless.Sectors[1], new[] { Hex("00070000") }).Contains(7),
+            "a sector a button being saved points to isn't free");
+        // A backup keeps the sectors its profile's macros use (G HUB's tap of A in sector 6, on the wheel click). Restored after
+        // sector 6 was written over, the macro goes to the first free sector, after a backup of it, and the wheel click points there; restored
+        // while sector 6 still holds it, or from a backup without it (taken before backups kept macros), the profile is as backed up.
+        var revivedMouse = FakeMouse.ProWireless();
+        var revivedState = MouseProtocol.Read(revivedMouse);
+        var backedUpProfile = revivedMouse.Sectors[1];
+        var keptMacros = MouseProtocol.MacroBackup(revivedMouse, backedUpProfile, revivedState.SectorSize, false);
+        Func<int, byte[]> fromBackup = sector => { byte[] data; return keptMacros.TryGetValue(Macros.BackupKey(sector), out data) ? data : null; };
+        Func<byte[][], List<int>> revivedFree = kept => MouseProtocol.FreeSectors(revivedMouse, revivedState, backedUpProfile, kept);
+        Dictionary<string, byte[]> revivedBackup = null;
+        var unchanged = MouseProtocol.WithMacros(revivedMouse, backedUpProfile, false, revivedState.SectorSize, fromBackup, revivedFree,
+            sectors => revivedBackup = sectors);
+        var withoutMacros = MouseProtocol.WithMacros(revivedMouse, backedUpProfile, false, revivedState.SectorSize, sector => null,
+            revivedFree, sectors => revivedBackup = sectors);
+        revivedMouse.Sectors[6] = macroSector("430005400032440005FF");
+        MouseProtocol.WriteChecksum(revivedMouse.Sectors[6]);
+        var revived = MouseProtocol.WithMacros(revivedMouse, backedUpProfile, false, revivedState.SectorSize, fromBackup, revivedFree,
+            sectors => revivedBackup = sectors);
+        var revivedMacros = MouseProtocol.BindingsOf(revived, false).Where(Macros.IsMacro).ToList();
+        Check(keptMacros.Keys.Single() == "M006" && unchanged == backedUpProfile && withoutMacros == backedUpProfile
+            && revivedMacros.Count == 1 && revivedMacros.All(binding => binding.SequenceEqual(Hex("00070000")))
+            && revivedMouse.Sectors[7].Take(10).SequenceEqual(Hex("430004400032440004FF")) && MouseProtocol.Valid(revived)
+            && revivedBackup != null && revivedBackup.Keys.Single() == "0007",
+            "a backup keeps its macros, and restoring it puts back one written over since, in a free sector");
+        // Format 7, experimental: only a sector that reads empty or holds a macro from its start is free. 0006 empty, 0007 a macro,
+        // 0008 FF then data with a CRC, 0009 a macro jumping to a sector the mouse refuses, 000A other data with a CRC; a G-shift
+        // pointer at 0x70 keeps 000B, which holds another macro.
+        var macroMouse = FakeMouse.G305XSuperlight();
+        Func<string, byte[]> emptyOrMacro = hex =>
+        {
+            var data = Enumerable.Repeat((byte)0xFF, 255).ToArray();
+            Hex(hex).CopyTo(data, 0);
+            MouseProtocol.WriteChecksum(data);
+            return data;
+        };
+        macroMouse.Sectors[7] = emptyOrMacro("430004440004FF");
+        macroMouse.Sectors[8] = emptyOrMacro("FF0102030405");
+        macroMouse.Sectors[9] = emptyOrMacro("4300046000200000");
+        macroMouse.Sectors[10] = emptyOrMacro("0303000020032003");
+        macroMouse.Sectors[11] = emptyOrMacro("430005440005FF");
+        Hex("000B0000").CopyTo(macroMouse.Sectors[1], 0x70);
+        MouseProtocol.WriteChecksum(macroMouse.Sectors[1]);
+        var macroState = MouseProtocol.Read(macroMouse);
+        var macroFree = MouseProtocol.FreeSectors(macroMouse, macroState, macroMouse.Sectors[1]);
+        Check(macroState.SavesMacros && macroState.MacrosExperimental && macroFree.SequenceEqual(new[] { 6, 7, 12, 13, 14, 15 }),
+            "on format 7 only an empty sector or one holding a macro is free, and the G-shift layer at 0x70 counts");
+        // The kinds' bodies (PeriHub's steps, docs/macros-plan.md), and the model's list in macros.txt: G HUB's tap of A added once,
+        // named by what it presses, and the Bindings view naming macros by the list.
+        var keyDownA = Hex("430004"); var keyUpA = Hex("440004");
+        var holdA = Macros.Build(Macros.Kind.Sequence, new[] { keyDownA }, new[] { keyUpA });
+        var spamA = Macros.Build(Macros.Kind.RepeatWhileHeld, new[] { keyDownA, Hex("400032"), keyUpA }, null);
+        var macroList = new MacroList("selftestmouse", "0A0B0C0D");
+        macroList.AddFound(new Dictionary<string, byte[]> { { "00060000", Macros.NewBody(tapA) }, { "00080010", Macros.NewBody(tapA) } });
+        int holdNumber = macroList.Store(0, " Hold A ", holdA);
+        macroList.AddFound(new Dictionary<string, byte[]> { { "00070000", holdA } });
+        var listed = macroList.Entries();
+        var listNames = Macros.Names(new Dictionary<string, byte[]> { { "00070000", holdA }, { "00060000", Macros.NewBody(tapA) },
+            { "00080000", spamA } }, macroList);
+        Check(holdA.SequenceEqual(Hex("43000401440004FF")) && spamA.SequenceEqual(Hex("43000440003244000402FF"))
+            && Macros.KindOf(Macros.Parse(holdA)) == Macros.Kind.Sequence && Macros.KindOf(Macros.Parse(spamA)) == Macros.Kind.RepeatWhileHeld
+            && Macros.KindOf(Macros.Parse(Macros.NewBody(tapA))) == Macros.Kind.Once
+            && Macros.KindOf(Macros.Parse(Hex("0343001CFF"))) == Macros.Kind.Forever
+            && listed.Count == 2 && listed[0].Name == "A" && listed[0].Number == 1 && holdNumber == 2 && listed[1].Name == "Hold A"
+            && System.IO.File.ReadAllLines(MacroList.Location).Contains("selftestmouse.2=43000401440004FF,Hold A")
+            && listed[0].Spots.SequenceEqual(new[] { "0A0B0C0D:00060000", "0A0B0C0D:00080010" })
+            && listed[1].Spots.SequenceEqual(new[] { "0A0B0C0D:00070000" })
+            && listNames["00070000"] == "Macro: Hold A" && listNames["00060000"] == "Macro: A"
+            && listNames["00080000"] == "Macro: A (repeats while held)",
+            "macros are built as Once, Sequence and Repeat while held, and kept per model in macros.txt, those found added once with "
+                + "where the device holds them");
+        // A copy with A's steps is told apart from A by where each is held, and a new binding by the number in its header.
+        var stepsOfA = Macros.NewBody(tapA);
+        int copyNumber = macroList.Store(0, "Copy of A", stepsOfA);
+        listed = macroList.Entries();
+        var ownerAtA = macroList.Owner(listed, Hex("00060000"), stepsOfA);
+        var ownerOfNew = macroList.Owner(listed, Macros.NewBinding(stepsOfA, copyNumber), stepsOfA);
+        var placing = new[] { Hex("80010001"), Macros.NewBinding(stepsOfA, copyNumber) };
+        var copyOwners = macroList.NewOwners(placing);
+        placing[1] = Hex("00090000");
+        macroList.RememberPlaced(copyOwners, placing);
+        listed = macroList.Entries();
+        Check(ownerAtA.Number == 1 && ownerOfNew.Number == copyNumber && Macros.NewNumber(Macros.NewBinding(stepsOfA, copyNumber)) == copyNumber
+            && copyOwners.Count == 1 && copyOwners[1] == copyNumber
+            && macroList.Owner(listed, Hex("00090000"), stepsOfA).Number == copyNumber
+            && new MacroList("selftestmouse", "").Owner(listed, Hex("00090000"), stepsOfA).Number == 1
+            && macroList.Owner(listed, Hex("00060000"), Hex("430005FF")) == null
+            && Macros.Names(new Dictionary<string, byte[]> { { "00090000", stepsOfA } }, macroList)["00090000"] == "Macro: Copy of A",
+            "a macro with the same steps as another is told apart by where this device holds it (the other device's by its steps), a "
+                + "new binding by its number, which the save's pointer is remembered for");
+        macroList.Delete(1);
+        macroList.Delete(2);
+        macroList.Delete(copyNumber);
+        // An empty macro (FF alone) and one of 3 bytes are as long as a pointer once 00 is put before them: their bindings have a
+        // header, are placed, and a binding left unplaced isn't saved (a G Pro Wireless got 00 FF 00 00, 2026-12-13). Each starts at an even offset.
+        var shortMacros = new[] { Macros.NewBinding(Hex("FF")), Macros.NewBinding(Hex("2001FF")) };
+        var shortSectors = Macros.Place(shortMacros, new[] { 9 }, 255);
+        var unplaced = Bindings.Copy(proState.Buttons);
+        unplaced[3] = Hex("00FF");
+        Check(shortMacros[0].SequenceEqual(Hex("00090000")) && shortMacros[1].SequenceEqual(Hex("00090002"))
+            && shortSectors[9].Take(5).SequenceEqual(Hex("FFFF2001FF"))
+            && Refused(() => MouseProtocol.Build(proWireless.Sectors[1], new MouseSettings { Buttons = unplaced }, 0)),
+            "a short new macro is placed like a long one, and a button that isn't 4 bytes isn't saved");
+        // The same steps twice from one list macro are written once; from two (a copy, its own number) each get a place, remembered apart.
+        var sameTwice = new[] { Macros.NewBinding(Hex("FF"), 1), Macros.NewBinding(Hex("FF"), 1), Macros.NewBinding(Hex("FF"), 2) };
+        Macros.Place(sameTwice, new[] { 9 }, 255);
+        Check(sameTwice[0].SequenceEqual(Hex("00090000")) && sameTwice[1].SequenceEqual(Hex("00090000")) && sameTwice[2].SequenceEqual(Hex("00090002")),
+            "one macro's steps on two buttons are placed once, a copy's with the same steps apart");
         var g604 = new FoundDevice { WirelessId = 0x4085 };
         var g604Names = Bindings.Names(g604, 16);
         Check(g604Names[3] == "G4" && g604Names[8] == "G9" && g604Names[14] == "Wheel up"
@@ -1475,6 +1646,19 @@ static class SelfTest
             && KeyLayout.Load("g19.json").KeyIds().Count(id => id >= 0) == 12 + 104,
             "the G19 gets the G510's screen, with its colour in feature 07 and its M keys lit in 05 (M3 as 20); 12 G keys, all lit in "
                 + "its picture with the 104 others");
+        var keyBTap = Macros.Taps(new[] { new byte[] { 0x00, 0x05 } });
+        var presetButtons = new[] { new byte[] { 0x80, 0x01, 0x00, 0x01 }, new byte[] { 0x00, 0x06, 0x00, 0x00 }, keyBTap };
+        Func<byte[], byte[]> presetSteps = binding => Macros.IsNew(binding) ? Macros.NewBody(binding)
+            : Macros.IsMacro(binding) ? Hex("430004FF") : null;
+        var macroPreset = new MouseSettings { Dpi = 1000, Buttons = presetButtons }.ToText(presetSteps, null);
+        var savedUnder = new MouseSettings { Dpi = 1000, Buttons = presetButtons }.ToText(presetSteps, new[] { presetButtons[0], presetButtons[1], new byte[] { 0x80, 0x01, 0x00, 0x04 } });
+        var macroPresetRead = MouseSettings.FromText(macroPreset);
+        Check(macroPreset == "1000,1,FFFFFF,5000,100,0,800100010006000000000000,,,,,,1:430004FF 2:" + Macros.Key(Macros.NewBody(keyBTap))
+            && macroPresetRead.MacroSteps.Count == 2 && macroPresetRead.MacroSteps[1].SequenceEqual(Hex("430004FF"))
+            && macroPresetRead.MacroSteps[2].SequenceEqual(Macros.NewBody(keyBTap)) && macroPresetRead.Buttons.Length == 3
+            && savedUnder.StartsWith("1000,1,FFFFFF,5000,100,0,800100010006000080010004,")
+            && MouseSettings.FromText("1000,1,FFFFFF,5000,100,0,80010001").MacroSteps == null,
+            "a preset keeps each macro button's steps by slot, a new macro's slot the saved binding in the buttons, else 00000000; older presets have none");
         var eachLed = new MouseLight { Effect = MouseProtocol.EachLed, Color = 0xFF2020, Bright = 50, Leds = new[] { 0xFF2020, 0x3080FF, 0x30D050 } };
         var eachPreset = new MouseSettings { Dpi = 1600, Rate = 1000, Light = eachLed }.ToText();
         Check(MouseLight.FromText(eachLed.ToText()).Same(eachLed) && !MouseLight.FromText("240,FF2020,5000,50,FF2020 3080FF 000000").Same(eachLed)
@@ -1637,6 +1821,120 @@ static class SelfTest
         var g9OnThird = G9xRegisters.Read(g9Mouse, G9xModel.G9);
         Check(g9Mouse.Registers[0x0F][1] == 0x02 && g9OnThird.Sector == 4 && g9OnThird.Stages.SequenceEqual(new[] { 400, 800, 1600 }),
             "the G9 runs a profile by its place in the directory");
+        // The G9's macros, from a real one's page 7 (LGS's): read as macro format 1's steps, and a new one placed in a free page.
+        var g9MacroMouse = FakeG9x.G9();
+        var g9MacroState = G9xRegisters.Read(g9MacroMouse, G9xModel.G9);
+        byte[] g9Zoom;
+        g9MacroState.Macros.TryGetValue("00070A00", out g9Zoom);
+        Check(g9MacroMouse.Pages[7].Skip(510).SequenceEqual(FakeHidpp.Hex("F45C")) && g9MacroState.SavesMacros && !g9MacroState.MacrosExperimental && G9xRegisters.Read(new FakeG9x(), G9xModel.G9x).MacrosExperimental
+            && g9MacroState.Macros.Count == 2
+            && g9MacroState.Macros["00070000"].SequenceEqual(Hex("43013101440131FF"))
+            && g9MacroState.Macros["00070500"].SequenceEqual(Hex("43013401440134FF")) && g9Zoom == null
+            && G9xMacros.Body(G9xMacros.Steps(g9MacroMouse.Pages[7], 20)).SequenceEqual(Hex("430100" + "20FF" + "400094" + "400008" + "02" + "440100" + "FF"))
+            && G9xMacros.FromBody(Hex("43013101440131FF")).SequenceEqual(Hex("220120310121312301FF"))
+            && G9xMacros.FromBody(Hex("4500E24600E2" + "410001" + "420001" + "400032" + "FF")).SequenceEqual(Hex("4200E2" + "400100" + "410100" + "430032" + "FF"))
+            && G9xMacros.FromBody(Hex("2101FF")) == null && G9xMacros.FromBody(Hex("4500E2FF")) == null
+            && Macros.Describe(Macros.Parse(g9MacroState.Macros["00070000"])) == Macros.Describe(Macros.Parse(Hex("43013101440131FF"))),
+            "the G9 reads the macros its buttons point to (page, offset in words), each turned into macro format 1's steps, and turns them back");
+        // A wheel step has one byte after its code: the steps pane crashed drawing the G9's zoom macro (2026-12-15).
+        string zoomRows;
+        using (var zoomSteps = new StepList())
+        {
+            zoomSteps.Show(Macros.Parse(Hex("43010020FF400094400008440100FF")), null);
+            zoomRows = zoomSteps.RowsText();
+        }
+        Check(zoomRows.Contains("Scroll down") && zoomRows.Contains("148 ms"), "the Onboard macros view draws a wheel step: " + zoomRows);
+        var g9Defaults = new G9xMouse(G9xModel.G9).DefaultButtons;
+        var g9xDefaults = new G9xMouse(G9xModel.G9x).DefaultButtons;
+        Check(g9Defaults.Length == 10 && g9Defaults[3].SequenceEqual(Hex("80010008")) && g9Defaults[4].SequenceEqual(Hex("80010010"))
+            && g9Defaults[5].SequenceEqual(Hex("80000000")) && g9Defaults[6].SequenceEqual(Hex("80010040")) && g9Defaults[8].SequenceEqual(Hex("90030000"))
+            && g9xDefaults.Length == 13 && g9xDefaults[6].SequenceEqual(Hex("90010000")) && new G9xMouse(G9xModel.G500).DefaultButtons == null
+            && g9Defaults.Take(10).Select((binding, slot) => G9xRegisters.ButtonEntry(binding)).SelectMany(entry => entry)
+                .SequenceEqual(g9MacroMouse.Pages[2].Skip(G9xModel.G9.ButtonsAt).Take(30)),
+            "Unbind gives the G9 and G9x the buttons LGS makes a profile with, as their pages read; the G500 has none known");
+        string comboRows;
+        using (var comboSteps = new StepList())
+        {
+            comboSteps.Show(Macros.Parse(Hex("430100" + "400032" + "410001" + "400032" + "420001" + "400032" + "440100" + "400032"
+                + "430100" + "20FF" + "440100" + "400032" + "430100" + "400032" + "440100" + "FF")), null);
+            comboRows = comboSteps.RowsText();
+        }
+        Check(comboRows == "Ctrl + Left click; 50 ms; Ctrl + Scroll down; 50 ms; Ctrl",
+            "the Onboard macros view shows Ctrl held around a click or a notch as one row, and Ctrl alone as its own: " + comboRows);
+        // The editor splits a body into its type, parts and standard delays and builds it back the same; a type or standard delays
+        // changed give the body that type makes. A Repeat's steps after its 02 never run, so they go.
+        using (var editorView = new MacrosView(new MacroList("selftesteditor", "")))
+        {
+            Func<string, string> roundTrip = hex => { editorView.Load("Test", Hex(hex)); return Macros.Key(editorView.Body()); };
+            string pressA = "430004" + "400032" + "440004";
+            string uneven = "430004" + "400010" + "440004" + "400020" + "430005" + "FF";
+            string sequence = "430004" + "400032" + "430005" + "01" + "440004" + "400032" + "440005" + "FF";
+            string repeat = pressA + "400032" + "02" + "FF";
+            string forever = pressA + "400032" + "03" + "FF";
+            bool roundTrips = new[] { pressA + "FF", uneven, sequence, "43000401440004FF", repeat, forever, "FF" }.All(hex => roundTrip(hex) == hex)
+                && roundTrip(pressA + "400032" + "02" + "430005" + "FF") == repeat;
+            editorView.Load("Test", Hex(pressA + "FF"));
+            editorView.SetKind(Macros.Kind.RepeatWhileHeld);
+            string asRepeat = Macros.Key(editorView.Body());
+            editorView.SetStandard(false);
+            editorView.SetKind(Macros.Kind.Once);
+            string unstandard = Macros.Key(editorView.Body());
+            editorView.Load("Test", Hex(forever));
+            editorView.SetKind(Macros.Kind.Once);
+            string foreverAsOnce = Macros.Key(editorView.Body());
+            Check(roundTrips && asRepeat == repeat && unstandard == pressA + "400032" + "FF" && foreverAsOnce == pressA + "FF",
+                "the macro editor builds back each type's body it loads (standard delays, uneven ones, a Sequence's parts, Repeat, its endless 03), "
+                + "and a type or standard delays changed give that type's body: " + asRepeat + " " + unstandard + " " + foreverAsOnce);
+        }
+        // Recording: modifiers around one key's tap fold into its step, released in either order; around two keys they stay.
+        Func<string, string[], string> fold = (recorded, ups) =>
+        {
+            var target = Enumerable.Range(0, recorded.Length / 6).Select(i => Hex(recorded.Substring(i * 6, 6))).ToList();
+            foreach (var up in ups) if (!MacrosView.FoldModifiers(target, Hex(up))) target.Add(Hex(up));
+            return string.Concat(target.SelectMany(step => step).Select(value => value.ToString("X2")));
+        };
+        string ctrlShiftS = "430100" + "400032" + "430200" + "400032" + "430016" + "400032" + "440016";
+        Check(fold(ctrlShiftS, new[] { "440200", "440100" }) == "430316" + "400032" + "440316"
+            && fold(ctrlShiftS, new[] { "440100", "440200" }) == "430316" + "400032" + "440316"
+            && fold("430100" + "430400" + "43004C" + "44004C", new[] { "440400", "440100" }) == "43054C" + "44054C"
+            && fold("430100" + "430006" + "440006" + "430019" + "440019", new[] { "440100" }) == "430100" + "430006" + "440006" + "430019" + "440019" + "440100",
+            "recording folds Ctrl + Shift + S and Ctrl + Alt + Delete into one key step, released in either order; Ctrl over two keys stays as held");
+        var g9MacroBefore = (byte[])g9MacroMouse.Pages[3].Clone();
+        var g9MacroButtons = Bindings.Copy(g9MacroState.Buttons);
+        g9MacroButtons[9] = Macros.Taps(new[] { new byte[] { 0x00, 0x04 }, new byte[] { 0x02, 0x05 } });
+        g9MacroButtons[8] = (byte[])g9MacroButtons[9].Clone();
+        g9MacroButtons[6] = Macros.NewBinding(Hex("2001FF"));
+        Dictionary<string, byte[]> g9MacroBackup = null;
+        var g9Free = G9xMacros.FreePages(g9MacroMouse, g9MacroState, g9MacroBefore, G9xModel.G9);
+        var g9MacroDriver = new G9xMouse(G9xModel.G9);
+        g9MacroDriver.PlaceMacros(g9MacroMouse, g9MacroState, g9MacroBefore, g9MacroButtons, sectors => g9MacroBackup = sectors);
+        g9MacroDriver.Save(g9MacroMouse, g9MacroState, g9MacroBefore, new MouseSettings { Dpi = 1200, Stage = 0, Buttons = g9MacroButtons });
+        Check(g9Free.SequenceEqual(Enumerable.Range(8, 9)) && g9MacroBackup != null && g9MacroBackup.Keys.SequenceEqual(new[] { "0008" })
+            && g9MacroButtons[9].SequenceEqual(Hex("00080200")) && g9MacroButtons[8].SequenceEqual(Hex("00080200"))
+            && g9MacroButtons[6].SequenceEqual(Hex("00080000"))
+            && g9MacroMouse.Pages[8].Take(27).SequenceEqual(Hex("2401FFFF" + "2004430032210443003222022005430032210523 02FF".Replace(" ", "") + "FF"))
+            && MouseProtocol.Valid(g9MacroMouse.Pages[8])
+            && g9MacroMouse.Pages[3].Skip(G9xModel.G9.ButtonsAt + 3 * 6).Take(3).SequenceEqual(Hex("080000"))
+            && g9MacroMouse.Pages[3].Skip(G9xModel.G9.ButtonsAt + 3 * 9).Take(3).SequenceEqual(Hex("080200"))
+            && g9MacroMouse.Pages[7].Skip(510).SequenceEqual(FakeHidpp.Hex("F45C"))
+            && g9MacroMouse.Writes.SequenceEqual(new[] { "erase 8:0", "copy 8:0", "copy 8:128", "erase 3:0", "copy 3:0", "copy 3:128" })
+            && G9xMacros.FreePages(g9MacroMouse, g9MacroState, g9MacroMouse.Pages[3], G9xModel.G9).SequenceEqual(Enumerable.Range(9, 8)),
+            "the G9 places new macros in the first free page (a macro used twice written once, each at an even offset), backed up, "
+            + "before the profile that points to them by page and offset in words; LGS's page 7 stays");
+        // A page holding only macros nothing points to is reused; a profile page out of the directory isn't, nor a page a kept
+        // binding's macro jumps to.
+        var g9Pages = FakeG9x.G9();
+        g9Pages.Pages[8] = (byte[])g9Pages.Pages[7].Clone();
+        g9Pages.Pages[9] = (byte[])g9Pages.Pages[2].Clone();
+        g9Pages.Pages[11] = FakeG9x.Page("440C00FF");
+        var g9PagesState = G9xRegisters.Read(g9Pages, G9xModel.G9);
+        Check(G9xMacros.FreePages(g9Pages, g9PagesState, g9Pages.Pages[3], G9xModel.G9, new[] { Hex("000B0000") })
+                .SequenceEqual(new[] { 8, 10, 13, 14, 15, 16 })
+            && G9xRegisters.ButtonEntry(Macros.NewBinding(Hex("2001FF"))) == null
+            && G9xMacros.FromBody(Hex("430100" + "20FF" + "400094" + "400008" + "02" + "FF")).SequenceEqual(Hex("220124FF4300944300080223" + "01FF"))
+            && G9xMacros.FromBody(Hex("43013101440131FF")).SequenceEqual(Hex("220120310121312301FF")),
+            "the G9 reuses a page of macros nothing points to, not a stale profile page nor a jump's target; a macro not placed has no "
+            + "entry; a repeat releases what it still holds, as LGS's zoom macros do");
         // What MousePage.Follow reads every second: the DPI and the running profile's place, set by the mouse's own buttons.
         int followedDpi, followedProfile, g9xFollowedDpi, g9xFollowedProfile;
         g9Mouse.Registers[0x63] = FakeHidpp.Hex("8A0080");
@@ -1677,8 +1975,12 @@ static class SelfTest
             + "from 35) in the G500's and G500s's units; through their receiver they never read or write a profile page, nor a profile that doesn't start its page");
         var g9xReport = Report.Registers(new FakeG9x(),
             new FoundDevice { Name = "G9x Laser Mouse", Kind = "mouse", Link = "USB", Hidpp10 = true }, "MousePage");
-        Check(g9xReport.Contains("long 63=22 00 22 00 80 01") && g9xReport.Contains("page 02, current") && g9xReport.Contains("page 04"),
-            "the G9x report has its registers and profile pages");
+        var g9Report = Report.Registers(FakeG9x.G9(),
+            new FoundDevice { Name = "G9 Laser Mouse", Kind = "mouse", Link = "USB", Hidpp10 = true }, "MousePage");
+        Check(g9xReport.Contains("long 63=22 00 22 00 80 01") && g9xReport.Contains("page 02, current") && g9xReport.Contains("page 04")
+            && g9Report.Contains("page 07, not listed" + Environment.NewLine + "000=22 01 20 31 01 23 01 21 31 FF 22 01 20 34 01 21")
+            && g9Report.Contains("pages all FF: 08 09 0A 0B 0C 0D 0E 0F 10"),
+            "the G9x and G9 reports have their registers, profile pages and the other pages (the G9's macros on page 7)");
         Check(new[] { "g515-tkl.json", "g915-tkl.json", "g915.json", "g512-x-75.json" }.All(x => KeyLayout.Load(x).Rows.Length > 5),
             "the key layouts load");
         var g915 = new FakeG915();
@@ -1762,6 +2064,7 @@ static class SelfTest
             && KeyboardView.EffectColorAt(0x00, new byte[10], 0.5, 0.5, 0, 0).ToArgb() == System.Drawing.Color.Black.ToArgb(),
             "key colors for static and off");
         System.IO.File.Delete(Settings.Location);
+        System.IO.File.Delete(MacroList.Location);
         using (var logo = Logo.Draw(64))
             Check(logo.GetPixel(0, 0).A == 0 && logo.GetPixel(32, 4).A == 255 && logo.GetPixel(32, 32).A < 255,
                 "logo is a white disc with a transparent GL");
