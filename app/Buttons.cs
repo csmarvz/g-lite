@@ -310,7 +310,23 @@ class ButtonRows
     public int Recording
     {
         get { return recordingRow; }
-        set { recordingRow = value; if (value < 0) Catch(false); }
+        set
+        {
+            recordingRow = value;
+            if (value >= 0 && clicks == null) { clicks = new ClickOutside(() => Post(Cancel), keyField.Box); Application.AddMessageFilter(clicks); }
+            if (value >= 0) return;
+            Catch(false);
+            if (clicks != null) { Application.RemoveMessageFilter(clicks); clicks = null; }
+        }
+    }
+    // While Keystroke waits, a click anywhere but its field cancels, as in the Game view: Esc is a key it records.
+    ClickOutside clicks;
+
+    void Cancel()
+    {
+        if (Recording < 0) return;
+        Recording = -1;
+        Sync();
     }
     public event Action<int, byte[]> Assigned;
     // Macros picked on a row: the screen offers the device's macros for that slot, under the dropdown given.
@@ -376,7 +392,6 @@ class ButtonRows
             keyField.Box.Text = Bindings.Describe(Bindings.Key(heldModifiers, 0)) + " +";
             return;
         }
-        if (key == Keys.Escape && heldModifiers == 0) { Catch(false); Recording = -1; Sync(); return; }
         int usage = Bindings.Usage(key);
         if (usage == 0) return;
         keyPressed = true;
@@ -439,7 +454,7 @@ class ButtonRows
         keyField.Visible = recording;
         if (recording) keyField.Top = rowDropdowns[Recording].Top;
         Hint.Text = Recording < 0 ? idleHint
-            : "Press the keys, or Esc to cancel.";
+            : "Press the keys, or click elsewhere to cancel.";
     }
 
     int Slot(int row)
