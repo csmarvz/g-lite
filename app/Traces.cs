@@ -369,6 +369,7 @@ static class Traces
         Settings.Location = Path.GetTempFileName();
         Settings.Init();
         MacroList.Location = Path.GetTempFileName();
+        KeyCatcher.Off = true;
         Backups.Root = Path.Combine(Path.GetTempPath(), "glite-traces-" + Guid.NewGuid().ToString("N"));
         Log.File = Path.GetTempFileName();
         WindowHelpers.TestIdle = 0;
@@ -2046,12 +2047,25 @@ static class Traces
     // to its factory key.
     static string G815Macro()
     {
-        var found = new FoundDevice
+        return KeyboardMacro(new FoundDevice
         {
             Key = "trace|g815macro", Name = "G815 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
             Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8100 }
-        };
-        var keyboard = new FakeG915();
+        }, new FakeG915());
+    }
+
+    // The same on a full-size G915 (experimental), which has the G815's G1 to G5 and M1 to M3: 8 button slots.
+    static string G915Macro()
+    {
+        return KeyboardMacro(new FoundDevice
+        {
+            Key = "trace|g915macro", Name = "G915 LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard", Link = "LIGHTSPEED",
+            Index = 1, WirelessId = 0x407C, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x8040, 0x8071, 0x8081, 0x8100 }
+        }, new FakeG915 { ButtonSlots = 8 });
+    }
+
+    static string KeyboardMacro(FoundDevice found, FakeG915 keyboard)
+    {
         using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
         {
             script.Press("Onboard macros");
@@ -2640,6 +2654,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
         yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);
+        yield return new KeyValuePair<string, Func<string>>("g915macro", G915Macro);
         yield return new KeyValuePair<string, Func<string>>("g915game", G915Game);
         yield return new KeyValuePair<string, Func<string>>("g915keys", G915Keys);
         yield return new KeyValuePair<string, Func<string>>("g915xgame", G915XGame);

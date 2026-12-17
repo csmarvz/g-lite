@@ -343,6 +343,9 @@ sealed class KeyCatcher : IDisposable
     IntPtr hook;
     bool finishing;
 
+    // Off in the self-test: the traces type their own keys, and a hook would take the keys typed on the real keyboard meanwhile.
+    public static bool Off;
+
     // pressed (each key down once, and whether it's extended) and released (its up, optional) run inside the hook, which must return
     // quickly: callers post their work.
     public KeyCatcher(Action<Keys, bool> keyPressed, Action<Keys> keyReleased = null)
@@ -350,7 +353,7 @@ sealed class KeyCatcher : IDisposable
         pressed = keyPressed;
         released = keyReleased;
         callback = OnKey;
-        hook = SetWindowsHookEx(KeyboardLowLevel, callback, GetModuleHandle(null), 0);
+        hook = Off ? IntPtr.Zero : SetWindowsHookEx(KeyboardLowLevel, callback, GetModuleHandle(null), 0);
         if (hook != IntPtr.Zero) Hooked.Add(this);
     }
 
