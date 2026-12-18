@@ -1988,19 +1988,19 @@ class KeyboardPage : DevicePage
         var last = fix;
         if (last != null)
             ShowStatus(half + " Last backup: " + When(last) + ".", true,
-                () => Restore(last.Files, "the backup from " + When(last), false), "Restore backup");
+                () => Restore(last, "the backup from " + When(last), false), "Restore backup");
         else ShowStatus(half, true, FactoryReset, "Factory reset");
     }
 
     void ShowBackups()
     {
         BackupMenu(backupsButton, BackupId, "Factory reset", FactoryReset,
-            entry => Backups.Describe(entry.Files), entry => G515Profile.FilesAreValid(entry.Files),
-            entry => Restore(entry.Files, "the backup from " + When(entry), false));
+            entry => Backups.Describe(entry.Files) + (entry.Get(G515Profile.KeyFilesMark) != null ? ", key bindings" : ""),
+            entry => G515Profile.FilesAreValid(entry.Files), entry => Restore(entry, "the backup from " + When(entry), false));
     }
 
     // Restoring a backup takes none (each restore would add one, and push older ones out); a factory reset does.
-    void Restore(G515Profile.Files backup, string what, bool factory)
+    void Restore(Backups.Entry backup, string what, bool factory)
     {
         debounce.Stop();
         previewSequence++;
@@ -2019,10 +2019,7 @@ class KeyboardPage : DevicePage
         {
             if (factory)
             {
-                Backups.Save(BackupId, G515Profile.Read(hidpp), DeviceLabel);
-                // The key bindings and macros the reset drops, apart: a restore puts back the lighting only (docs/G515.md).
-                var keyFiles = kind.KeyFiles ? G515Profile.KeyFiles(hidpp) : null;
-                if (keyFiles != null) Backups.Save(BackupId + ".bindings", keyFiles, DeviceLabel);
+                Backups.Save(BackupId, Backup(hidpp, G515Profile.Read(hidpp)), DeviceLabel);
                 G515Profile.FactoryReset(hidpp);
                 // The reset is done: a power-on setting that fails is said, not taken as the reset failing.
                 try
@@ -2037,7 +2034,7 @@ class KeyboardPage : DevicePage
                 catch (TimeoutException ex) { powerFailed = ex.Message; }
                 catch (RefusedException ex) { powerFailed = ex.Message; }
             }
-            else G515Profile.Restore(hidpp, backup);
+            else G515Profile.Restore(hidpp, backup.Files, backup.Data);
             claimed = false;
             if (level >= 0) G515Profile.SetBrightness(hidpp, level);
         }, () =>
@@ -2051,6 +2048,12 @@ class KeyboardPage : DevicePage
     }
 
     void FactoryReset() { Restore(null, null, true); }
+
+    // A backup's files: the lighting's, and on a KeyFiles keyboard its key bindings and macros, which a restore then puts back too.
+    Dictionary<string, byte[]> Backup(Hidpp hidpp, G515Profile.Files files)
+    {
+        return kind.KeyFiles ? G515Profile.WithKeyFiles(hidpp, files) : Backups.FromFiles(files);
+    }
 
     protected override void Revert()
     {
@@ -2120,16 +2123,15 @@ class KeyboardPage : DevicePage
         LogUserAction("Save to keyboard");
         RunOnDevice(hidpp =>
         {
-            // The keys first: the lighting's save then lists their new CRC32s with the directory it reads. Their backup isn't in the
-            // Backups menu, which holds the lighting's.
+            // The keys first: the lighting's save then lists their new CRC32s with the directory it reads.
             if (keys != null)
             {
-                G515Profile.StoreKeys(hidpp, keys, keysWere, keyFiles => Backups.Save(BackupId + ".bindings", keyFiles, DeviceLabel));
+                G515Profile.StoreKeys(hidpp, keys, keysWere, keyFiles => Backups.Save(BackupId, keyFiles, DeviceLabel));
                 claimed = false;
             }
             if (!lightingToo) return;
             var files = G515Profile.Snapshot(hidpp);
-            Backups.Save(BackupId, files, DeviceLabel);
+            Backups.Save(BackupId, Backup(hidpp, files), DeviceLabel);
             G515Profile.Store(hidpp, files, lighting);
             claimed = false;
         }, () =>

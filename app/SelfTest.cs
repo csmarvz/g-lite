@@ -506,6 +506,37 @@ static class SelfTest
         Check(halfwayRefused && linkedAhead && mended.Entry == null && relinked.Entry != null
             && halfway.Flash[0x0008][94] == relinked.Entry.Number && KeyBindings.Records(relinked.Data).Count == 1,
             "a first key binding stopped halfway is mended by a restore and the next save");
+        // A backup with the key files (KeyFilesMark), from the 11:36 files: restored after a factory reset (the files to 0x0009 and
+        // 0x000A), then over itself, where they move to 0x000B and 0x000C and the macro pointers follow; each key does what it did, its macro the same steps.
+        Func<FakeHidpp, string> keysOf = keyFileKeyboard =>
+        {
+            var keysRead = G515Profile.ReadBindings(keyFileKeyboard);
+            var keySlots = KeyBindings.Slots(KeyBindings.Records(keysRead.Data), 0x20);
+            var bodies = G515Profile.MacrosOf(keysRead, keySlots);
+            return string.Join(" ", keySlots.Select(binding =>
+            {
+                byte[] body;
+                return !Macros.IsMacro(binding) ? Macros.Key(binding) : bodies.TryGetValue(Macros.Key(binding), out body) ? Macros.Key(body) : "missing";
+            }));
+        };
+        string threeKeys = keysOf(three);
+        var fullBackup = G515Profile.WithKeyFiles(three, G515Profile.Read(three));
+        G515Profile.FactoryReset(three);
+        bool resetDropped = G515Profile.ReadBindings(three).Entry == null;
+        G515Profile.Restore(three, new Backups.Entry { Data = fullBackup }.Files, fullBackup);
+        string restoredKeys = keysOf(three);
+        G515Profile.Restore(three, new Backups.Entry { Data = fullBackup }.Files, fullBackup);
+        var movedRead = G515Profile.ReadBindings(three);
+        Check(resetDropped && fullBackup.ContainsKey("0009") && fullBackup.ContainsKey("000B") && restoredKeys == threeKeys
+            && keysOf(three) == threeKeys && !threeKeys.Contains("missing") && movedRead.Macros.ContainsKey(0x0B) && movedRead.Entry.File == 0x0C
+            && KeyBindings.Records(movedRead.Data).Select(KeyBindings.Binding).Where(Macros.IsMacro).All(binding => binding[1] == 0x0B)
+            && three.Flash[0x0008][94] == movedRead.Entry.Number,
+            "a G515 backup with its key files puts back the key bindings and macros, moved to free files");
+        // A backup from before (no KeyFilesMark) still restores the lighting only, the keys as they are.
+        var lightingOnly = Backups.FromFiles(G515Profile.Read(three));
+        G515Profile.Restore(three, new Backups.Entry { Data = lightingOnly }.Files, lightingOnly);
+        Check(G515Profile.ReadBindings(three).Entry.File == 0x0C && keysOf(three) == threeKeys,
+            "a G515 backup without its key files leaves the key bindings as they are");
         G515Profile.FactoryReset(remapped);
         Check(remapped.Flash[0x0008].SequenceEqual(factory)
             && remapped.Flash[0x0000].SequenceEqual(G515Profile.BuildDirectory(factoryDir, factory)),
