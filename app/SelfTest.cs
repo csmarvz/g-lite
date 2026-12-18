@@ -259,8 +259,9 @@ static class SelfTest
         var overStatic = G515Profile.BuildProfile(G515Profile.BuildProfile(factory, white), pulsar);
         var ghubPulsar = Hex("0001003C012C00470035003100350000000000000000000000000000000018FF00AB00B8FC00326400000000000000000000000018FF00AB00B8FC0032320000000000000000000000000300000000000000000010000104000200FFFF0003FFFFFFFF");
         var overGHub = G515Profile.BuildProfile(ghubPulsar, pulsar);
-        Check(overStatic.Skip(41).Take(11).SequenceEqual(Hex("18FF008180AAFF00006400")) && overStatic.Skip(63).Take(11).SequenceEqual(Hex("18FF008180AAFF00003200"))
-            && overGHub.Skip(41).Take(11).SequenceEqual(Hex("18FF00AB00B8FC00326400")) && G515Profile.Decode(overGHub).Dim == 50,
+        Check(overStatic.Skip(30).Take(11).SequenceEqual(Hex("18FF008180AAFF00006400")) && overStatic.Skip(52).Take(11).SequenceEqual(Hex("18FF008180AAFF00003200"))
+            && overStatic[74] == 3 && overGHub.Skip(30).Take(44).SequenceEqual(ghubPulsar.Skip(30).Take(44)) && overGHub[74] == 3
+            && G515Profile.Decode(overGHub).Dim == 50,
             "Pulsar Point is saved with the colours the profile holds, else the factory's");
 
         foreach (var effect in G515Profile.Effects)

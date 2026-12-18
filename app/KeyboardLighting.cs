@@ -224,7 +224,10 @@ static class G515Profile
         Put16(profile, IdleAt, lighting.Idle <= 0 ? 0xFFFF : lighting.Idle);
         Put16(profile, SleepAt, lighting.Sleep <= 0 ? 0xFFFF : lighting.Sleep);
         Array.Clear(profile, RecordsAt, 4 * RecordLength);
-        int recordAt = RecordsAt + RecordLength, dimAt = RecordsAt + 3 * RecordLength;
+        // Pulsar Point goes in the first record of each pair with the choice 3, as G HUB and the factory profile put it: written in the
+        // second (choice 0), where the other effects go, the keyboard turned its lights off (tried on a real one, 2026-12-18).
+        bool first = lighting.Effect == PulsarPoint;
+        int recordAt = RecordsAt + (first ? 0 : RecordLength), dimAt = RecordsAt + (first ? 2 : 3) * RecordLength;
         profile[recordAt] = lighting.Effect; Array.Copy(Encode(lighting, 100), 0, profile, recordAt + 1, 10);
         profile[dimAt] = lighting.Effect; Array.Copy(Encode(lighting, lighting.Dim), 0, profile, dimAt + 1, 10);
         // Pulsar Point keeps the colours it has (G HUB lets them be picked), else the factory's.
@@ -235,7 +238,7 @@ static class G515Profile
             Array.Copy(held, 0, profile, recordAt + 1, 8);
             Array.Copy(held, 0, profile, dimAt + 1, 8);
         }
-        profile[RecordChoiceAt] = 0;
+        profile[RecordChoiceAt] = (byte)(first ? 3 : 0);
         return profile;
     }
 
@@ -387,10 +390,14 @@ static class G515Profile
     }
     public static void SetBrightness(Hidpp hidpp, int value) { hidpp.Call(hidpp.FeatureIndex(0x8040), 2, (byte)(value >> 8), (byte)value); }
 
+    // Full power too (fn 8 01 01 00), as G915Lighting.Claim: the G515 turns its lights off on its own timer while G-Lite holds
+    // them (power mode 2, read on a real one on 2026-12-18) and shows no effect until fn 8 sets full power again.
     public static void Claim(Hidpp hidpp)
     {
         hidpp.Call(hidpp.FeatureIndex(0x8101), 6, 0x05);
-        hidpp.Call(hidpp.FeatureIndex(0x8071), 5, 0x01, 0x03, 0x04);
+        byte feature = hidpp.FeatureIndex(0x8071);
+        hidpp.Call(feature, 5, 0x01, 0x03, 0x04);
+        try { hidpp.Call(feature, 8, 0x01, 0x01, 0x00); } catch (HidppError) { }
     }
 
     public static void Release(Hidpp hidpp)
@@ -1043,6 +1050,13 @@ static class KeyboardCalls
 
     // 0x8071 fn 5 00: b1 is 0 once the keyboard runs its own lighting again (docs/G815-G915.md).
     public static bool StillClaimed(Hidpp hidpp) { return hidpp.CallUnlogged(hidpp.FeatureIndex(0x8071), 5, 0x00)[1] != 0; }
+
+    // fn 8's power mode is 1 (full power); true when the keyboard refuses the read.
+    public static bool FullPower(Hidpp hidpp)
+    {
+        try { return hidpp.CallUnlogged(hidpp.FeatureIndex(0x8071), 8)[1] == 1; }
+        catch (HidppError) { return true; }
+    }
 
     // Claimed before: the software-control calls alone, unlogged (0x8101 fn 6 05 with profiles, 0x8071 fn 5 01 03 04, and without
     // profiles 0x8071 fn 8 01 01 00, which some refuse).

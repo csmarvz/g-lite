@@ -2793,7 +2793,7 @@ class KeyboardPage : DevicePage
         {
             try
             {
-                if (!claimed || KeyboardCalls.StillClaimed(hidpp)) return;
+                if (!claimed || KeyboardCalls.StillClaimed(hidpp) && KeyboardCalls.FullPower(hidpp)) return;
                 G515Profile.Claim(hidpp);
                 claimed = true;
                 if (level != G515Profile.Brightness(hidpp)) G515Profile.SetBrightness(hidpp, level);

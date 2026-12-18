@@ -51,6 +51,7 @@ Facts in [research/g602.md](research/g602.md). No report, no G602 here.
 
 ## Mice and keyboards
 
+- Full power on claim (0x8071 fn 8 `01 01 00`, `G515Profile.Claim`): needed on the G515 (2026-12-18), now also sent to the G915 X, G512 X 75 and PRO X 60 in host mode, untried on those; a refusal is skipped.
 - G515 TKL, wired (#46, [G515.md](G515.md)): a profile G HUB saved is read and saved over since this fix, untried on a real one. Ask its reporter to save (a backup is taken), then send a report: the profile should keep `00 01` and the name. Then: whether the wired one dims and turns off at the saved times; what Ramp down to off (NV setting 0x0020, a row since this fix, untried) changes when turned off; key bindings through 0x1B05 ([G515.md](G515.md): the file's layout mostly read): the Bindings view (shared with the G815 and G915; keystrokes, clicks, media keys and macros tried on the real G515): a G815 or G915 owner clicking through the new view, and a G915 X or RAPID report with a key bound in G HUB, to give them KeyboardKinds.KeyFiles.
 
 - Game mode on the G915 X (#33): its numpad, G keys and media keys can be picked since 0.1.14, from the control list in its second report ([G915X.md](G915X.md), "Game mode"). To try: G5, a numpad key and a media key, each alone, in Game mode; whether G1 to G9 are in that order; Up alone (its id's place in the list looks like Down's). The G915 X TKL's and G512 X 75's lists are still unknown.

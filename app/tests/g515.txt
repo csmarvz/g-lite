@@ -27,6 +27,7 @@ pick Effect Static
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn0
   8071 fn0  00 01
   8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
@@ -60,6 +61,7 @@ pick Effect Static
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 press Color 3080FF
@@ -142,6 +144,7 @@ press Color FFD000
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn1  00 01 FF D0 00 02 00 00 00 00 00 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Static <Color FFD000> Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick G-Lite preset –
@@ -154,6 +157,7 @@ pick G-Lite preset Night
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn1  00 01 FF D0 00 02 00 00 00 00 00 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Static <Color FFD000> Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 press Update
@@ -187,12 +191,14 @@ unlock
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn1  00 04 00 FF 00 00 00 00 13 88 64 01 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 power cycle
   8071 fn5
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8040 fn1
   8071 fn1  00 04 00 FF 00 00 00 00 13 88 64 01 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
@@ -301,6 +307,7 @@ pick Effect Cycle
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn0
   8071 fn0  00 01
   8071 fn0  00 02
@@ -325,6 +332,7 @@ pick Effect Cycle
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn8  01 01
   8071 fn1  00 03 00 FF 00 00 00 00 13 88 64 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 quit
