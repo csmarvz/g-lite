@@ -129,12 +129,4 @@ static class Backups
         }
         catch (Exception) { }
     }
-
-    public static string Describe(G515Profile.Files files)
-    {
-        if (!G515Profile.FilesAreValid(files)) return "damaged, can't be restored";
-        if (files.UserProfile == null) return "factory lighting";
-        var lighting = G515Profile.Decode(files.UserProfile);
-        return lighting == null ? "factory animation" : G515Profile.EffectById(lighting.Effect).Name;
-    }
 }

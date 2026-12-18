@@ -81,6 +81,18 @@ press Save to keyboard
   8101 fnC
   8101 fn8  00 08 00 63
   8101 fn8  00 00 00 10
+  8071 fn0  FF FF
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
   8101 fn8  00 00 00 10
   8101 fn2  00 63
   8101 fn3  01 01 00 3C 01 2C FF FF FF FF FF FF FF FF FF FF
@@ -183,7 +195,7 @@ power cycle
   8071 fn1  00 04 00 FF 00 00 00 00 13 88 64 01 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 menu Backups > Factory reset
-  menu: Factory reset | Restore a backup (off) | <when>, factory lighting, key bindings, first backup | Open the backups folder
+  menu: Factory reset | Restore a backup (off) | <when>, first backup | Open the backups folder
   8101 fn8  01 01 00 63
   8101 fnC
   8101 fnC  00 10
@@ -204,16 +216,7 @@ menu Backups > Factory reset
   8101 fnC  00 60
   8101 fn8  00 00 00 10
   8101 fnC
-  8101 fn8  00 00 00 10
-  8101 fnC
-  8101 fn8  00 08 00 63
-  8101 fnC
-  8101 fnC  00 10
-  8101 fnC  00 20
-  8101 fnC  00 30
-  8101 fnC  00 40
-  8101 fnC  00 50
-  8101 fnC  00 60
+  8071 fn0  FF FF
   8101 fn8  01 01 00 63
   8101 fnC
   8101 fnC  00 10

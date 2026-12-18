@@ -369,7 +369,8 @@ abstract class DevicePage : Control, IPage
         foreach (var backup in list)
         {
             var entry = backup;
-            var item = new ToolStripMenuItem(When(backup) + ", " + describe(backup) + (backup.First ? ", first backup" : ""), null,
+            string described = describe(backup);
+            var item = new ToolStripMenuItem(When(backup) + (described == "" ? "" : ", " + described) + (backup.First ? ", first backup" : ""), null,
                 (s, e) => restore(entry));
             item.Enabled = good(backup);
             menu.Items.Add(item);

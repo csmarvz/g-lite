@@ -283,7 +283,7 @@ static class SelfTest
         Backups.Save("T", G515Profile.Read(keyboard));
         Backups.Save("T", G515Profile.Read(keyboard));
         var saved = Backups.List("T");
-        Check(saved.Count == 1 && saved[0].First && Backups.Describe(saved[0].Files) == "Breathe",
+        Check(saved.Count == 1 && saved[0].First && G515Profile.Decode(saved[0].Files.UserProfile).Effect == 0x0A,
             "first backup, and no copy of an unchanged keyboard");
         G515Profile.Store(keyboard, white);
         G515Profile.Restore(keyboard, saved[0].Files);
@@ -428,19 +428,17 @@ static class SelfTest
         fileKeys[0x01] = Hex("80010001");
         fileKeys[0x02] = Macros.Taps(new[] { new byte[] { 0, 0x04 }, new byte[] { 0, 0x05 }, new byte[] { 0, 0x06 } });
         fileKeys[0x11] = Hex("800300E2");
-        var fileBackup = new Dictionary<string, byte[]>();
-        G515Profile.StoreKeys(fileKeyboard, fileKeys, fileKeysWere, files => fileBackup = files);
+        G515Profile.StoreKeys(fileKeyboard, fileKeys, fileKeysWere);
         Check(fileKeyboard.Flash[0x0000].SequenceEqual(Hex("AA82B82F030181014063E1D0539708021B050022CEB18D7009031B05402393AEA4FC0AFF"))
             && fileKeyboard.Flash[0x0008].SequenceEqual(Hex(boundProfileHex.Replace("0002FFFFFFFF", "0003FFFFFFFF")))
             && fileKeyboard.Flash[0x0009].SequenceEqual(Hex("430004400032440004400032430005400032440005400032430006400032440006FF"))
-            && fileKeyboard.Flash[0x000A].SequenceEqual(actionsFile) && fileKeys[0x02].SequenceEqual(Hex("00090000"))
-            && fileBackup.ContainsKey("0000") && fileBackup.ContainsKey("0008"),
+            && fileKeyboard.Flash[0x000A].SequenceEqual(actionsFile) && fileKeys[0x02].SequenceEqual(Hex("00090000")),
             "a new macro and bindings on a G515 with none are written as G HUB wrote them");
         // A second macro goes after the first, its key pointing to it; the first and its key stay.
         var addedWere = Bindings.Copy(fileKeys);
         var added = Bindings.Copy(fileKeys);
         added[0x12] = Macros.Taps(new[] { new byte[] { 0, 0x07 }, new byte[] { 0, 0x08 } });
-        G515Profile.StoreKeys(fileKeyboard, added, addedWere, files => { });
+        G515Profile.StoreKeys(fileKeyboard, added, addedWere);
         var addedRead = G515Profile.ReadBindings(fileKeyboard);
         Check(added[0x12].SequenceEqual(Hex("00090022")) && addedRead.Macros[0x09].Length == 0x38
             && addedRead.Macros[0x09].Take(0x22).SequenceEqual(Hex("430004400032440004400032430005400032440005400032430006400032440006FF"))
@@ -454,7 +452,7 @@ static class SelfTest
         var manyKeys = widened(Bindings.Copy(added));
         for (int slot = 0x20; slot < 0x3E; slot++) manyKeys[slot] = Hex("80020004");
         manyKeys[0x13] = Macros.Taps(Enumerable.Range(0x04, 26).Select(usage => new byte[] { 0, (byte)usage }).ToList());
-        G515Profile.StoreKeys(fileKeyboard, manyKeys, manyWere, files => { });
+        G515Profile.StoreKeys(fileKeyboard, manyKeys, manyWere);
         var manyRead = G515Profile.ReadBindings(fileKeyboard);
         Check(manyRead.Data.Length == 2 + 11 * 35 && manyRead.Macros[0x09].Length > 0xFF
             && KeyBindings.Slots(KeyBindings.Records(manyRead.Data), 0x40)[0x3D].SequenceEqual(Hex("80020004"))
@@ -468,14 +466,14 @@ static class SelfTest
         var directoryBefore = fileKeyboard.Flash[0x0000];
         fileKeyboard.RefusedWrites.Add(0x0000);
         bool stoppedThrew = false;
-        try { G515Profile.StoreKeys(fileKeyboard, Bindings.Copy(stopped), stoppedWere, files => { }); }
+        try { G515Profile.StoreKeys(fileKeyboard, Bindings.Copy(stopped), stoppedWere); }
         catch (TimeoutException) { stoppedThrew = true; }
         fileKeyboard.RefusedWrites.Clear();
         var afterStop = G515Profile.ReadBindings(fileKeyboard);
         Check(stoppedThrew && fileKeyboard.Flash[0x0000].SequenceEqual(directoryBefore) && afterStop.Data.SequenceEqual(manyRead.Data)
             && afterStop.Macros[0x09].SequenceEqual(manyRead.Macros[0x09]),
             "a G515 key save that stops before the directory leaves the files it lists as they were");
-        G515Profile.StoreKeys(fileKeyboard, stopped, stoppedWere, files => { });
+        G515Profile.StoreKeys(fileKeyboard, stopped, stoppedWere);
         var retried = G515Profile.ReadBindings(fileKeyboard);
         int macrosEnd = manyRead.Macros[0x09].Length;
         Check(stopped[0x14].SequenceEqual(new byte[] { 0x00, 0x09, (byte)(macrosEnd >> 8), (byte)macrosEnd })
@@ -492,7 +490,7 @@ static class SelfTest
         var halfwayKeys = Bindings.Copy(halfwayWere);
         halfwayKeys[0x01] = Hex("80010001");
         halfway.RefusedWrites.Add(0x0000);
-        try { G515Profile.StoreKeys(halfway, Bindings.Copy(halfwayKeys), halfwayWere, files => { }); }
+        try { G515Profile.StoreKeys(halfway, Bindings.Copy(halfwayKeys), halfwayWere); }
         catch (TimeoutException) { }
         halfway.RefusedWrites.Clear();
         bool halfwayRefused = false;
@@ -501,13 +499,13 @@ static class SelfTest
         bool linkedAhead = halfway.Flash[0x0008][93] == 0x00 && halfway.Flash[0x0008][94] == 0x02;
         G515Profile.Restore(halfway, halfwayBackup);
         var mended = G515Profile.ReadBindings(halfway);
-        G515Profile.StoreKeys(halfway, Bindings.Copy(halfwayKeys), halfwayWere, files => { });
+        G515Profile.StoreKeys(halfway, Bindings.Copy(halfwayKeys), halfwayWere);
         var relinked = G515Profile.ReadBindings(halfway);
         Check(halfwayRefused && linkedAhead && mended.Entry == null && relinked.Entry != null
             && halfway.Flash[0x0008][94] == relinked.Entry.Number && KeyBindings.Records(relinked.Data).Count == 1,
             "a first key binding stopped halfway is mended by a restore and the next save");
-        // A backup with the key files (KeyFilesMark), from the 11:36 files: restored after a factory reset (the files to 0x0009 and
-        // 0x000A), then over itself, where they move to 0x000B and 0x000C and the macro pointers follow; each key does what it did, its macro the same steps.
+        // A whole backup (G515Profile.Whole), from the 11:36 files: restored after a factory reset, every file goes back where it was,
+        // byte for byte; one stopped before the directory is mended by the same restore again.
         Func<FakeHidpp, string> keysOf = keyFileKeyboard =>
         {
             var keysRead = G515Profile.ReadBindings(keyFileKeyboard);
@@ -520,23 +518,33 @@ static class SelfTest
             }));
         };
         string threeKeys = keysOf(three);
-        var fullBackup = G515Profile.WithKeyFiles(three, G515Profile.Read(three));
+        var threeFiles = three.Flash.Where(pair => pair.Key < 0x0100).ToDictionary(pair => pair.Key, pair => (byte[])pair.Value.Clone());
+        Func<bool> threeBack = () => threeFiles.All(pair => three.Flash[pair.Key].SequenceEqual(pair.Value));
+        var wholeBackup = G515Profile.Whole(three);
         G515Profile.FactoryReset(three);
         bool resetDropped = G515Profile.ReadBindings(three).Entry == null;
-        G515Profile.Restore(three, new Backups.Entry { Data = fullBackup }.Files, fullBackup);
-        string restoredKeys = keysOf(three);
-        G515Profile.Restore(three, new Backups.Entry { Data = fullBackup }.Files, fullBackup);
-        var movedRead = G515Profile.ReadBindings(three);
-        Check(resetDropped && fullBackup.ContainsKey("0009") && fullBackup.ContainsKey("000B") && restoredKeys == threeKeys
-            && keysOf(three) == threeKeys && !threeKeys.Contains("missing") && movedRead.Macros.ContainsKey(0x0B) && movedRead.Entry.File == 0x0C
-            && KeyBindings.Records(movedRead.Data).Select(KeyBindings.Binding).Where(Macros.IsMacro).All(binding => binding[1] == 0x0B)
-            && three.Flash[0x0008][94] == movedRead.Entry.Number,
-            "a G515 backup with its key files puts back the key bindings and macros, moved to free files");
-        // A backup from before (no KeyFilesMark) still restores the lighting only, the keys as they are.
+        G515Profile.Restore(three, new Backups.Entry { Data = wholeBackup }.Files, wholeBackup);
+        Check(resetDropped && wholeBackup.ContainsKey("0009") && wholeBackup.ContainsKey("000B") && threeBack() && keysOf(three) == threeKeys
+            && !threeKeys.Contains("missing"),
+            "a whole G515 backup puts every file back where it was");
+        G515Profile.FactoryReset(three);
+        three.RefusedWrites.Add(0x0000);
+        bool restoreStopped = false;
+        try { G515Profile.Restore(three, new Backups.Entry { Data = wholeBackup }.Files, wholeBackup); }
+        catch (TimeoutException) { restoreStopped = true; }
+        three.RefusedWrites.Clear();
+        G515Profile.Restore(three, new Backups.Entry { Data = wholeBackup }.Files, wholeBackup);
+        Check(restoreStopped && threeBack(), "a whole restore stopped before the directory is mended by the same restore again");
+        var incomplete = new Dictionary<string, byte[]>(wholeBackup);
+        incomplete.Remove("0009");
+        bool incompleteRefused = false;
+        try { G515Profile.Restore(three, new Backups.Entry { Data = incomplete }.Files, incomplete); }
+        catch (RefusedException) { incompleteRefused = true; }
+        Check(incompleteRefused && threeBack(), "a whole backup missing a file it lists is refused");
+        // A backup from before (no WholeMark) still restores the lighting only, the keys as they are.
         var lightingOnly = Backups.FromFiles(G515Profile.Read(three));
         G515Profile.Restore(three, new Backups.Entry { Data = lightingOnly }.Files, lightingOnly);
-        Check(G515Profile.ReadBindings(three).Entry.File == 0x0C && keysOf(three) == threeKeys,
-            "a G515 backup without its key files leaves the key bindings as they are");
+        Check(threeBack() && keysOf(three) == threeKeys, "a G515 backup without its key files leaves the key bindings as they are");
         G515Profile.FactoryReset(remapped);
         Check(remapped.Flash[0x0008].SequenceEqual(factory)
             && remapped.Flash[0x0000].SequenceEqual(G515Profile.BuildDirectory(factoryDir, factory)),

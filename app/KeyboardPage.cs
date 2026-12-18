@@ -2032,7 +2032,8 @@ class KeyboardPage : DevicePage
     void ShowBackups()
     {
         BackupMenu(backupsButton, BackupId, "Factory reset", FactoryReset,
-            entry => Backups.Describe(entry.Files) + (entry.Get(G515Profile.KeyFilesMark) != null ? ", key bindings" : ""),
+            entry => !G515Profile.FilesAreValid(entry.Files) ? "damaged, can't be restored"
+                : entry.Get(G515Profile.WholeMark) == null ? "lighting only" : "",
             entry => G515Profile.FilesAreValid(entry.Files), entry => Restore(entry, "the backup from " + When(entry), false));
     }
 
@@ -2050,35 +2051,37 @@ class KeyboardPage : DevicePage
         var powerSettings = factory && powerOn != null
             ? powerOn.Where(pair => pair.Key != StartupEffect.Demo).ToDictionary(pair => pair.Key, pair => pair.Value != null)
             : new Dictionary<int, bool>();
-        var powerSet = new List<int>();
+        var powerSet = new Dictionary<int, bool>();
         string powerFailed = null;
         RunOnDevice(hidpp =>
         {
             if (factory)
             {
-                Backups.Save(BackupId, Backup(hidpp, G515Profile.Read(hidpp)), DeviceLabel);
+                Backups.Save(BackupId, Backup(hidpp), DeviceLabel);
                 G515Profile.FactoryReset(hidpp);
-                // The reset is done: a power-on setting that fails is said, not taken as the reset failing.
-                try
-                {
+            }
+            else G515Profile.Restore(hidpp, backup.Files, backup.Data);
+            // The files are done: a power-on setting that fails is said, not taken as the reset or restore failing.
+            try
+            {
+                if (factory)
                     foreach (var setting in powerSettings)
                     {
                         StartupEffect.Set(hidpp, found, setting.Key, true, setting.Value);
-                        powerSet.Add(setting.Key);
+                        powerSet[setting.Key] = true;
                     }
-                }
-                catch (HidppError ex) { powerFailed = ex.Message; }
-                catch (TimeoutException ex) { powerFailed = ex.Message; }
-                catch (RefusedException ex) { powerFailed = ex.Message; }
+                else foreach (var pair in StartupEffect.PutBack(hidpp, found, backup.Data)) powerSet[pair.Key] = pair.Value;
             }
-            else G515Profile.Restore(hidpp, backup.Files, backup.Data);
+            catch (HidppError ex) { powerFailed = ex.Message; }
+            catch (TimeoutException ex) { powerFailed = ex.Message; }
+            catch (RefusedException ex) { powerFailed = ex.Message; }
             claimed = false;
             if (level >= 0) G515Profile.SetBrightness(hidpp, level);
         }, () =>
         {
-            foreach (int setting in powerSet) StartupEffect.Remember(setting, found, true);
-            Note = !factory ? "Restored " + what : powerFailed == null ? "Reset to the factory settings"
-                : "Reset to the factory settings, but the power-on settings weren't set: " + powerFailed;
+            foreach (var pair in powerSet) StartupEffect.Remember(pair.Key, found, pair.Value);
+            Note = (factory ? "Reset to the factory settings" : "Restored " + what)
+                + (powerFailed == null ? "" : ", but the power-on settings weren't set: " + powerFailed);
             dirty = false;
             Load();
         });
@@ -2086,10 +2089,12 @@ class KeyboardPage : DevicePage
 
     void FactoryReset() { Restore(null, null, true); }
 
-    // A backup's files: the lighting's, and on a KeyFiles keyboard its key bindings and macros, which a restore then puts back too.
-    Dictionary<string, byte[]> Backup(Hidpp hidpp, G515Profile.Files files)
+    // One backup of all the keyboard holds that G-Lite writes: its onboard files and its power-on settings, put back whole by Restore.
+    Dictionary<string, byte[]> Backup(Hidpp hidpp)
     {
-        return kind.KeyFiles ? G515Profile.WithKeyFiles(hidpp, files) : Backups.FromFiles(files);
+        var data = G515Profile.Whole(hidpp);
+        foreach (var pair in StartupEffect.Backup(hidpp, found)) data[pair.Key] = pair.Value;
+        return data;
     }
 
     protected override void Revert()
@@ -2160,16 +2165,15 @@ class KeyboardPage : DevicePage
         LogUserAction("Save to keyboard");
         RunOnDevice(hidpp =>
         {
+            Backups.Save(BackupId, Backup(hidpp), DeviceLabel);
             // The keys first: the lighting's save then lists their new CRC32s with the directory it reads.
             if (keys != null)
             {
-                G515Profile.StoreKeys(hidpp, keys, keysWere, keyFiles => Backups.Save(BackupId, keyFiles, DeviceLabel));
+                G515Profile.StoreKeys(hidpp, keys, keysWere);
                 claimed = false;
             }
             if (!lightingToo) return;
-            var files = G515Profile.Snapshot(hidpp);
-            Backups.Save(BackupId, Backup(hidpp, files), DeviceLabel);
-            G515Profile.Store(hidpp, files, lighting);
+            G515Profile.Store(hidpp, G515Profile.Snapshot(hidpp), lighting);
             claimed = false;
         }, () =>
         {

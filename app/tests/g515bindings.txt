@@ -94,25 +94,6 @@ pick F6 Default
 check nothing is written before Save
   = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Default [Revert] [Save to keyboard]
 press Save to keyboard
-  8101 fn8  00 00 00 10
-  8101 fnC
-  8101 fn8  00 00 00 19
-  8101 fnC
-  8101 fnC  00 10
-  8101 fn8  00 00 00 1A
-  8101 fnC
-  8101 fnC  00 10
-  8101 fn8  00 08 00 63
-  8101 fnC
-  8101 fnC  00 10
-  8101 fnC  00 20
-  8101 fnC  00 30
-  8101 fnC  00 40
-  8101 fnC  00 50
-  8101 fnC  00 60
-  8101 fn8  00 09 00 18
-  8101 fnC
-  8101 fnC  00 10
   8101 fn8  01 01 00 63
   8101 fnC
   8101 fnC  00 10
@@ -139,6 +120,10 @@ press Save to keyboard
   8101 fn8  00 00 00 1A
   8101 fnC
   8101 fnC  00 10
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  8071 fn0  FF FF
   8101 fn8  00 00 00 10
   8101 fnC
   8101 fn8  00 00 00 19

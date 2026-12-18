@@ -73,6 +73,47 @@ static class StartupEffect
         else throw new NotSupportedException("The device doesn't have this setting");
     }
 
+    // For a backup: each setting the device reads, by BackupKey, as its state and, on 0x8071, the six parameters after it.
+    public static Dictionary<string, byte[]> Backup(Hidpp hidpp, FoundDevice found)
+    {
+        var saved = new Dictionary<string, byte[]>();
+        byte feature;
+        int advertised;
+        bool rgb = Rgb(hidpp, found, out feature, out advertised);
+        if (!rgb && !Led(hidpp, found, out feature, out advertised)) return saved;
+        foreach (int setting in (rgb ? OfferedRgb : Offered).Where(setting => (advertised & setting) != 0))
+            try
+            {
+                saved[BackupKey(setting)] = rgb ? hidpp.Call(feature, 3, 0x00, (byte)(setting >> 8), (byte)setting).Skip(3).Take(7).ToArray()
+                    : hidpp.Call(feature, 4, (byte)(setting >> 8), (byte)setting).Skip(2).Take(1).ToArray();
+            }
+            catch (HidppError) { }
+        return saved;
+    }
+
+    // A backup's key: four characters, as its files'.
+    static string BackupKey(int setting) { return "N" + setting.ToString("X3"); }
+
+    // Sets each setting a backup holds as it was; returns them, on or off, for the caller to Remember.
+    public static Dictionary<int, bool> PutBack(Hidpp hidpp, FoundDevice found, Dictionary<string, byte[]> data)
+    {
+        var put = new Dictionary<int, bool>();
+        byte feature;
+        int advertised;
+        bool rgb = Rgb(hidpp, found, out feature, out advertised);
+        if (!rgb && !Led(hidpp, found, out feature, out advertised)) return put;
+        foreach (int setting in (rgb ? OfferedRgb : Offered).Where(setting => (advertised & setting) != 0))
+        {
+            byte[] saved;
+            if (!data.TryGetValue(BackupKey(setting), out saved) || saved == null || saved.Length != (rgb ? 7 : 1)) continue;
+            byte high = (byte)(setting >> 8), low = (byte)setting;
+            if (rgb) hidpp.Call(feature, 3, new byte[] { 0x01, high, low }.Concat(saved).ToArray());
+            else hidpp.Call(feature, 5, high, low, saved[0]);
+            put[setting] = saved[0] != 2;
+        }
+        return put;
+    }
+
     // 0x8071 when it advertises the startup effect or the demo, else 0x8070, which may hold them (the shutdown effect alone doesn't
     // make 0x8071 the one).
     static bool Rgb(Hidpp hidpp, FoundDevice found, out byte feature, out int advertised)

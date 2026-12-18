@@ -414,7 +414,7 @@ static class G515Profile
 
     public static void Restore(Hidpp hidpp, Files backup) { Restore(hidpp, backup, null); }
 
-    // data: the backup whole; one with KeyFilesMark puts back the key bindings and macros too (WithKeyFilesOf).
+    // data: the backup's files; one with WholeMark is written back whole (RestoreWhole), one from before restores the lighting only.
     public static void Restore(Hidpp hidpp, Files backup, Dictionary<string, byte[]> data)
     {
         var now = Read(hidpp);
@@ -423,6 +423,7 @@ static class G515Profile
         if (backup.FactoryProfile != null
             && (!backup.FactoryProfile.SequenceEqual(now.FactoryProfile) || !backup.FactoryDir.SequenceEqual(now.FactoryDir)))
             throw new RefusedException("This backup is from a different keyboard, not restoring it");
+        if (data != null && data.ContainsKey(WholeMark)) { RestoreWhole(hidpp, now, backup.UserDir, data); return; }
         // Only the lighting a save writes goes back, into the profile as it is now, and the directory keeps its other entries: a
         // backup from before G HUB remapped a key would otherwise drop the remap (docs/G515.md). A profile that doesn't match its
         // entry (a save that stopped halfway) is mended the same way.
@@ -438,96 +439,59 @@ static class G515Profile
             });
         var source = backup.UserProfile ?? now.FactoryProfile;
         var profile = now.UserProfile == null ? (byte[])source.Clone() : WithLightingOf(now.UserProfile, source);
-        var directory = DirectoryFor(now, profile);
-        if (data != null && data.ContainsKey(KeyFilesMark))
-        {
-            var keyFiles = new Dictionary<int, byte[]>();
-            directory = WithKeyFilesOf(directory, profile, backup.UserDir, data, keyFiles);
-            directory = WithChecksum(directory, ProfileEntry(directory) ?? Unexpected(), profile);
-            foreach (var pair in keyFiles) SaveFile(hidpp, pair.Key, pair.Value, Crc32(pair.Value));
-        }
-        WriteFiles(hidpp, now, profile, directory);
+        WriteFiles(hidpp, now, profile, DirectoryFor(now, profile));
     }
 
-    // A backup's mark that it holds every 0x1B05 file its directory listed (none too); a backup without it, from before, restores
-    // the lighting only. Not a file: user files are below 0x0100.
-    public const string KeyFilesMark = "1B05";
+    // A backup's mark that it holds the user directory and every file it lists, the whole of what G-Lite may write (Whole). "1B05" from
+    // the first builds, whose backups held every 0x1B05 file: all the G515 lists besides its profile. Not a file: user files are below
+    // 0x0100.
+    public const string WholeMark = "1B05";
 
-    // The files a backup holds: the lighting's, and every 0x1B05 file with KeyFilesMark.
-    public static Dictionary<string, byte[]> WithKeyFiles(Hidpp hidpp, Files files)
+    // For a backup: the factory files, to tell the keyboard, then the user directory and every file it lists, as read.
+    public static Dictionary<string, byte[]> Whole(Hidpp hidpp)
     {
+        var files = Read(hidpp);
         var data = Backups.FromFiles(files);
-        var keyFiles = KeyFiles(hidpp);
-        if (keyFiles != null) foreach (var pair in keyFiles.Where(pair => pair.Key != "0000" && pair.Key != "0008")) data[pair.Key] = pair.Value;
-        data[KeyFilesMark] = new byte[] { 0x01 };
+        if (files.UserDir != null)
+            foreach (var entry in OnboardEntry.Read(files.UserDir).Where(entry => entry.File != UserDirFile && entry.File < FactoryDirFile))
+                if (!data.ContainsKey(entry.File.ToString("X4"))) data[entry.File.ToString("X4")] = ReadFile(hidpp, entry.File, entry.Length);
+        data[WholeMark] = new byte[] { 0x01 };
         return data;
     }
 
-    // The 0x1B05 entries backupDirectory lists (none without one) in place of directory's, each file written to one directory doesn't
-    // list (into keyFiles, by file), so the files it lists stay whole until it is written; the bindings' macro pointers follow their
-    // files, and profile's link (bytes 93-94) names the bindings' new entry, FF FF with none. Refuses a backup whose files don't
-    // match its directory, and macros that jump, whose jumps name their file.
-    static byte[] WithKeyFilesOf(byte[] directory, byte[] profile, byte[] backupDirectory, Dictionary<string, byte[]> data,
-        Dictionary<int, byte[]> keyFiles)
+    // Each file the backup's directory lists, checked against its entry, written back where it was (only those that differ), then the
+    // directory, then its profile runs. A restore that stops halfway leaves files the directory doesn't match, which the screen shows as
+    // half written: the same restore again mends it, since it doesn't depend on what the keyboard holds. With no user directory in the
+    // backup (nothing saved then), the keyboard goes back to its factory files.
+    static void RestoreWhole(Hidpp hidpp, Files now, byte[] directory, Dictionary<string, byte[]> data)
     {
-        var listed = OnboardEntry.Read(directory);
-        if (listed.Any(entry => entry.Feature == 0x1B05 && entry.File < FirstBindingFile))
-            throw new RefusedException("The keyboard's key bindings aren't laid out the way G-Lite expects, not touching them");
-        var saved = backupDirectory == null ? new List<OnboardEntry>()
-            : OnboardEntry.Read(backupDirectory).Where(entry => entry.Feature == 0x1B05).ToList();
-        var contents = new Dictionary<int, byte[]>();
-        foreach (var entry in saved)
+        if (directory == null)
+        {
+            var factory = (byte[])now.FactoryProfile.Clone();
+            WriteFiles(hidpp, now, factory, BuildDirectory(now.FactoryDir, factory));
+            return;
+        }
+        var profileEntry = ProfileEntry(directory);
+        if (!ValidDirectory(directory) || profileEntry == null)
+            throw new RefusedException("The backup's list of files isn't laid out the way G-Lite expects, not restoring it");
+        var files = new Dictionary<int, byte[]>();
+        foreach (var entry in OnboardEntry.Read(directory))
         {
             byte[] file;
-            if (entry.File < FirstBindingFile || !data.TryGetValue(entry.File.ToString("X4"), out file) || file == null
-                || file.Length != entry.Length || Crc32(file) != entry.Checksum || contents.ContainsKey(entry.File))
-                throw new RefusedException("The backup's key bindings don't match its list of files, not restoring it");
-            contents[entry.File] = file;
+            if (entry.File == UserDirFile || entry.File >= FactoryDirFile || files.ContainsKey(entry.File)
+                || !data.TryGetValue(entry.File.ToString("X4"), out file) || file == null || file.Length != entry.Length
+                || Crc32(file) != entry.Checksum)
+                throw new RefusedException("The backup doesn't hold every file its list names, not restoring it");
+            files[entry.File] = file;
         }
-        var bindingEntries = saved.Where(entry => IsBindings(backupDirectory, entry)).ToList();
-        if (bindingEntries.Count > 1) throw new RefusedException("The backup's key bindings aren't laid out the way G-Lite expects, not restoring it");
-        if (bindingEntries.Count == 1)
-            foreach (var binding in KeyBindings.Records(contents[bindingEntries[0].File]).Select(KeyBindings.Binding).Where(Macros.IsMacro))
-            {
-                byte[] macroFile;
-                if (!contents.TryGetValue(binding[1], out macroFile)) continue;
-                // Macros.Steps reads a file once, then once more for each jump it follows.
-                int reads = 0;
-                Macros.Steps(file => { reads++; return file == binding[1] ? macroFile.Concat(new byte[] { 0xFF, 0xFF }).ToArray() : null; },
-                    binding[1], binding[2] << 8 | binding[3]);
-                if (reads > 1) throw new RefusedException("The backup has macros that jump, which G-Lite doesn't move, not restoring it");
-            }
-        foreach (var entry in listed.Where(entry => entry.Feature == 0x1B05).OrderByDescending(entry => entry.At))
+        foreach (var pair in files)
         {
-            directory = directory.Take(entry.At).Concat(directory.Skip(entry.At + 10)).ToArray();
-            directory[4]--;
+            var current = ReadFile(hidpp, pair.Key, pair.Value.Length);
+            if (current == null || !current.SequenceEqual(pair.Value)) SaveFile(hidpp, pair.Key, pair.Value, Crc32(pair.Value));
         }
-        var taken = new HashSet<int>(listed.Select(entry => entry.File));
-        var moved = new Dictionary<int, int>();
-        int candidate = FirstBindingFile;
-        foreach (var entry in saved)
-        {
-            while (taken.Contains(candidate)) candidate++;
-            if (candidate > 0xFF) Unexpected();
-            moved[entry.File] = candidate++;
-        }
-        int link = 0xFFFF;
-        foreach (var entry in saved)
-        {
-            var file = (byte[])contents[entry.File].Clone();
-            bool bindings = IsBindings(backupDirectory, entry);
-            if (bindings)
-                for (int at = KeyBindings.HeaderLength; at + KeyBindings.RecordLength <= file.Length; at += KeyBindings.RecordLength)
-                    if (file[at + 3] == 0x00 && file[at + 7] == 0x00 && moved.ContainsKey(file[at + 8])) file[at + 8] = (byte)moved[file[at + 8]];
-            int number;
-            directory = WithEntry(directory, OnboardEntry.Read(directory), backupDirectory[entry.At + 3] & 0xF0, moved[entry.File], file, out number);
-            if (bindings) link = number;
-            keyFiles[moved[entry.File]] = file;
-        }
-        profile[BindingsLinkAt] = (byte)(link >> 8);
-        profile[BindingsLinkAt + 1] = (byte)link;
-        FixChecksum(directory);
-        return directory;
+        if (now.UserDir == null || !directory.SequenceEqual(now.UserDir))
+            SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(DirHeaderAt).ToArray()));
+        Select(hidpp, profileEntry.Number, profileEntry.Length, profileEntry.Checksum);
     }
 
     // ---- G HUB's key bindings, a 0x1B05 file the directory lists (docs/G515.md) ----
@@ -667,12 +631,11 @@ static class G515Profile
     // directory's 0x1B05 entry of flags 00, made when there is none, and its key then points to it (`00 <file> <offset BE16>`, as G
     // HUB places them back to back, docs/G515.md); keys is changed so. The file is written over in place, as G HUB does, which keeps
     // its listed bytes as they were: a save that stops before the directory leaves the list, read at its length, as it was. Then the bindings (StoreBindings), a key unchanged since the
-    // read (keysWere) keeping its record. Everything it changes is backed up first.
-    public static void StoreKeys(Hidpp hidpp, byte[][] keys, byte[][] keysWere, Action<Dictionary<string, byte[]>> backup)
+    // read (keysWere) keeping its record. The caller backs up first (Whole).
+    public static void StoreKeys(Hidpp hidpp, byte[][] keys, byte[][] keysWere)
     {
         var read = ReadBindings(hidpp);
         if (read == null) throw new RefusedException("Save to the keyboard once first: the key bindings go with its profile");
-        backup(WithKeyFiles(hidpp, Read(hidpp)));
         var recordsRead = KeyBindings.Records(read.Data);
         var newSlots = Enumerable.Range(0, keys.Length).Where(slot => Macros.IsNew(keys[slot])).ToList();
         if (newSlots.Count > 0)
@@ -736,23 +699,6 @@ static class G515Profile
             if (steps != null) bodies[Macros.Key(binding)] = Macros.Body(steps);
         }
         return bodies;
-    }
-
-    // The directory, the profile and every 0x1B05 file the directory lists, as read and by file as "0009", for a backup; null with no
-    // user directory.
-    public static Dictionary<string, byte[]> KeyFiles(Hidpp hidpp)
-    {
-        var directory = ReadDirectory(hidpp);
-        if (directory == null) return null;
-        var files = new Dictionary<string, byte[]> { { "0000", directory } };
-        var profile = ReadFile(hidpp, UserProfileFile, ProfileLength);
-        if (profile != null) files["0008"] = profile;
-        foreach (var entry in OnboardEntry.Read(directory).Where(entry => entry.Feature == 0x1B05 && entry.File >= FirstBindingFile))
-        {
-            var data = ReadFile(hidpp, entry.File, entry.Length);
-            if (data != null) files[entry.File.ToString("X4")] = data;
-        }
-        return files;
     }
 
     // The keyboard's onboard memory as it came: the factory profile whole in 0x0008, and a directory built from the factory one that
