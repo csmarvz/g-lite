@@ -81,13 +81,13 @@ class OnboardEntry
 static class G515Profile
 {
     // The onboard files (0x8101), read off the G515: never write the factory ones (CLAUDE.md).
-    const int UserDirFile = 0x0000, UserProfileFile = 0x0008, FactoryDirFile = 0x0100, FactoryProfileFile = 0x0101;
+    public const int UserDirFile = 0x0000, UserProfileFile = 0x0008, FactoryDirFile = 0x0100, FactoryProfileFile = 0x0101;
 
     // A profile file: `01 01`, the idle and sleep times in seconds (big-endian, FFFF for never), then four 11-byte lighting records: two
     // for the lighting, two for it dimmed. G HUB writes `00 01` and its name in bytes 6-29 (UTF-16 big endian, "PROFILE_NAM" on a
     // wired G515 TKL, docs/G515.md); a save keeps both. Each bit of the record choice picks the first of its pair (bit 0 the lighting, bit 1 the
     // dimmed); G-Lite writes the second of each and a choice of 0.
-    const int ProfileLength = 99, IdleAt = 2, SleepAt = 4, RecordsAt = 30, RecordLength = 11, RecordChoiceAt = 74;
+    public const int ProfileLength = 99, IdleAt = 2, SleepAt = 4, RecordsAt = 30, RecordLength = 11, RecordChoiceAt = 74;
 
     // A directory file: its CRC32 over the rest (big-endian), a header, the profile's CRC32, the profile's file id, then FF. The factory
     // one, and the user one G-Lite builds when there is none; G HUB's user directory can list a 0x1B05 file after the profile (key
@@ -152,7 +152,7 @@ static class G515Profile
     static int Max3(int color) { return Math.Max(color >> 16 & 0xFF, Math.Max(color >> 8 & 0xFF, color & 0xFF)); }
     static int ReadUInt16BigEndian(byte[] bytes, int offset) { return bytes[offset] << 8 | bytes[offset + 1]; }
     static void Put16(byte[] bytes, int offset, int value) { bytes[offset] = (byte)(value >> 8); bytes[offset + 1] = (byte)value; }
-    static void Put32(byte[] bytes, int offset, uint value)
+    public static void Put32(byte[] bytes, int offset, uint value)
     {
         bytes[offset] = (byte)(value >> 24); bytes[offset + 1] = (byte)(value >> 16);
         bytes[offset + 2] = (byte)(value >> 8); bytes[offset + 3] = (byte)value;
@@ -231,7 +231,7 @@ static class G515Profile
 
     // The directory with only the entry's CRC32 and its own changed: the other entries (G HUB's 0x1B05 key bindings, other profiles)
     // stay as read.
-    static byte[] WithChecksum(byte[] directory, OnboardEntry entry, byte[] file)
+    public static byte[] WithChecksum(byte[] directory, OnboardEntry entry, byte[] file)
     {
         var changed = (byte[])directory.Clone();
         Put32(changed, entry.At + 5, Crc32(file));
@@ -241,7 +241,7 @@ static class G515Profile
 
     // The G515's profile entry in a user directory read whole: its CRC32 checks, every entry it counts was read, and exactly one is a
     // profile, 0x0008 of 99 bytes. Null otherwise.
-    static OnboardEntry ProfileEntry(byte[] directory)
+    public static OnboardEntry ProfileEntry(byte[] directory)
     {
         if (!ValidDirectory(directory)) return null;
         var entries = OnboardEntry.Read(directory);
@@ -302,14 +302,14 @@ static class G515Profile
         return collected.Take(size).ToArray();
     }
 
-    static byte[] ReadFile(Hidpp hidpp, int address, int size)
+    public static byte[] ReadFile(Hidpp hidpp, int address, int size)
     {
         try { hidpp.Call(hidpp.FeatureIndex(0x8101), 8, (byte)(address >> 8), (byte)address, (byte)(size >> 8), (byte)size); }
         catch (HidppError ex) { if (ex.Code == 4 && address < FactoryDirFile) return null; throw; }
         return ReadBuffer(hidpp, size);
     }
 
-    static void SaveFile(Hidpp hidpp, int address, byte[] data, uint checksum)
+    public static void SaveFile(Hidpp hidpp, int address, byte[] data, uint checksum)
     {
         if (address >= FactoryDirFile) throw new InvalidOperationException("refusing to write factory storage");
         byte feature = hidpp.FeatureIndex(0x8101);
@@ -412,8 +412,6 @@ static class G515Profile
         WriteFiles(hidpp, files, profile, DirectoryFor(files, profile));
     }
 
-    public static void Restore(Hidpp hidpp, Files backup) { Restore(hidpp, backup, null); }
-
     // data: the backup's files; one with WholeMark is written back whole (RestoreWhole), one from before restores the lighting only.
     public static void Restore(Hidpp hidpp, Files backup, Dictionary<string, byte[]> data)
     {
@@ -489,216 +487,8 @@ static class G515Profile
             var current = ReadFile(hidpp, pair.Key, pair.Value.Length);
             if (current == null || !current.SequenceEqual(pair.Value)) SaveFile(hidpp, pair.Key, pair.Value, Crc32(pair.Value));
         }
-        if (now.UserDir == null || !directory.SequenceEqual(now.UserDir))
-            SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(DirHeaderAt).ToArray()));
+        if (now.UserDir == null || !directory.SequenceEqual(now.UserDir)) SaveDirectory(hidpp, directory);
         Select(hidpp, profileEntry.Number, profileEntry.Length, profileEntry.Checksum);
-    }
-
-    // ---- G HUB's key bindings, a 0x1B05 file the directory lists (docs/G515.md) ----
-
-    // The profile's bytes 93-94: `00 <number>` of the directory's 0x1B05 entry, FF FF with none (G HUB with no key bound, and the factory
-    // profile; docs/G515.md).
-    const int BindingsLinkAt = 93;
-    // The first file id G HUB used for key bindings and macros; it takes the lowest free one from there (0x0009, 0x000A, 0x000B seen).
-    const int FirstBindingFile = 0x0009;
-    // An entry's length: its low 12 bits (its byte 3's high bits are flags: 40 the bindings, 00 the macros).
-    const int MaxFileLength = 0xFFF;
-
-    static int FreeFile(List<OnboardEntry> entries)
-    {
-        int file = Enumerable.Range(FirstBindingFile, 0x100 - FirstBindingFile).FirstOrDefault(candidate => entries.All(entry => entry.File != candidate));
-        if (file == 0) Unexpected();
-        return file;
-    }
-
-    static void SetLength(byte[] directory, int at, int length)
-    {
-        directory[at + 3] = (byte)(directory[at + 3] & 0xF0 | length >> 8);
-        directory[at + 4] = (byte)length;
-    }
-
-    static void FixChecksum(byte[] directory) { Put32(directory, DirChecksumAt, Crc32(directory.Skip(DirHeaderAt).ToArray())); }
-
-    // A new 0x1B05 entry before the directory's FF: number one past the highest, flags 40 for the bindings, 00 for the macros.
-    static byte[] WithEntry(byte[] directory, List<OnboardEntry> entries, int flags, int file, byte[] data, out int number)
-    {
-        number = entries.Max(entry => entry.Number) + 1;
-        var entryBytes = new byte[] { (byte)number, 0x1B, 0x05, (byte)(flags | data.Length >> 8), (byte)data.Length, 0, 0, 0, 0, (byte)file };
-        Put32(entryBytes, 5, Crc32(data));
-        int end = 5 + 10 * entries.Count;
-        var changed = directory.Take(end).Concat(entryBytes).Concat(directory.Skip(end)).ToArray();
-        changed[4]++;
-        return changed;
-    }
-
-    // Entry is null when the directory lists no key bindings: Data is then an empty file. Macros: the other 0x1B05 files (the macros,
-    // flag 00 where the bindings' is 40), by file, those whose CRC32 checks.
-    public class BindingFile
-    {
-        public byte[] Directory, Profile, Data;
-        public OnboardEntry Entry;
-        public Dictionary<int, byte[]> Macros = new Dictionary<int, byte[]>();
-    }
-
-    static bool IsBindings(byte[] directory, OnboardEntry entry) { return (directory[entry.At + 3] & 0xF0) == 0x40; }
-
-    // The directory, the profile and the directory's one 0x1B05 entry and its file, each checked against the CRC32 its entry lists, and
-    // the profile's link to the entry; null when there is no user directory (nothing saved yet). A link to no entry, or FF FF beside a
-    // bindings entry, is a save that stopped between the profile and the directory (once the profile's CRC32 is mended by a restore):
-    // read, and the next save sets it.
-    public static BindingFile ReadBindings(Hidpp hidpp)
-    {
-        var directory = ReadDirectory(hidpp);
-        if (directory == null) return null;
-        var profileEntry = ProfileEntry(directory);
-        if (profileEntry == null)
-            throw new RefusedException("The keyboard's list of files isn't laid out the way G-Lite expects, not touching it");
-        var profile = ReadFile(hidpp, UserProfileFile, ProfileLength);
-        if (profile == null || !ValidProfile(profile) || Crc32(profile) != profileEntry.Checksum)
-            throw new RefusedException("The keyboard's profile doesn't match its list of files, not touching its key bindings");
-        var all = OnboardEntry.Read(directory).Where(entry => entry.Feature == 0x1B05).ToList();
-        var entries = all.Where(entry => IsBindings(directory, entry)).ToList();
-        int link = profile[BindingsLinkAt] << 8 | profile[BindingsLinkAt + 1];
-        var found = new BindingFile { Directory = directory, Profile = profile, Data = KeyBindings.File(new byte[0][]) };
-        foreach (var macro in all.Where(entry => !IsBindings(directory, entry)))
-        {
-            var macroData = ReadFile(hidpp, macro.File, macro.Length);
-            if (macroData != null && Crc32(macroData) == macro.Checksum) found.Macros[macro.File] = macroData;
-        }
-        bool linkStale = link == 0xFFFF || OnboardEntry.Read(directory).All(entry => entry.Number != link);
-        if (entries.Count == 0)
-        {
-            if (!linkStale) throw new RefusedException("The keyboard's profile points to key bindings it doesn't list, not touching them");
-            return found;
-        }
-        var listed = entries[0];
-        if (entries.Count > 1 || listed.File < FirstBindingFile || listed.Length < 2 || link != listed.Number && !linkStale)
-            throw new RefusedException("The keyboard's key bindings aren't laid out the way G-Lite expects, not touching them");
-        var data = ReadFile(hidpp, listed.File, listed.Length);
-        if (data == null || Crc32(data) != listed.Checksum)
-            throw new RefusedException("The keyboard's key bindings don't match its list of files, not touching them");
-        found.Entry = listed;
-        found.Data = data;
-        return found;
-    }
-
-    // As G HUB leaves them (docs/G515.md): the bindings in a file the directory doesn't list (the lowest free from 0x0009), so the one
-    // it lists stays whole until the directory moves to the new one; the first ones with a new entry, the profile pointing to it; none,
-    // no entry and the profile's link FF FF. An entry keeps its number, so the profile changes only with the first and the last
-    // binding. Then the profile's CRC32 and the directory's, and the profile runs so the keyboard reads them again.
-    public static void StoreBindings(Hidpp hidpp, BindingFile read, byte[] data)
-    {
-        if (data.Length < 2 || data.Length > MaxFileLength) throw new RefusedException("Too many key bindings");
-        bool none = KeyBindings.Records(data).Count == 0;
-        var directory = (byte[])read.Directory.Clone();
-        var profile = (byte[])read.Profile.Clone();
-        var entries = OnboardEntry.Read(directory);
-        int file = -1, number = -1;
-        if (none)
-        {
-            if (read.Entry != null)
-            {
-                directory = directory.Take(read.Entry.At).Concat(directory.Skip(read.Entry.At + 10)).ToArray();
-                directory[4]--;
-            }
-        }
-        else
-        {
-            file = FreeFile(entries);
-            if (read.Entry == null) directory = WithEntry(directory, entries, 0x40, file, data, out number);
-            else
-            {
-                number = read.Entry.Number;
-                directory[read.Entry.At + 9] = (byte)file;
-                SetLength(directory, read.Entry.At, data.Length);
-                Put32(directory, read.Entry.At + 5, Crc32(data));
-            }
-        }
-        profile[BindingsLinkAt] = (byte)(none ? 0xFF : 0x00);
-        profile[BindingsLinkAt + 1] = (byte)(none ? 0xFF : number);
-        if (none && read.Entry == null && profile.SequenceEqual(read.Profile)) return;
-        FixChecksum(directory);
-        directory = WithChecksum(directory, ProfileEntry(directory) ?? Unexpected(), profile);
-        if (file >= 0) SaveFile(hidpp, file, data, Crc32(data));
-        if (!profile.SequenceEqual(read.Profile)) SaveFile(hidpp, UserProfileFile, profile, Crc32(profile));
-        SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(DirHeaderAt).ToArray()));
-        Select(hidpp, ProfileEntry(directory).Number, ProfileLength, Crc32(profile));
-    }
-
-    static OnboardEntry Unexpected() { throw new RefusedException("The key bindings' new list of files didn't check, not writing it"); }
-
-    // The keys by slot, the control index (KeyBindings.Slots): a new macro (Macros.IsNew) goes at the end of the macro file, the
-    // directory's 0x1B05 entry of flags 00, made when there is none, and its key then points to it (`00 <file> <offset BE16>`, as G
-    // HUB places them back to back, docs/G515.md); keys is changed so. The file is written over in place, as G HUB does, which keeps
-    // its listed bytes as they were: a save that stops before the directory leaves the list, read at its length, as it was. Then the bindings (StoreBindings), a key unchanged since the
-    // read (keysWere) keeping its record. The caller backs up first (Whole).
-    public static void StoreKeys(Hidpp hidpp, byte[][] keys, byte[][] keysWere)
-    {
-        var read = ReadBindings(hidpp);
-        if (read == null) throw new RefusedException("Save to the keyboard once first: the key bindings go with its profile");
-        var recordsRead = KeyBindings.Records(read.Data);
-        var newSlots = Enumerable.Range(0, keys.Length).Where(slot => Macros.IsNew(keys[slot])).ToList();
-        if (newSlots.Count > 0)
-        {
-            var directory = (byte[])read.Directory.Clone();
-            var entries = OnboardEntry.Read(directory);
-            var macroEntries = entries.Where(entry => entry.Feature == 0x1B05 && !IsBindings(directory, entry)).ToList();
-            if (macroEntries.Count > 1) throw new RefusedException("The keyboard lists more than one macro file, not adding to them");
-            var macroEntry = macroEntries.FirstOrDefault();
-            if (macroEntry != null && (!read.Macros.ContainsKey(macroEntry.File) || macroEntry.File < FirstBindingFile
-                || read.Entry != null && macroEntry.File == read.Entry.File))
-                throw new RefusedException("The keyboard's macros don't match its list of files, not adding to them");
-            var data = macroEntry == null ? new List<byte>() : read.Macros[macroEntry.File].ToList();
-            int file = macroEntry != null ? macroEntry.File : FreeFile(entries);
-            var placed = new Dictionary<string, int>();
-            foreach (int slot in newSlots)
-            {
-                var body = Macros.NewBody(keys[slot]);
-                // As Macros.Place: two of the list with the same steps each get their own place, which MacroList tells apart.
-                string bodyKey = Macros.NewNumber(keys[slot]) + ":" + Macros.Key(body);
-                int offset;
-                if (!placed.TryGetValue(bodyKey, out offset)) { offset = data.Count; data.AddRange(body); placed[bodyKey] = offset; }
-                keys[slot] = new byte[] { 0x00, (byte)file, (byte)(offset >> 8), (byte)offset };
-            }
-            if (data.Count > MaxFileLength) throw new RefusedException("Not enough room on the keyboard for these macros");
-            var macroData = data.ToArray();
-            if (macroEntry != null)
-            {
-                SetLength(directory, macroEntry.At, macroData.Length);
-                Put32(directory, macroEntry.At + 5, Crc32(macroData));
-            }
-            else
-            {
-                int number;
-                directory = WithEntry(directory, entries, 0x00, file, macroData, out number);
-            }
-            FixChecksum(directory);
-            SaveFile(hidpp, file, macroData, Crc32(macroData));
-            var macros = new Dictionary<int, byte[]>(read.Macros);
-            macros[file] = macroData;
-            read = new BindingFile
-            {
-                Directory = directory, Profile = read.Profile, Data = read.Data, Macros = macros,
-                Entry = OnboardEntry.Read(directory).FirstOrDefault(entry => entry.Feature == 0x1B05 && IsBindings(directory, entry))
-            };
-        }
-        StoreBindings(hidpp, read, KeyBindings.File(KeyBindings.FromSlots(keys, keysWere, recordsRead)));
-    }
-
-    // The macros the keys point to, by Macros.Key: their steps from the macro files read.
-    public static Dictionary<string, byte[]> MacrosOf(BindingFile read, byte[][] keys)
-    {
-        var bodies = new Dictionary<string, byte[]>();
-        foreach (var binding in keys.Where(Macros.IsMacro))
-        {
-            byte[] data;
-            if (!read.Macros.TryGetValue(binding[1], out data)) continue;
-            // Macros.Steps reads a sector, whose last two bytes are its CRC.
-            var steps = Macros.Steps(file => file == binding[1] ? data.Concat(new byte[] { 0xFF, 0xFF }).ToArray() : null, binding[1],
-                binding[2] << 8 | binding[3]);
-            if (steps != null) bodies[Macros.Key(binding)] = Macros.Body(steps);
-        }
-        return bodies;
     }
 
     // The keyboard's onboard memory as it came: the factory profile whole in 0x0008, and a directory built from the factory one that
@@ -713,11 +503,18 @@ static class G515Profile
         WriteFiles(hidpp, now, profile, BuildDirectory(now.FactoryDir, profile));
     }
 
+    public static void FixChecksum(byte[] directory) { Put32(directory, DirChecksumAt, Crc32(directory.Skip(DirHeaderAt).ToArray())); }
+
+    // The directory's file is written with its own CRC32, over the rest (DirHeaderAt on).
+    public static void SaveDirectory(Hidpp hidpp, byte[] directory)
+    {
+        SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(DirHeaderAt).ToArray()));
+    }
+
     static void WriteFiles(Hidpp hidpp, Files now, byte[] profile, byte[] directory)
     {
         if (now.UserProfile == null || !profile.SequenceEqual(now.UserProfile)) SaveFile(hidpp, UserProfileFile, profile, Crc32(profile));
-        if (now.UserDir == null || !directory.SequenceEqual(now.UserDir))
-            SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(DirHeaderAt).ToArray()));
+        if (now.UserDir == null || !directory.SequenceEqual(now.UserDir)) SaveDirectory(hidpp, directory);
         Select(hidpp, ProfileEntry(directory).Number, ProfileLength, Crc32(profile));
     }
 

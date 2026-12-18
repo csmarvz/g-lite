@@ -32,7 +32,7 @@ class KeyboardKinds
     // G915 TKL: its entries 2 bytes apart need a report first.
     public bool SavesMacros;
     // The key bindings and macros are 0x8101 files, a key a slot by its 0x1B10 control index, as G HUB writes them on the G515
-    // (G515Profile.StoreKeys, docs/G515.md). Shown when the keyboard has 0x1B05, 0x1B10 and 0x8101.
+    // (G515KeyFiles.StoreKeys, docs/G515.md). Shown when the keyboard has 0x1B05, 0x1B10 and 0x8101.
     public bool KeyFiles;
     // Whether the Game view can set the Game mode key's list of keys: through 0x4522, tried on the G815, and experimental on the G915s,
     // which have 0x4522 but where OpenGHub saw it change nothing; through 0x4523 (GameModeKeys.Bitmap), tried on the G515, and

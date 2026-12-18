@@ -28,8 +28,6 @@ static class KeyBindings
         return new[] { (byte)(sorted.Count >> 8), (byte)sorted.Count }.Concat(sorted.SelectMany(record => record)).ToArray();
     }
 
-    public static byte[] Record(int control, int modifiers, int usage) { return Record(control, Bindings.Key(modifiers, usage)); }
-
     // A binding as the mice's: a key's modifiers go to byte 6.
     public static byte[] Record(int control, byte[] binding)
     {
@@ -49,13 +47,6 @@ static class KeyBindings
         return null;
     }
 
-    public static bool IsKey(byte[] record) { var binding = Binding(record); return binding != null && binding[1] == 0x02; }
-
-    public static string Describe(byte[] record)
-    {
-        var binding = Binding(record);
-        return binding != null ? Bindings.Describe(binding) : "Another action, set in G HUB";
-    }
 
     // An unbound key, as the row shows it, and a record of a layout not seen (Bindings.Describe's "Other action").
     public static readonly ButtonAction DefaultAction = new ButtonAction("Default", "FF000000");
@@ -89,7 +80,7 @@ static class KeyBindings
 
 // The keyboards' Bindings view: the key picture, where a click picks a key whose binding the keyboard holds (a slot: the G815's
 // G1-G5, the G515's keys by control index), the bound ones outlined, and under it a box for that key's row of ButtonRows, which the
-// page puts in Box and fills. The page keeps the bindings (gKeys).
+// page puts in Box and fills. The page keeps the bindings (keyActions).
 sealed class KeyBindingsSection
 {
     readonly KeyPicture picture;
@@ -129,5 +120,210 @@ sealed class KeyBindingsSection
         int pickedId = pickedSlot >= 0 ? IdOf(pickedSlot) : -1;
         picture.PickedIds = pickedId >= 0 ? new HashSet<int> { pickedId } : new HashSet<int>();
         picture.Invalidate();
+    }
+}
+
+// G HUB's key bindings and macros on the G515: 0x1B05 files its user directory lists, beside G515Profile's profile (docs/G515.md).
+static class G515KeyFiles
+{
+    // The profile's bytes 93-94: `00 <number>` of the directory's 0x1B05 entry, FF FF with none (G HUB with no key bound, and the factory
+    // profile; docs/G515.md).
+    const int BindingsLinkAt = 93;
+    // The first file id G HUB used for key bindings and macros; it takes the lowest free one from there (0x0009, 0x000A, 0x000B seen).
+    const int FirstBindingFile = 0x0009;
+    // An entry's length: its low 12 bits (its byte 3's high bits are flags: 40 the bindings, 00 the macros).
+    const int MaxFileLength = 0xFFF;
+
+    static int FreeFile(List<OnboardEntry> entries)
+    {
+        int file = Enumerable.Range(FirstBindingFile, 0x100 - FirstBindingFile)
+            .FirstOrDefault(candidate => entries.All(entry => entry.File != candidate));
+        if (file == 0) Unexpected();
+        return file;
+    }
+
+    // An entry's length (its flags kept) and CRC32 for its file's new data.
+    static void SetEntry(byte[] directory, OnboardEntry entry, byte[] data)
+    {
+        directory[entry.At + 3] = (byte)(directory[entry.At + 3] & 0xF0 | data.Length >> 8);
+        directory[entry.At + 4] = (byte)data.Length;
+        G515Profile.Put32(directory, entry.At + 5, G515Profile.Crc32(data));
+    }
+
+    // A new 0x1B05 entry before the directory's FF: number one past the highest, flags 40 for the bindings, 00 for the macros.
+    static byte[] WithEntry(byte[] directory, List<OnboardEntry> entries, int flags, int file, byte[] data, out int number)
+    {
+        number = entries.Max(entry => entry.Number) + 1;
+        var entryBytes = new byte[] { (byte)number, 0x1B, 0x05, (byte)(flags | data.Length >> 8), (byte)data.Length, 0, 0, 0, 0, (byte)file };
+        G515Profile.Put32(entryBytes, 5, G515Profile.Crc32(data));
+        int end = 5 + 10 * entries.Count;
+        var changed = directory.Take(end).Concat(entryBytes).Concat(directory.Skip(end)).ToArray();
+        changed[4]++;
+        return changed;
+    }
+
+    // Entry is null when the directory lists no key bindings: Data is then an empty file. Macros: the other 0x1B05 files (the macros,
+    // flag 00 where the bindings' is 40), by file, those whose CRC32 checks.
+    public class BindingFile
+    {
+        public byte[] Directory, Profile, Data;
+        public OnboardEntry Entry;
+        public Dictionary<int, byte[]> Macros = new Dictionary<int, byte[]>();
+    }
+
+    static bool IsBindings(byte[] directory, OnboardEntry entry) { return (directory[entry.At + 3] & 0xF0) == 0x40; }
+
+    // The directory, the profile and the directory's one 0x1B05 entry and its file, each checked against the CRC32 its entry lists, and
+    // the profile's link to the entry; null when there is no user directory (nothing saved yet). A link to no entry, or FF FF beside a
+    // bindings entry, is a save that stopped between the profile and the directory (once the profile's CRC32 is mended by a restore):
+    // read, and the next save sets it.
+    public static BindingFile ReadBindings(Hidpp hidpp)
+    {
+        var directory = G515Profile.ReadDirectory(hidpp);
+        if (directory == null) return null;
+        var profileEntry = G515Profile.ProfileEntry(directory);
+        if (profileEntry == null)
+            throw new RefusedException("The keyboard's list of files isn't laid out the way G-Lite expects, not touching it");
+        var profile = G515Profile.ReadFile(hidpp, G515Profile.UserProfileFile, G515Profile.ProfileLength);
+        if (profile == null || !G515Profile.ValidProfile(profile) || G515Profile.Crc32(profile) != profileEntry.Checksum)
+            throw new RefusedException("The keyboard's profile doesn't match its list of files, not touching its key bindings");
+        var all = OnboardEntry.Read(directory).Where(entry => entry.Feature == 0x1B05).ToList();
+        var entries = all.Where(entry => IsBindings(directory, entry)).ToList();
+        int link = profile[BindingsLinkAt] << 8 | profile[BindingsLinkAt + 1];
+        var found = new BindingFile { Directory = directory, Profile = profile, Data = KeyBindings.File(new byte[0][]) };
+        foreach (var macro in all.Where(entry => !IsBindings(directory, entry)))
+        {
+            var macroData = G515Profile.ReadFile(hidpp, macro.File, macro.Length);
+            if (macroData != null && G515Profile.Crc32(macroData) == macro.Checksum) found.Macros[macro.File] = macroData;
+        }
+        bool linkStale = link == 0xFFFF || OnboardEntry.Read(directory).All(entry => entry.Number != link);
+        if (entries.Count == 0)
+        {
+            if (!linkStale) throw new RefusedException("The keyboard's profile points to key bindings it doesn't list, not touching them");
+            return found;
+        }
+        var listed = entries[0];
+        if (entries.Count > 1 || listed.File < FirstBindingFile || listed.Length < 2 || link != listed.Number && !linkStale)
+            throw new RefusedException("The keyboard's key bindings aren't laid out the way G-Lite expects, not touching them");
+        var data = G515Profile.ReadFile(hidpp, listed.File, listed.Length);
+        if (data == null || G515Profile.Crc32(data) != listed.Checksum)
+            throw new RefusedException("The keyboard's key bindings don't match its list of files, not touching them");
+        found.Entry = listed;
+        found.Data = data;
+        return found;
+    }
+
+    // As G HUB leaves them (docs/G515.md): the bindings in a file the directory doesn't list (the lowest free from 0x0009), so the one
+    // it lists stays whole until the directory moves to the new one; the first ones with a new entry, the profile pointing to it; none,
+    // no entry and the profile's link FF FF. An entry keeps its number, so the profile changes only with the first and the last
+    // binding. Then the profile's CRC32 and the directory's, and the profile runs so the keyboard reads them again.
+    public static void StoreBindings(Hidpp hidpp, BindingFile read, byte[] data)
+    {
+        if (data.Length < 2 || data.Length > MaxFileLength) throw new RefusedException("Too many key bindings");
+        bool none = KeyBindings.Records(data).Count == 0;
+        var directory = (byte[])read.Directory.Clone();
+        var profile = (byte[])read.Profile.Clone();
+        var entries = OnboardEntry.Read(directory);
+        int file = -1, number = -1;
+        if (none)
+        {
+            if (read.Entry != null)
+            {
+                directory = directory.Take(read.Entry.At).Concat(directory.Skip(read.Entry.At + 10)).ToArray();
+                directory[4]--;
+            }
+        }
+        else
+        {
+            file = FreeFile(entries);
+            if (read.Entry == null) directory = WithEntry(directory, entries, 0x40, file, data, out number);
+            else
+            {
+                number = read.Entry.Number;
+                directory[read.Entry.At + 9] = (byte)file;
+                SetEntry(directory, read.Entry, data);
+            }
+        }
+        profile[BindingsLinkAt] = (byte)(none ? 0xFF : 0x00);
+        profile[BindingsLinkAt + 1] = (byte)(none ? 0xFF : number);
+        if (none && read.Entry == null && profile.SequenceEqual(read.Profile)) return;
+        G515Profile.FixChecksum(directory);
+        directory = G515Profile.WithChecksum(directory, G515Profile.ProfileEntry(directory) ?? Unexpected(), profile);
+        if (file >= 0) G515Profile.SaveFile(hidpp, file, data, G515Profile.Crc32(data));
+        if (!profile.SequenceEqual(read.Profile)) G515Profile.SaveFile(hidpp, G515Profile.UserProfileFile, profile, G515Profile.Crc32(profile));
+        G515Profile.SaveDirectory(hidpp, directory);
+        G515Profile.Select(hidpp, G515Profile.ProfileEntry(directory).Number, G515Profile.ProfileLength, G515Profile.Crc32(profile));
+    }
+
+    static OnboardEntry Unexpected() { throw new RefusedException("The key bindings' new list of files didn't check, not writing it"); }
+
+    // The keys by slot, the control index (KeyBindings.Slots): a new macro (Macros.IsNew) goes at the end of the macro file, the
+    // directory's 0x1B05 entry of flags 00, made when there is none, and its key then points to it (`00 <file> <offset BE16>`, as G
+    // HUB places them back to back, docs/G515.md); keys is changed so. The file is written over in place, as G HUB does: its listed
+    // bytes stay as they were, so a save that stops before the directory leaves the list, read at its length, as it was. Then the
+    // bindings (StoreBindings), a key unchanged since the read (keysWere) keeping its record. The caller backs up first (Whole).
+    public static void StoreKeys(Hidpp hidpp, byte[][] keys, byte[][] keysWere)
+    {
+        var read = ReadBindings(hidpp);
+        if (read == null) throw new RefusedException("Save to the keyboard once first: the key bindings go with its profile");
+        var recordsRead = KeyBindings.Records(read.Data);
+        var newSlots = Enumerable.Range(0, keys.Length).Where(slot => Macros.IsNew(keys[slot])).ToList();
+        if (newSlots.Count > 0)
+        {
+            var directory = (byte[])read.Directory.Clone();
+            var entries = OnboardEntry.Read(directory);
+            var macroEntries = entries.Where(entry => entry.Feature == 0x1B05 && !IsBindings(directory, entry)).ToList();
+            if (macroEntries.Count > 1) throw new RefusedException("The keyboard lists more than one macro file, not adding to them");
+            var macroEntry = macroEntries.FirstOrDefault();
+            if (macroEntry != null && (!read.Macros.ContainsKey(macroEntry.File) || macroEntry.File < FirstBindingFile
+                || read.Entry != null && macroEntry.File == read.Entry.File))
+                throw new RefusedException("The keyboard's macros don't match its list of files, not adding to them");
+            var data = macroEntry == null ? new List<byte>() : read.Macros[macroEntry.File].ToList();
+            int file = macroEntry != null ? macroEntry.File : FreeFile(entries);
+            var placed = new Dictionary<string, int>();
+            foreach (int slot in newSlots)
+            {
+                var body = Macros.NewBody(keys[slot]);
+                // As Macros.Place: two of the list with the same steps each get their own place, which MacroList tells apart.
+                string bodyKey = Macros.NewNumber(keys[slot]) + ":" + Macros.Key(body);
+                int offset;
+                if (!placed.TryGetValue(bodyKey, out offset)) { offset = data.Count; data.AddRange(body); placed[bodyKey] = offset; }
+                keys[slot] = new byte[] { 0x00, (byte)file, (byte)(offset >> 8), (byte)offset };
+            }
+            if (data.Count > MaxFileLength) throw new RefusedException("Not enough room on the keyboard for these macros");
+            var macroData = data.ToArray();
+            if (macroEntry != null) SetEntry(directory, macroEntry, macroData);
+            else
+            {
+                int number;
+                directory = WithEntry(directory, entries, 0x00, file, macroData, out number);
+            }
+            G515Profile.FixChecksum(directory);
+            G515Profile.SaveFile(hidpp, file, macroData, G515Profile.Crc32(macroData));
+            var macros = new Dictionary<int, byte[]>(read.Macros);
+            macros[file] = macroData;
+            read = new BindingFile
+            {
+                Directory = directory, Profile = read.Profile, Data = read.Data, Macros = macros,
+                Entry = OnboardEntry.Read(directory).FirstOrDefault(entry => entry.Feature == 0x1B05 && IsBindings(directory, entry))
+            };
+        }
+        StoreBindings(hidpp, read, KeyBindings.File(KeyBindings.FromSlots(keys, keysWere, recordsRead)));
+    }
+
+    // The macros the keys point to, by Macros.Key: their steps from the macro files read.
+    public static Dictionary<string, byte[]> MacrosOf(BindingFile read, byte[][] keys)
+    {
+        var bodies = new Dictionary<string, byte[]>();
+        foreach (var binding in keys.Where(Macros.IsMacro))
+        {
+            byte[] data;
+            if (!read.Macros.TryGetValue(binding[1], out data)) continue;
+            // Macros.Steps reads a sector, whose last two bytes are its CRC.
+            var steps = Macros.Steps(file => file == binding[1] ? data.Concat(new byte[] { 0xFF, 0xFF }).ToArray() : null, binding[1],
+                binding[2] << 8 | binding[3]);
+            if (steps != null) bodies[Macros.Key(binding)] = Macros.Body(steps);
+        }
+        return bodies;
     }
 }

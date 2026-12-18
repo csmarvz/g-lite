@@ -1732,7 +1732,7 @@ static class Traces
             script.Press("Save to keyboard");
             script.Do("check the file, its entry and the profile", () =>
             {
-                var expected = KeyBindings.File(new[] { KeyBindings.Record(0x01, 0x01, 0x06), KeyBindings.Record(0x13, 0x04, 0x2B) });
+                var expected = KeyBindings.File(new[] { KeyBindings.Record(0x01, Bindings.Key(0x01, 0x06)), KeyBindings.Record(0x13, Bindings.Key(0x04, 0x2B)) });
                 var entries = OnboardEntry.Read(keyboard.Flash[0x0000]);
                 // In 0x000A, the lowest file the directory didn't list; the entry keeps its number, so the profile is as it was.
                 if (!keyboard.Flash[0x000A].SequenceEqual(expected) || entries.Count != 2 || entries[1].File != 0x0A
