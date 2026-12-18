@@ -215,12 +215,15 @@ abstract class DevicePage : Control, IPage
     // the window's height now, whatever the drag made it on another screen or in a taller window; 0 with Device pictures off.
     int ShownPictureHeight()
     {
-        if (!PicturesShown) return 0;
+        if (!PicturesShown && !PictureNeeded) return 0;
         int tallest = (int)((Height - Scaled(FooterHeight) - Scaled(BodyTop) - Scaled(PictureGap)) / pageScale) - 160;
         return Math.Max(60, Math.Min(tallest, builtPicture + pictureGrowth));
     }
 
     public void PicturesChanged() { FitPicture(); }
+
+    // A view that's worked through its picture (the G515's Bindings) shows it with Device pictures off too.
+    protected virtual bool PictureNeeded { get { return false; } }
 
     // Set while FitPicture runs: a height it sets lays the page out, which calls it again.
     bool fittingPicture;

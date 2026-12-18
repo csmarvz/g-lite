@@ -181,8 +181,8 @@ power cycle
   8040 fn1
   8071 fn1  00 04 00 FF 00 00 00 00 13 88 64 01 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
-menu Backups > Restore the factory lighting
-  menu: Restore the factory lighting | Restore a backup (off) | <when>, factory lighting, first backup | Open the backups folder
+menu Backups > Factory reset
+  menu: Factory reset | Restore a backup (off) | <when>, factory lighting, first backup | Open the backups folder
   8101 fn8  01 01 00 63
   8101 fnC
   8101 fnC  00 10
@@ -280,7 +280,7 @@ menu Backups > Restore the factory lighting
   8101 fnC
   8040 fn1
   8071 fn0  FF FF
-  = status "Restored the factory lighting" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+  = status "Reset to the factory settings" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Effect Cycle
   8040 fn1
   8101 fn6  05

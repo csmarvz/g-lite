@@ -241,6 +241,14 @@ class Script : IDisposable
     T Find<T>(string name) where T : Control
     {
         var found = All<T>().Where(control => control.Visible && (control.AccessibleName == name || control.Text == name)).ToList();
+        // A keyboard's key row (G1's dropdown) shows once the key is picked on the Bindings view's picture, as OpenSlider does for a
+        // stage: picked here, unlogged, so the traces read as before.
+        var picture = found.Count == 0 ? All<KeyPicture>().FirstOrDefault(shown => shown.Visible && shown.Picking && shown.CanPress(name)) : null;
+        if (picture != null)
+        {
+            picture.PressKey(name);
+            found = All<T>().Where(control => control.Visible && (control.AccessibleName == name || control.Text == name)).ToList();
+        }
         if (found.Count == 0) throw new InvalidOperationException("no " + name + " on the screen");
         if (found.Count > 1) throw new InvalidOperationException(found.Count + " controls named " + name + " on the screen");
         return found[0];
@@ -416,7 +424,7 @@ static class Traces
             script.Do("lock", () => Presence.Set(true, false));
             script.Do("unlock", () => Presence.Set(false, false));
             script.Do("power cycle", () => { device.PowerCycle(); for (int i = 0; i < 6; i++) page.Watch(); });
-            script.Menu("Backups", "Restore the factory lighting");
+            script.Menu("Backups", "Factory reset");
             script.Pick("Effect", "Cycle");
             // A live effect sends nothing until its timer draws a frame; Cycle after it gives the keyboard its lighting back.
             script.Pick("Effect", "Rain");
@@ -1674,8 +1682,8 @@ static class Traces
                     || !keyboard.IdleTimes.SequenceEqual(FakeHidpp.Hex("00780708")) || keyboard.RunningEntry != 1)
                     throw new InvalidOperationException("P1 holds " + BitConverter.ToString(profile));
             });
-            // Its report advertises the startup and shutdown effects (and the demo, 0x0002, which isn't offered): the shutdown effect
-            // turned off keeps its colours.
+            // Its report advertises the startup and shutdown effects, ramp down to off (and the demo, 0x0002, which isn't offered): the
+            // shutdown effect turned off keeps its colours, and ramp down its parameter.
             script.Press("Shutdown effect");
             script.Do("check the shutdown effect", () =>
             {
@@ -1683,6 +1691,55 @@ static class Traces
                     || keyboard.NvSettings[StartupEffect.Effect][0] != 1)
                     throw new InvalidOperationException("shutdown effect " + BitConverter.ToString(keyboard.NvSettings[StartupEffect.Shutdown]));
             });
+            script.Press("Ramp down to off");
+            script.Do("check ramp down to off keeps its parameter", () =>
+            {
+                if (!keyboard.NvSettings[StartupEffect.RampDown].SequenceEqual(FakeHidpp.Hex("021E0000000000")))
+                    throw new InvalidOperationException("ramp down " + BitConverter.ToString(keyboard.NvSettings[StartupEffect.RampDown]));
+            });
+            return script.Text;
+        }
+    }
+
+    // The G515's key bindings (docs/G515.md), on a keyboard whose G HUB file holds F2 to A and F6 to Win + R: F2 changed to Ctrl + C and
+    // F7 bound to Alt + Tab on the picture, F6 back to Default, then one Save writes the file over with its entry's length and CRC32.
+    static string G515Bindings()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g515bindings", Name = "G515 LIGHTSPEED TKL", Kind = "keyboard", Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B4,
+            Features = Keyboard.Concat(new[] { 0x1B05, 0x1B10, 0x4523 }).ToArray()
+        };
+        var keyboard = FakeHidpp.WithKeyBindings();
+        var profile = keyboard.Flash[0x0008];
+        var before = keyboard.Flash[0x0009];
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            var page = (KeyboardPage)script.Page;
+            script.Pick("View", "Bindings");
+            script.Click("F2");
+            script.Pick("F2", "Keystroke…");
+            script.Do("keys Ctrl + C", () => page.RecordedKeys(Keys.Control | Keys.C));
+            script.Click("F7");
+            script.Pick("F7", "Keystroke…");
+            script.Do("keys Alt + Tab", () => page.RecordedKeys(Keys.Alt | Keys.Tab));
+            script.Click("F6");
+            script.Pick("F6", "Default");
+            script.Do("check nothing is written before Save", () =>
+            {
+                if (!keyboard.Flash[0x0009].SequenceEqual(before)) throw new InvalidOperationException("written before Save");
+            });
+            script.Press("Save to keyboard");
+            script.Do("check the file, its entry and the profile", () =>
+            {
+                var expected = KeyBindings.File(new[] { KeyBindings.Record(0x01, 0x01, 0x06), KeyBindings.Record(0x13, 0x04, 0x2B) });
+                var entries = OnboardEntry.Read(keyboard.Flash[0x0000]);
+                if (!keyboard.Flash[0x0009].SequenceEqual(expected) || entries.Count != 2 || entries[1].Length != expected.Length
+                    || entries[1].Checksum != G515Profile.Crc32(expected) || !G515Profile.ValidDirectory(keyboard.Flash[0x0000])
+                    || !keyboard.Flash[0x0008].SequenceEqual(profile))
+                    throw new InvalidOperationException("bindings " + BitConverter.ToString(keyboard.Flash[0x0009]));
+            });
+            script.Do("quit", () => page.Exiting());
             return script.Text;
         }
     }
@@ -2651,6 +2708,7 @@ static class Traces
     {
         yield return new KeyValuePair<string, Func<string>>("g515", G515);
         yield return new KeyValuePair<string, Func<string>>("g515game", G515Game);
+        yield return new KeyValuePair<string, Func<string>>("g515bindings", G515Bindings);
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
         yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);

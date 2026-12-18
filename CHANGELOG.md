@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- G515 TKL: a **Bindings** view to change what keys type: click a key on the picture, then pick a click, a media key, or Keystroke and press a key with Ctrl, Shift, Alt or Windows (Win + R and Windows' other shortcuts too), or Default; or a macro made in G-Lite's Onboard macros view; Save to keyboard keeps them on the keyboard, so they work without G-Lite. Built from a G515 LIGHTSPEED's bindings and tried on it.
+- G815, G915 and G915 TKL: the Bindings view picks a G key on the key picture, as the G515's does, with its action under it.
+- **Ramp down to off**, a row under the startup and shutdown effects, on the devices that have it: the G515 TKL, G515 RAPID TKL, G915 X, G502 X PLUS and G705 in their reports. Kept on the device. Untried: tell us in an issue what changes when you turn it off.
+
+### Fixed
+
+- G515 TKL: a profile G HUB saved is read and saved over, no longer refused as one G-Lite can't read. Its header and name stay as G HUB wrote them. Found in @jmapagchema's report of a wired G515 TKL (#46).
+- G515 TKL: keys remapped in G HUB (kept on the keyboard) no longer stop G-Lite from saving, and survive a save and a restored backup, which now brings back only the lighting and idle times. Before, G-Lite refused such a keyboard. Tried on a G515 LIGHTSPEED with three keys remapped.
+- G515 TKL: Backups' **Restore the factory lighting** is now **Factory reset**: the factory profile, a list of files without G HUB's key bindings, and the startup effect, shutdown effect and ramp down to off back on.
+- Reports list every file of a keyboard's onboard directory, also when G HUB numbered its entries out of order.
+
 ## [0.1.20-beta] - 2026-12-17
 
 ### Added

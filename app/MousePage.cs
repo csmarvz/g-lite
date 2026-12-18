@@ -128,7 +128,7 @@ class MousePage : DevicePage
     int sequence;
     readonly Timer debounce = new Timer { Interval = 120 }, watch = new Timer { Interval = 5000 },
         ledRelease = new Timer { Interval = 1000 }, follow = new Timer { Interval = 1000 };
-    readonly Toggle invert, startupToggle, demoToggle, shutdownToggle;
+    readonly Toggle invert, startupToggle, demoToggle, shutdownToggle, rampDownToggle;
     // The power-on settings the mouse has, as read (StartupEffect), a setting null when the mouse wouldn't say; null before. Kept on
     // the mouse, apart from Save to mouse.
     Dictionary<int, bool?> powerOn;
@@ -136,7 +136,7 @@ class MousePage : DevicePage
     // Settings' sections and the rows a mouse may not have, in design units; the Bindings view's buttons, one row each.
     readonly RowLayout layout;
     readonly RoundedBox sensitivity, clicks, lighting, power, buttonsBox;
-    readonly int stageRow, stageSliderRow, dpiRow, shiftDpiRow, rateRow, invertRow, noteRow, effectRowY, ledRow, colorRow, brightRow, speedRow, startupRow, demoRow, shutdownRow;
+    readonly int stageRow, stageSliderRow, dpiRow, shiftDpiRow, rateRow, invertRow, noteRow, effectRowY, ledRow, colorRow, brightRow, speedRow, startupRow, demoRow, shutdownRow, rampDownRow;
     readonly RowText stageText, shiftDpiText, rateText, effectText, colorText, brightText, speedText, sleepText, powerOffText;
     // The SUPERSTRIKE's left and right click (State.AnalogButtons): which the rows set, 0 both, 1 left, 2 right, and a row per setting.
     int clickTarget;
@@ -357,6 +357,10 @@ class MousePage : DevicePage
         Rows.Row(lighting, shutdownRow, "Shutdown effect", "");
         shutdownToggle = Rows.Toggle(lighting, shutdownRow, "Shutdown effect");
         shutdownToggle.Changed += () => SetPowerOn(StartupEffect.Shutdown, shutdownToggle.Checked);
+        rampDownRow = layout.Row(lighting);
+        Rows.Row(lighting, rampDownRow, "Ramp down to off", "");
+        rampDownToggle = Rows.Toggle(lighting, rampDownRow, "Ramp down to off");
+        rampDownToggle.Changed += () => SetPowerOn(StartupEffect.RampDown, rampDownToggle.Checked);
         effectRowY = effectRow;
 
         // Last: it shows only once the mouse is read, and moves no row above.
@@ -650,6 +654,7 @@ class MousePage : DevicePage
         ShowPowerOn(StartupEffect.Effect, startupRow, startupToggle);
         ShowPowerOn(StartupEffect.Demo, demoRow, demoToggle);
         ShowPowerOn(StartupEffect.Shutdown, shutdownRow, shutdownToggle);
+        ShowPowerOn(StartupEffect.RampDown, rampDownRow, rampDownToggle);
         bool timed = ready && state.Sleep >= 0 && HasBattery, timesOn = timed && live && state.Savable;
         layout.ShowSection(power, timed);
         if (timed)
@@ -1651,8 +1656,7 @@ class MousePage : DevicePage
     void SetPowerOn(int setting, bool on)
     {
         if (loading || powerOn == null || !powerOn.ContainsKey(setting) || StartupEffect.Shown(powerOn, setting, found) == on) return;
-        string name = setting == StartupEffect.Effect ? "Startup effect" : setting == StartupEffect.Shutdown ? "Shutdown effect"
-            : "Demo at startup";
+        string name = StartupEffect.Name(setting);
         LogUserAction(name + (on ? " on" : " off"));
         bool readable = powerOn[setting] != null;
         RunOnDevice(hidpp => StartupEffect.Set(hidpp, found, setting, on, readable), () =>

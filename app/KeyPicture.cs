@@ -33,10 +33,10 @@ class KeyPicture : DrawnControl
     public event Action<List<int>> KeysPicked;
 
     // Picking keys by lighting id (the Game mode keys): no animation, each key with its name, picked keys filled with the accent and
-    // fixed ones hatched. Label gives a key's name from its id and its name in the layout. GameModeKey is the layout's name of the Game
+    // fixed ones hatched, marked ones (the Bindings view's bound keys) tinted and outlined. Label gives a key's name from its id and its name in the layout. GameModeKey is the layout's name of the Game
     // mode key, drawn with its joystick icon and outlined, so the note's "Game mode" can be found on the picture.
     public bool Picking;
-    public HashSet<int> PickedIds = new HashSet<int>(), FixedIds = new HashSet<int>();
+    public HashSet<int> PickedIds = new HashSet<int>(), FixedIds = new HashSet<int>(), MarkedIds = new HashSet<int>();
     public Func<int, bool> CanPick;
     public Func<int, string, string> Label;
     public string GameModeKey;
@@ -388,11 +388,13 @@ class KeyPicture : DrawnControl
             {
                 int keyId = ids[key];
                 bool fixedOff = keyId >= 0 && FixedIds.Contains(keyId), picked = keyId >= 0 && PickedIds.Contains(keyId),
-                    pickable = Pickable(key), gameModeKey = names[key] == GameModeKey;
-                var fill = picked ? Theme.Accent : pickable || fixedOff || gameModeKey ? Theme.KeyOff
+                    pickable = Pickable(key), gameModeKey = names[key] == GameModeKey,
+                    marked = !picked && keyId >= 0 && MarkedIds.Contains(keyId);
+                var fill = picked ? Theme.Accent : marked ? Theme.AccentBackground : pickable || fixedOff || gameModeKey ? Theme.KeyOff
                     : Ui.Mix(Theme.PictureBackground, Theme.KeyOff, 0.4);
                 if (key == hovered) fill = Ui.Mix(fill, Theme.Text, 0.2);
                 FillKey(graphics, key, fill);
+                if (marked) using (var pen = new Pen(Theme.Accent, DpiScale)) Outline(graphics, key, pen);
                 var cap = Cap(keys[key]);
                 if (gameModeKey)
                 {
@@ -404,7 +406,7 @@ class KeyPicture : DrawnControl
                     using (var hatch = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(120, Theme.Dim), Color.Transparent))
                     using (var path = KeyPath(key, cap))
                         graphics.FillPath(hatch, path);
-                var color = picked ? Theme.OnAccent : pickable ? Theme.Text : Theme.Dim;
+                var color = picked ? Theme.OnAccent : marked ? Theme.Accent : pickable ? Theme.Text : Theme.Dim;
                 if (shaped.Contains(key) && (!Round(key) || DrawIcon(graphics, key, color))) continue;
                 var label = Label != null ? Label(keyId, names[key]) : names[key];
                 if (string.IsNullOrEmpty(label)) continue;

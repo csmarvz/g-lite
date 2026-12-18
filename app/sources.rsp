@@ -33,6 +33,7 @@ Devices.cs
 Hidpp.cs
 KeyboardLighting.cs
 GameMode.cs
+KeyBindings.cs
 Backups.cs
 Buttons.cs
 Macros.cs

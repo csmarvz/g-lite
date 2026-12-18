@@ -53,6 +53,27 @@ class FakeHidpp : Hidpp
 
     public static void Controls(int fn, byte[] parameters, byte[] reply) { Controls(ControlList, fn, parameters, reply); }
 
+    // A G515 whose user files G HUB wrote with two key bindings (docs/G515.md): F2 types A, F6 Win + R. The directory lists the
+    // profile (the factory one) and the bindings, file 0x0009, each with its CRC32.
+    public static FakeHidpp WithKeyBindings()
+    {
+        var keyboard = new FakeHidpp();
+        var profile = (byte[])keyboard.Flash[0x0101].Clone();
+        // Bytes 93-94: the bindings' entry number.
+        profile[93] = 0x00;
+        profile[94] = 0x02;
+        var bindings = Hex("0002" + "0101008000000080020004" + "0301008000000880020015");
+        var directory = Hex("00000000" + "02" + "0181014063" + "00000000" + "08" + "021B0540" + bindings.Length.ToString("X2") + "00000000" + "09FF");
+        Action<int, uint> put = (at, value) => { for (int i = 0; i < 4; i++) directory[at + i] = (byte)(value >> 24 - 8 * i); };
+        put(10, G515Profile.Crc32(profile));
+        put(20, G515Profile.Crc32(bindings));
+        put(0, G515Profile.Crc32(directory.Skip(4).ToArray()));
+        keyboard.Flash[0x0008] = profile;
+        keyboard.Flash[0x0009] = bindings;
+        keyboard.Flash[0x0000] = directory;
+        return keyboard;
+    }
+
     public static void Controls(byte[] list, int fn, byte[] parameters, byte[] reply)
     {
         if (fn == 0) reply[0] = (byte)(list.Length / 2);
@@ -565,7 +586,7 @@ class FakeG915 : Hidpp
         keyboard.NvCapabilities = 0x0063;
         keyboard.NvSettings[StartupEffect.Effect] = FakeHidpp.Hex("01FF002C80AAFF");
         keyboard.NvSettings[0x0002] = FakeHidpp.Hex("02000000000000");
-        keyboard.NvSettings[0x0020] = FakeHidpp.Hex("011E0000000000");
+        keyboard.NvSettings[StartupEffect.RampDown] = FakeHidpp.Hex("011E0000000000");
         keyboard.NvSettings[StartupEffect.Shutdown] = FakeHidpp.Hex("01FF008180AAFF");
         keyboard.Files = new Dictionary<int, byte[]>
         {
@@ -2425,7 +2446,7 @@ static class DemoDevices
         {
             new FoundDevice { Key = "demo|keyboard", Name = "G515 LIGHTSPEED TKL", Kind = "keyboard",
                 Link = "LIGHTSPEED", WirelessId = 0x40B4, Battery = 82, Firmware = "MPK 25.02, build 0016",
-                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
+                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x1B05, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
             new FoundDevice { Key = "demo|g915full", Name = "G915 LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard",
                 Link = "LIGHTSPEED", Index = 2, WirelessId = 0x407C, Battery = 46, BatteryFromVoltage = true, Millivolts = 3780,
                 Firmware = "MPK 12.01, build 0019",

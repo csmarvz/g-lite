@@ -12,11 +12,19 @@ using System.Linq;
 // its shutdown effect). See docs/startup-effect.md.
 static class StartupEffect
 {
-    public const int Effect = 0x0001, Demo = 0x0004, Shutdown = 0x0040;
+    public const int Effect = 0x0001, Demo = 0x0004, RampDown = 0x0020, Shutdown = 0x0040;
     static readonly int[] Offered = { Effect, Demo };
     // The shutdown effect (G HUB's "Device shutdown effect") is a 0x8071 setting only. A G705 advertises it and answers error 01 to
-    // its read (docs/reports/g705-409d-20261207-1222.txt), so it's set without one, as the G203 LIGHTSYNC's startup effect.
-    static readonly int[] OfferedRgb = { Effect, Demo, Shutdown };
+    // its read (docs/reports/g705-409d-20261207-1222.txt), so it's set without one, as the G203 LIGHTSYNC's startup effect. Ramp
+    // down to off too: every report that advertises it (the G515 TKL, G515 RAPID TKL, G915 X, G502 X PLUS and G705) reads it on,
+    // with `1E` as its first parameter (unit unknown), which a set sends back.
+    static readonly int[] OfferedRgb = { Effect, Demo, Shutdown, RampDown };
+
+    public static string Name(int setting)
+    {
+        return setting == Effect ? "Startup effect" : setting == Shutdown ? "Shutdown effect" : setting == RampDown ? "Ramp down to off"
+            : "Demo at startup";
+    }
 
     // The settings the device advertises, each on or off, or null when it advertises one but refuses to read it (the G203 LIGHTSYNC
     // answers error 01 for the startup effect, docs/reports/g203lightsync-c092.txt); empty when it has none.

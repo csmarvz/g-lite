@@ -1046,7 +1046,7 @@ class MainWindow : Form
             if (demo) Log.File = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo log.txt");
             Log.Add("", "start", "G-Lite " + Application.ProductVersion + (demo ? " demo" : "") + ", " + Report.Windows());
             if (!demo) Updater.Cleanup();
-            var fake = demo ? new FakeHidpp() : null;
+            var fake = demo ? FakeHidpp.WithKeyBindings() : null;
             var panel = new MainWindow(fake);
             var tray = new NotifyIcon { Visible = true };
             TrayIcons icons = null;

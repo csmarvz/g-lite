@@ -201,6 +201,9 @@ static class GameModeKeys
         return codes;
     }
 
+    // The usage of a control id, 0 for one not in ControlCodes; also how the G515's key bindings name their key (docs/G515.md).
+    public static int ControlUsage(int controlId) { int code; return ControlCodes.TryGetValue(controlId, out code) ? code : 0; }
+
     public static byte[] Bitmap(int[] controls, IList<int> codes)
     {
         var bitmap = new byte[16];
@@ -217,7 +220,7 @@ static class GameModeKeys
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Hidpp, int[]> ControlLists =
         new System.Runtime.CompilerServices.ConditionalWeakTable<Hidpp, int[]>();
 
-    static int[] Controls(Hidpp hidpp)
+    internal static int[] Controls(Hidpp hidpp)
     {
         return ControlLists.GetValue(hidpp, connection =>
         {

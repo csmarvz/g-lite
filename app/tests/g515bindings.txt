@@ -1,0 +1,161 @@
+open
+  4540 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8040 fn1
+  8071 fn0  FF FF
+  1B10 fn0
+  1B10 fn1
+  1B10 fn1  08
+  1B10 fn1  10
+  1B10 fn1  18
+  1B10 fn1  20
+  1B10 fn1  28
+  1B10 fn1  30
+  1B10 fn1  38
+  1B10 fn1  40
+  1B10 fn1  48
+  1B10 fn1  50
+  1B10 fn1  58
+  1B10 fn1  60
+  1B10 fn1  68
+  1B10 fn1  70
+  1B10 fn1  78
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick View Bindings
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=- [Revert (off)] [Save to keyboard (off)]
+click F2
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F2 F2=A [Revert (off)] [Save to keyboard (off)]
+pick F2 Keystroke…
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F2 [Revert (off)] [Save to keyboard (off)]
+keys Ctrl + C
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F2 F2=Ctrl + C [Revert] [Save to keyboard]
+click F7
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F7 F7=Default [Revert] [Save to keyboard]
+pick F7 Keystroke…
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F7 [Revert] [Save to keyboard]
+keys Alt + Tab
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F7 F7=Alt + Tab [Revert] [Save to keyboard]
+click F6
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Win + R [Revert] [Save to keyboard]
+pick F6 Default
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Default [Revert] [Save to keyboard]
+check nothing is written before Save
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Default [Revert] [Save to keyboard]
+press Save to keyboard
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn2  00 18
+  8101 fn3  00 02 01 01 00 80 00 00 01 80 02 00 06 13 01
+  8101 fn3  80 00 00 04 80 02 00 2B
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn7  00 09 00 18 8E 04 57 5B
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn2  00 1A
+  8101 fn3  94 C7 B1 5A 02 01 81 01 40 63 47 7F 4C 2A 08 02
+  8101 fn3  1B 05 40 18 8E 04 57 5B 09 FF
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn7  00 00 00 1A 94 C7 B1 5A
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8071 fn5  01
+  8101 fn6  0B
+  8101 fn9  81 01 01 00 01 00 63 47 7F 4C 2A
+  8101 fn6
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Default [Revert (off)] [Save to keyboard (off)]
+check the file, its entry and the profile
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Default [Revert (off)] [Save to keyboard (off)]
+quit
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F6 F6=Default [Revert (off)] [Save to keyboard (off)]

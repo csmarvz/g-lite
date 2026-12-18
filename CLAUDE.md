@@ -24,7 +24,7 @@ The compiler is `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, targeti
 - `app/Devices.cs`, `app/FoundDevice.cs`: the scan, what it learned about each device, `DeviceWatcher` (events, battery)
 - `app/Hidpp.cs`: HID++ 2.0 and 1.0 calls and their errors
 - `app/Pages.cs`: `DevicePage` (what every device screen shares: presets, work queue, status line, backups menu), `ColorRow`, `InfoPage`, `EmptyPage`; `app/DeviceSession.cs` (a screen's connection and work queue) and `app/Presets.cs` (its presets in settings.txt), without UI
-- Keyboards: `app/KeyboardPage.cs`, `KeyboardKinds.cs`, `KeyboardLighting.cs` (`Lighting`, `G515Profile`, `G915Lighting`), `GameMode.cs` (the Game mode key's list and the Game view, shared with the zones keyboards), `KeyPicture.cs`, `KeyLayout.cs` and the layouts in `app/models/`
+- Keyboards: `app/KeyboardPage.cs`, `KeyboardKinds.cs`, `KeyboardLighting.cs` (`Lighting`, `G515Profile`, `G915Lighting`), `GameMode.cs` (the Game mode key's list and the Game view, shared with the zones keyboards), `KeyBindings.cs` (the keyboards' Bindings view, and the G515's key bindings and macros in G HUB's 0x1B05 files, `docs/G515.md`), `KeyPicture.cs`, `KeyLayout.cs` and the layouts in `app/models/`
 - Zones (the G560 and the 0x8070 keyboards): `app/ZonesPage.cs`, `ZoneLighting.cs`
 - `app/StartupEffect.cs`: the startup effect and demo at power-on (0x8070/0x8071 NV settings), on the mouse, zones and keyboard screens (`docs/startup-effect.md`)
 - Mice: `app/MousePage.cs`, `MouseShapes.cs` (the pictures' shapes), `Mouse.cs` (`IMouse`, `MouseSettings`), `MouseProtocol.cs`, `G9x.cs` (HID++ 1.0 mice), `G600.cs` (the G600's feature reports), `G300.cs` (the G300's)
