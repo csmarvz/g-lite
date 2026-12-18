@@ -60,9 +60,9 @@ static class KeyBindings
     // An unbound key, as the row shows it, and a record of a layout not seen (Bindings.Describe's "Other action").
     public static readonly ButtonAction DefaultAction = new ButtonAction("Default", "FF000000");
     public static readonly byte[] OtherAction = { 0xA6, 0x00, 0x00, 0x00 };
-    // Disabled isn't offered: G HUB's bytes for it on this file haven't been seen.
-    public static readonly ButtonAction[] Actions = new[] { DefaultAction }
-        .Concat(Bindings.KeyboardActions.Where(action => action.Name != "Disabled")).ToArray();
+    // Disabled is the mice's 80 00 00 00 (kind 80), which left F7 doing nothing on the real G515 (2026-12-18); G HUB's own bytes for it
+    // on this file haven't been seen.
+    public static readonly ButtonAction[] Actions = new[] { DefaultAction }.Concat(Bindings.KeyboardActions).ToArray();
 
     // The bindings by slot (the control index), for count slots: Default for a key with none.
     public static byte[][] Slots(List<byte[]> records, int count)

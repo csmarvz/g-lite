@@ -155,6 +155,11 @@ class KeyboardPage : DevicePage
     // view's row: the key picked on its picture (pickedSlot), whose binding the keyboard holds.
     readonly ButtonRows buttonRows;
     int pickedSlot = -1;
+    // A macro Bind in Onboard macros sent here, on a KeyFiles keyboard: the next key clicked on the picture takes it (placingBody null
+    // for none). Its number in the list, and its name for the hint.
+    byte[] placingBody;
+    int placingNumber;
+    string placingName;
     // Settings, Bindings (the keys whose bindings the keyboard holds) or Game mode; views holds the ones this keyboard has, in the
     // picker's order.
     const int SettingsView = 0, KeysView = 1, GameView = 2;
@@ -567,7 +572,16 @@ class KeyboardPage : DevicePage
             buttonRows = new ButtonRows(keyBindings.Box, kind.KeyFiles ? KeyBindings.Actions : Bindings.KeyboardActions,
                 Value(sheet, 220, 0, Rows.Width - 200), kind.SavesMacros);
             buttonRows.Assigned += (slot, binding) => { if (gKeys != null && !Screening) Assign(slot, binding); };
-            keyBindings.Picked += slot => { pickedSlot = slot; buttonRows.Recording = -1; ShowViews(); };
+            keyBindings.Picked += slot =>
+            {
+                pickedSlot = slot;
+                buttonRows.Recording = -1;
+                var body = placingBody;
+                placingBody = null;
+                if (body != null && gKeys != null && slot < gKeys.Length && CanSaveMacros())
+                    Assign(slot, MacroBinding(body, slot, placingNumber));
+                else ShowViews();
+            };
             SetLayoutKeys(kind.Keys);
             if (kind.GKeys != null)
             {
@@ -1341,6 +1355,7 @@ class KeyboardPage : DevicePage
     void ShowView(int shown)
     {
         openView = shown;
+        if (shown != KeysView) placingBody = null;
         if (buttonRows != null) buttonRows.Recording = -1;
         RefreshControls();
         PicturesChanged();
@@ -1365,6 +1380,7 @@ class KeyboardPage : DevicePage
             buttonRows.Show(keyNames ?? new string[0], gKeys, !broken && !screening,
                 keysNote != null ? keysNote
                     : screening ? "Turn off the " + EffectName + " effect to change the keys."
+                    : placingBody != null ? "Click the key for " + (placingName == "" ? "the macro" : placingName) + ". Esc cancels."
                     : pickedSlot < 0 ? "Click a key to change what it does."
                     : kind.GKeysExperimental ? "Experimental: changes take effect once saved to the keyboard."
                     : "Changes take effect once saved to the keyboard.",
@@ -1385,6 +1401,7 @@ class KeyboardPage : DevicePage
     {
         if (game != null) game.EndWait();
         if (macrosView != null) macrosView.Close();
+        placingBody = null;
         base.Hidden();
     }
 
@@ -1400,6 +1417,14 @@ class KeyboardPage : DevicePage
         if (buttonRows != null) buttonRows.Recording = -1;
         gKeys = Bindings.Copy(storedGKeys);
         gKeyEdits++;
+        placingBody = null;
+    }
+
+    // Esc drops a macro waiting for its key.
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape && placingBody != null) { placingBody = null; ShowViews(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     internal void RecordedKeys(Keys keys) { if (buttonRows != null) buttonRows.Recorded(keys); }
@@ -1436,6 +1461,18 @@ class KeyboardPage : DevicePage
             Save();
         };
         macrosView.UnbindAsked += Unbind;
+        // A KeyFiles keyboard has too many keys for Bind's list: its Bindings view takes the macro, the key then clicked on the picture.
+        if (kind.KeyFiles)
+            macrosView.BindOnPicture = (number, body, name) =>
+            {
+                if (!CanSaveMacros() || !views.Contains(KeysView)) return;
+                macrosView.Close();
+                placingBody = body;
+                placingNumber = number;
+                placingName = name;
+                pickedSlot = -1;
+                ShowView(KeysView);
+            };
         macrosView.Unsaved = macro => gKeys != null && storedGKeys != null
             && Enumerable.Range(0, Math.Min(gKeys.Length, storedGKeys.Length))
                 .Any(slot => Uses(gKeys[slot], macro) && !gKeys[slot].SequenceEqual(storedGKeys[slot]));

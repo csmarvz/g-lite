@@ -4,7 +4,7 @@
 
 ### Added
 
-- G515 TKL: a **Bindings** view to change what keys type: click a key on the picture, then pick a click, a media key, or Keystroke and press a key with Ctrl, Shift, Alt or Windows (Win + R and Windows' other shortcuts too), or Default; or a macro made in G-Lite's Onboard macros view; Save to keyboard keeps them on the keyboard, so they work without G-Lite. Built from a G515 LIGHTSPEED's bindings and tried on it.
+- G515 TKL: a **Bindings** view to change what keys type: click a key on the picture, then pick a click, a media key, or Keystroke and press a key with Ctrl, Shift, Alt or Windows (Win + R and Windows' other shortcuts too), Disabled or Default; or a macro made in G-Lite's Onboard macros view, whose Bind then asks for the key on the picture; Save to keyboard keeps them on the keyboard, so they work without G-Lite. Built from a G515 LIGHTSPEED's bindings and tried on it.
 - G515 TKL: backups hold the key bindings and macros too, and restoring one from Backups puts them back with the lighting. Older backups restore the lighting only.
 - G815, G915 and G915 TKL: the Bindings view picks a G key on the key picture, as the G515's does, with its action under it.
 - **Ramp down to off**, a row under the startup and shutdown effects, on the devices that have it: the G515 TKL, G515 RAPID TKL, G915 X, G502 X PLUS and G705 in their reports. Kept on the device. Untried: tell us in an issue what changes when you turn it off.

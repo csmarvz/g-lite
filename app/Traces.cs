@@ -1745,6 +1745,43 @@ static class Traces
         }
     }
 
+    // On the G515, Bind in Onboard macros opens the Bindings view (too many keys for Bind's list): the key clicked on the picture takes
+    // the new macro, and Save writes the macro file, then the bindings pointing to it.
+    static string G515BindMacro()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g515bindmacro", Name = "G515 LIGHTSPEED TKL", Kind = "keyboard", Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B4,
+            Features = Keyboard.Concat(new[] { 0x1B05, 0x1B10, 0x4523 }).ToArray()
+        };
+        var keyboard = FakeHidpp.WithKeyBindings();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            var page = (KeyboardPage)script.Page;
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "A, B", Keys.A, Keys.B);
+            script.Press("Stop");
+            script.Press("Bind to a button");
+            script.Click("F9");
+            script.Press("Save to keyboard");
+            script.Do("check F9 points to the macro in the macro file", () =>
+            {
+                var directory = keyboard.Flash[0x0000];
+                var entries = OnboardEntry.Read(directory).Where(entry => entry.Feature == 0x1B05).ToList();
+                var macroEntry = entries.FirstOrDefault(entry => (directory[entry.At + 3] & 0xF0) == 0);
+                var bindingsEntry = entries.FirstOrDefault(entry => (directory[entry.At + 3] & 0xF0) == 0x40);
+                if (macroEntry == null || bindingsEntry == null) throw new InvalidOperationException("no macro or bindings entry");
+                var pointers = KeyBindings.Records(keyboard.Flash[bindingsEntry.File]).Select(KeyBindings.Binding)
+                    .Where(binding => binding != null && binding[0] == 0x00 && binding[1] == macroEntry.File).ToList();
+                if (pointers.Count != 1) throw new InvalidOperationException(pointers.Count + " keys point to the macro file");
+            });
+            script.Do("quit", () => page.Exiting());
+            return script.Text;
+        }
+    }
+
     static bool Pickable(Script script, string key) { return script.CanClick(key); }
 
     // Format 4, the original PRO X SUPERLIGHT: no lighting (its 0x8070 is hidden), no Power section (its factory profile sets no
@@ -2710,6 +2747,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g515", G515);
         yield return new KeyValuePair<string, Func<string>>("g515game", G515Game);
         yield return new KeyValuePair<string, Func<string>>("g515bindings", G515Bindings);
+        yield return new KeyValuePair<string, Func<string>>("g515bindmacro", G515BindMacro);
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
         yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);

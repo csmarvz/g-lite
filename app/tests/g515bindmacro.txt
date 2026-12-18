@@ -1,0 +1,221 @@
+open
+  4540 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8040 fn1
+  8071 fn0  FF FF
+  1B10 fn0
+  1B10 fn1
+  1B10 fn1  08
+  1B10 fn1  10
+  1B10 fn1  18
+  1B10 fn1  20
+  1B10 fn1  28
+  1B10 fn1  30
+  1B10 fn1  38
+  1B10 fn1  40
+  1B10 fn1  48
+  1B10 fn1  50
+  1B10 fn1  58
+  1B10 fn1  60
+  1B10 fn1  68
+  1B10 fn1  70
+  1B10 fn1  78
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Onboard macros
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings [New] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] [Back] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press New macro
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings [New] Type=Once Use standard delays=on Show key down and up=off [Record] [+ Delay] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Back] [Delete] [Revert (off)] [Revert (off)] [Save to keyboard (off)] [Bind (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Record
+  = status "Matches the keyboard" [Report (off)] [Backups (off)] [Onboard macros (off)] G-Lite preset=– (off) [New… (off)] [… (off)] View=Settings (off) [New (off)] Type=Once (off) Use standard delays=on (off) Show key down and up=off (off) [Stop] [+ Delay (off)] Effect=- (off) Solid color=off (off) Direction=- (off) Brightness=100 (off) Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Back (off)] [Delete (off)] [Revert (off)] [Revert (off)] [Save to keyboard (off)] [Bind (off)] Pause on low battery=on (off) Dim after=1 min (off) Dim to=50% (off) Turn off after=5 min (off)
+type keys A, B
+  = status "Matches the keyboard" [Report (off)] [Backups (off)] [Onboard macros (off)] G-Lite preset=– (off) [New… (off)] [… (off)] View=Settings (off) [New (off)] Type=Once (off) Use standard delays=on (off) Show key down and up=off (off) [Stop] [+ Delay (off)] Effect=- (off) Solid color=off (off) Direction=- (off) Brightness=100 (off) Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Back (off)] [Delete (off)] [Revert (off)] [Revert (off)] [Save to keyboard (off)] [Bind (off)] Pause on low battery=on (off) Dim after=1 min (off) Dim to=50% (off) Turn off after=5 min (off)
+press Stop
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings [New] Type=Once (off) Use standard delays=on Show key down and up=off [Record] [+ Delay] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Back] [Delete] [Revert (off)] [Revert] [Save to keyboard (off)] [Bind] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Bind to a button
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=- [Revert (off)] [Save to keyboard (off)]
+click F9
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F9 F9=Macro: Macro 1 [Revert] [Save to keyboard]
+press Save to keyboard
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 19
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 00 00 1A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 09 00 18
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn2  00 16
+  8101 fn3  43 00 04 40 00 32 44 00 04 40 00 32 43 00 05 40
+  8101 fn3  00 32 44 00 05 FF
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn7  00 0A 00 16 7D D8 AD BC
+  8101 fn8  00 0A 00 16
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn2  00 23
+  8101 fn3  00 03 01 01 00 80 00 00 00 80 02 00 04 03 01
+  8101 fn3  80 00 00 08 80 02 00 15 14 01
+  8101 fn3  0A
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fn7  00 0B 00 23 D8 A2 0C F5
+  8101 fn8  00 0B 00 23
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fn2  00 24
+  8101 fn3  AE F0 33 D6 03 01 81 01 40 63 47 7F 4C 2A 08 02
+  8101 fn3  1B 05 40 23 D8 A2 0C F5 0B 03 1B 05 00 16 7D D8
+  8101 fn3  AD BC 0A FF
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fn7  00 00 00 24 AE F0 33 D6
+  8101 fn8  00 00 00 24
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8071 fn5  01
+  8101 fn6  0B
+  8101 fn9  81 01 01 00 01 00 63 47 7F 4C 2A
+  8101 fn6
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 23
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fn8  00 00 00 24
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 0A 00 16
+  8101 fnC
+  8101 fnC  00 10
+  8101 fn8  00 0B 00 23
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F9 F9=Macro: Macro 1 [Revert (off)] [Save to keyboard (off)]
+check F9 points to the macro in the macro file
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F9 F9=Macro: Macro 1 [Revert (off)] [Save to keyboard (off)]
+quit
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=F9 F9=Macro: Macro 1 [Revert (off)] [Save to keyboard (off)]

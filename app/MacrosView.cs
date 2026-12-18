@@ -50,6 +50,8 @@ class MacrosView : Control
     public Func<byte[], List<BindPanel.Row>> BindRows;
     // The button's slot, the macro's number and its body.
     public event Action<int, int, byte[]> BindSaved;
+    // Set on a keyboard whose keys are picked on its picture: Bind hands it the macro's number, body and name in place of the list.
+    public Action<int, byte[], string> BindOnPicture;
     public Func<string> SaveText;
     public Func<bool> CanSave;
     public Func<string[]> BindProfiles;
@@ -207,6 +209,7 @@ class MacrosView : Control
         bindButton.Click += (s, e) =>
         {
             if (unsavedBinding) { if (SaveAsked != null) SaveAsked(); }
+            else if (BindOnPicture != null) BindOnPicture(number, Body(), nameField.Box.Text.Trim());
             else ShowBind(true);
         };
         bindPanel = Ui.Add(this, new BindPanel { AccessibleName = "Bind list" }, steps.Left, steps.Top, steps.Width, steps.Height);
