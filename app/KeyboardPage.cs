@@ -1359,7 +1359,8 @@ class KeyboardPage : DevicePage
             bool screening = Screening;
             if (gKeys == null || pickedSlot >= gKeys.Length) pickedSlot = -1;
             keyBindings.Enabled = gKeys != null;
-            keyBindings.Show(gKeys == null ? new int[0]
+            // The G keys are all bound to something (G1 types F1 as it came): only a KeyFiles keyboard's bound keys are outlined.
+            keyBindings.Show(gKeys == null || !kind.KeyFiles ? new int[0]
                 : Enumerable.Range(0, gKeys.Length).Where(slot => !gKeys[slot].SequenceEqual(KeyBindings.DefaultAction.Bytes)), pickedSlot);
             buttonRows.Show(keyNames ?? new string[0], gKeys, !broken && !screening,
                 keysNote != null ? keysNote
@@ -1402,7 +1403,6 @@ class KeyboardPage : DevicePage
     }
 
     internal void RecordedKeys(Keys keys) { if (buttonRows != null) buttonRows.Recorded(keys); }
-
 
     void Assign(int slot, byte[] binding)
     {
@@ -2013,21 +2013,38 @@ class KeyboardPage : DevicePage
         var powerSettings = factory && powerOn != null
             ? powerOn.Where(pair => pair.Key != StartupEffect.Demo).ToDictionary(pair => pair.Key, pair => pair.Value != null)
             : new Dictionary<int, bool>();
+        var powerSet = new List<int>();
+        string powerFailed = null;
         RunOnDevice(hidpp =>
         {
             if (factory)
             {
                 Backups.Save(BackupId, G515Profile.Read(hidpp), DeviceLabel);
+                // The key bindings and macros the reset drops, apart: a restore puts back the lighting only (docs/G515.md).
+                var keyFiles = kind.KeyFiles ? G515Profile.KeyFiles(hidpp) : null;
+                if (keyFiles != null) Backups.Save(BackupId + ".bindings", keyFiles, DeviceLabel);
                 G515Profile.FactoryReset(hidpp);
-                foreach (var setting in powerSettings) StartupEffect.Set(hidpp, found, setting.Key, true, setting.Value);
+                // The reset is done: a power-on setting that fails is said, not taken as the reset failing.
+                try
+                {
+                    foreach (var setting in powerSettings)
+                    {
+                        StartupEffect.Set(hidpp, found, setting.Key, true, setting.Value);
+                        powerSet.Add(setting.Key);
+                    }
+                }
+                catch (HidppError ex) { powerFailed = ex.Message; }
+                catch (TimeoutException ex) { powerFailed = ex.Message; }
+                catch (RefusedException ex) { powerFailed = ex.Message; }
             }
             else G515Profile.Restore(hidpp, backup);
             claimed = false;
             if (level >= 0) G515Profile.SetBrightness(hidpp, level);
         }, () =>
         {
-            foreach (var setting in powerSettings) StartupEffect.Remember(setting.Key, found, true);
-            Note = factory ? "Reset to the factory settings" : "Restored " + what;
+            foreach (int setting in powerSet) StartupEffect.Remember(setting, found, true);
+            Note = !factory ? "Restored " + what : powerFailed == null ? "Reset to the factory settings"
+                : "Reset to the factory settings, but the power-on settings weren't set: " + powerFailed;
             dirty = false;
             Load();
         });
@@ -2095,6 +2112,9 @@ class KeyboardPage : DevicePage
         var keysWere = Bindings.Copy(storedGKeys);
         // Each new macro's entry in the list, which remembers where the save puts it.
         var newOwners = keys != null && macroList != null ? macroList.NewOwners(keys) : new Dictionary<int, int>();
+        var placedBodies = new Dictionary<int, byte[]>();
+        if (keys != null) for (int i = 0; i < keys.Length; i++) if (Macros.IsNew(keys[i])) placedBodies[i] = Macros.NewBody(keys[i]);
+        int keyEditsAtStart = gKeyEdits;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
         LogUserAction("Save to keyboard");
@@ -2121,7 +2141,12 @@ class KeyboardPage : DevicePage
                 dirty = false;
                 unknownStored = false;
             }
+            // As SaveProfile: what was saved is what the keyboard holds at once, so Save stays off and a new macro isn't placed twice
+            // before the read below.
+            if (keys != null) storedGKeys = keys;
+            foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
+            if (keys != null && keyEditsAtStart == gKeyEdits) gKeys = Bindings.Copy(keys);
             RefreshControls();
             ShowStatus("Saved to the keyboard");
             if (keys != null) ReadKeyBindings();
@@ -2660,10 +2685,10 @@ class KeyboardPage : DevicePage
             keysNote = note;
             storedGKeys = keysRead;
             storedMacros = macrosRead ?? new Dictionary<string, byte[]>();
-            savesMacros = keysRead != null;
+            savesMacros = keysRead != null && kind.SavesMacros;
             // A macro's longest body here: G HUB's limit isn't known; the file holds 4095 bytes (its entry's length) for them all.
             sectorSize = 0x200;
-            if (savesMacros) macroList.AddFound(storedMacros);
+            if (savesMacros && macroList != null) macroList.AddFound(storedMacros);
             if (keyEditsAtStart == gKeyEdits || gKeys == null || keysRead == null || gKeys.Length != keysRead.Length)
             {
                 buttonRows.Recording = -1;

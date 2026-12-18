@@ -72,14 +72,15 @@ static class KeyBindings
         return keys;
     }
 
-    // The records for the slots: a key unchanged since the read keeps its record as read (another kind of action too).
+    // The records for the slots: a key unchanged since the read keeps its records as read (another kind of action too), and records
+    // for a control past the keyboard's list are kept.
     public static List<byte[]> FromSlots(byte[][] keys, byte[][] keysWere, List<byte[]> recordsRead)
     {
-        var records = new List<byte[]>();
+        var records = recordsRead.Where(record => record[0] >= keys.Length).ToList();
         for (int slot = 0; slot < keys.Length; slot++)
         {
-            var read = recordsRead.FirstOrDefault(record => record[0] == slot);
-            if (read != null && keysWere != null && slot < keysWere.Length && keys[slot].SequenceEqual(keysWere[slot])) records.Add(read);
+            var read = recordsRead.Where(record => record[0] == slot).ToList();
+            if (read.Count > 0 && keysWere != null && slot < keysWere.Length && keys[slot].SequenceEqual(keysWere[slot])) records.AddRange(read);
             else if (!keys[slot].SequenceEqual(DefaultAction.Bytes) && !keys[slot].SequenceEqual(OtherAction)) records.Add(Record(slot, keys[slot]));
         }
         return records;

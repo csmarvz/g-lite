@@ -33,8 +33,9 @@ class KeyPicture : DrawnControl
     public event Action<List<int>> KeysPicked;
 
     // Picking keys by lighting id (the Game mode keys): no animation, each key with its name, picked keys filled with the accent and
-    // fixed ones hatched, marked ones (the Bindings view's bound keys) tinted and outlined. Label gives a key's name from its id and its name in the layout. GameModeKey is the layout's name of the Game
-    // mode key, drawn with its joystick icon and outlined, so the note's "Game mode" can be found on the picture.
+    // fixed ones hatched, marked ones (the Bindings view's bound keys) tinted and outlined. Label gives a key's name from its id and
+    // its name in the layout. GameModeKey is the layout's name of the Game mode key, drawn with its joystick icon and outlined, so the
+    // note's "Game mode" can be found on the picture.
     public bool Picking;
     public HashSet<int> PickedIds = new HashSet<int>(), FixedIds = new HashSet<int>(), MarkedIds = new HashSet<int>();
     public Func<int, bool> CanPick;

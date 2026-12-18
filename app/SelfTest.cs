@@ -347,7 +347,7 @@ static class SelfTest
         G515Profile.Restore(remapped, oldBackup);
         Check(remapKept() && G515Profile.Decode(G515Profile.Snapshot(remapped).UserProfile).Same(G515Profile.Decode(oldBackup.UserProfile)),
             "a backup from before the remap brings its lighting back and keeps the remap");
-        // Its five bindings at 09:37 (docs/reports/g515-40b4-20261218-0937.txt): read, rebuilt the same, and a change written in place.
+        // Its five bindings at 09:37 (docs/reports/g515-40b4-20261218-0937.txt): read, rebuilt the same, and a change written.
         var bound = new FakeHidpp();
         var boundProfileHex = "0001003C012C00470035003100350000000000000000000000000000000018FF00AB00B8FC00326400000000000000000000000018FF00AB00B8FC0032320000000000000000000000000300000000000000000010000104000200FFFF0002FFFFFFFF";
         bound.Flash[0x0008] = Hex(boundProfileHex);
@@ -364,12 +364,12 @@ static class SelfTest
         var fewer = boundRecords.Where(record => record[0] != 0x02).Concat(new[] { KeyBindings.Record(0x13, 0x04, 0x3A) }).ToList();
         G515Profile.StoreBindings(bound, boundRead, KeyBindings.File(fewer));
         var boundEntries = OnboardEntry.Read(bound.Flash[0x0000]);
-        Check(bound.Flash[0x0009].Length == 57 && KeyBindings.Records(bound.Flash[0x0009]).Select(record => (int)record[0])
-                .SequenceEqual(new[] { 0x01, 0x03, 0x11, 0x12, 0x13 })
-            && G515Profile.ValidDirectory(bound.Flash[0x0000]) && boundEntries[1].Number == 2 && boundEntries[1].File == 0x09
-            && boundEntries[1].Length == 57 && boundEntries[1].Checksum == G515Profile.Crc32(bound.Flash[0x0009])
+        Check(bound.Flash[0x000A].Length == 57 && KeyBindings.Records(bound.Flash[0x000A]).Select(record => (int)record[0])
+                .SequenceEqual(new[] { 0x01, 0x03, 0x11, 0x12, 0x13 }) && bound.Flash[0x0009].SequenceEqual(boundFile)
+            && G515Profile.ValidDirectory(bound.Flash[0x0000]) && boundEntries[1].Number == 2 && boundEntries[1].File == 0x0A
+            && boundEntries[1].Length == 57 && boundEntries[1].Checksum == G515Profile.Crc32(bound.Flash[0x000A])
             && bound.Flash[0x0000].Skip(5).Take(10).SequenceEqual(Hex("0181014063DCB07A2708")) && bound.Flash[0x0008].SequenceEqual(boundProfile),
-            "a change to the key bindings is written in place, with only their entry's length and CRC32 changed");
+            "a change to the key bindings goes to a file the directory doesn't list, the entry keeping its number and the profile its link");
         G515Profile.StoreBindings(bound, G515Profile.ReadBindings(bound), KeyBindings.File(fewer.Take(2)));
         Check(OnboardEntry.Read(bound.Flash[0x0000])[1].Length == 24 && G515Profile.ReadBindings(bound).Data.Length == 24,
             "fewer key bindings write a shorter file and entry");
@@ -447,6 +447,65 @@ static class SelfTest
             && KeyBindings.Slots(KeyBindings.Records(addedRead.Data), 0x20)[0x02].SequenceEqual(Hex("00090000"))
             && G515Profile.MacrosOf(addedRead, added).Count == 2,
             "a second macro is added after the first in the G515's macro file");
+        // Files over 255 bytes: 31 more bindings (35 in all, 387 bytes) and a macro file past 255, their lengths sent as two bytes.
+        Func<byte[][], byte[][]> widened = keys => keys.Concat(Enumerable.Range(0, 0x40 - keys.Length)
+            .Select(slot => (byte[])KeyBindings.DefaultAction.Bytes.Clone())).ToArray();
+        var manyWere = widened(Bindings.Copy(added));
+        var manyKeys = widened(Bindings.Copy(added));
+        for (int slot = 0x20; slot < 0x3E; slot++) manyKeys[slot] = Hex("80020004");
+        manyKeys[0x13] = Macros.Taps(Enumerable.Range(0x04, 26).Select(usage => new byte[] { 0, (byte)usage }).ToList());
+        G515Profile.StoreKeys(fileKeyboard, manyKeys, manyWere, files => { });
+        var manyRead = G515Profile.ReadBindings(fileKeyboard);
+        Check(manyRead.Data.Length == 2 + 11 * 35 && manyRead.Macros[0x09].Length > 0xFF
+            && KeyBindings.Slots(KeyBindings.Records(manyRead.Data), 0x40)[0x3D].SequenceEqual(Hex("80020004"))
+            && G515Profile.MacrosOf(manyRead, manyKeys).Count == 3,
+            "G515 files over 255 bytes are written whole");
+        // A save that stops before the directory: the files it lists read as they were, and the save goes through again.
+        var stopped = Bindings.Copy(manyKeys);
+        stopped[0x14] = Macros.Taps(new[] { new byte[] { 0, 0x1D } });
+        stopped[0x01] = Hex("800300E9");
+        var stoppedWere = Bindings.Copy(manyKeys);
+        var directoryBefore = fileKeyboard.Flash[0x0000];
+        fileKeyboard.RefusedWrites.Add(0x0000);
+        bool stoppedThrew = false;
+        try { G515Profile.StoreKeys(fileKeyboard, Bindings.Copy(stopped), stoppedWere, files => { }); }
+        catch (TimeoutException) { stoppedThrew = true; }
+        fileKeyboard.RefusedWrites.Clear();
+        var afterStop = G515Profile.ReadBindings(fileKeyboard);
+        Check(stoppedThrew && fileKeyboard.Flash[0x0000].SequenceEqual(directoryBefore) && afterStop.Data.SequenceEqual(manyRead.Data)
+            && afterStop.Macros[0x09].SequenceEqual(manyRead.Macros[0x09]),
+            "a G515 key save that stops before the directory leaves the files it lists as they were");
+        G515Profile.StoreKeys(fileKeyboard, stopped, stoppedWere, files => { });
+        var retried = G515Profile.ReadBindings(fileKeyboard);
+        int macrosEnd = manyRead.Macros[0x09].Length;
+        Check(stopped[0x14].SequenceEqual(new byte[] { 0x00, 0x09, (byte)(macrosEnd >> 8), (byte)macrosEnd })
+            && retried.Macros[0x09].Length == macrosEnd + Macros.NewBody(Macros.Taps(new[] { new byte[] { 0, 0x1D } })).Length
+            && KeyBindings.Slots(KeyBindings.Records(retried.Data), 0x40)[0x01].SequenceEqual(Hex("800300E9")),
+            "the save goes through again after one that stopped, its new macro placed once");
+        // The first binding stopped between the profile and the directory: the profile links to an entry not listed and its CRC32 no
+        // longer matches; a restore mends the CRC32, the stale link is read, and the next save sets it.
+        var halfway = new FakeHidpp();
+        halfway.Flash[0x0000] = Hex("9BC985CA01018101406388D0450708FF");
+        halfway.Flash[0x0008] = Hex(boundProfileHex.Replace("0002FFFFFFFF", "FFFFFFFFFFFF"));
+        var halfwayBackup = G515Profile.Read(halfway);
+        var halfwayWere = KeyBindings.Slots(new List<byte[]>(), 0x20);
+        var halfwayKeys = Bindings.Copy(halfwayWere);
+        halfwayKeys[0x01] = Hex("80010001");
+        halfway.RefusedWrites.Add(0x0000);
+        try { G515Profile.StoreKeys(halfway, Bindings.Copy(halfwayKeys), halfwayWere, files => { }); }
+        catch (TimeoutException) { }
+        halfway.RefusedWrites.Clear();
+        bool halfwayRefused = false;
+        try { G515Profile.ReadBindings(halfway); }
+        catch (RefusedException) { halfwayRefused = true; }
+        bool linkedAhead = halfway.Flash[0x0008][93] == 0x00 && halfway.Flash[0x0008][94] == 0x02;
+        G515Profile.Restore(halfway, halfwayBackup);
+        var mended = G515Profile.ReadBindings(halfway);
+        G515Profile.StoreKeys(halfway, Bindings.Copy(halfwayKeys), halfwayWere, files => { });
+        var relinked = G515Profile.ReadBindings(halfway);
+        Check(halfwayRefused && linkedAhead && mended.Entry == null && relinked.Entry != null
+            && halfway.Flash[0x0008][94] == relinked.Entry.Number && KeyBindings.Records(relinked.Data).Count == 1,
+            "a first key binding stopped halfway is mended by a restore and the next save");
         G515Profile.FactoryReset(remapped);
         Check(remapped.Flash[0x0008].SequenceEqual(factory)
             && remapped.Flash[0x0000].SequenceEqual(G515Profile.BuildDirectory(factoryDir, factory)),

@@ -42,6 +42,8 @@ class FakeHidpp : Hidpp
     int brightness = 100, mode = 0x03;
     public byte[] Live = new byte[12];
 
+    // Files whose write (fn 7) times out, as a save that stops halfway.
+    public HashSet<int> RefusedWrites = new HashSet<int>();
     public FakeHidpp() : base(false) { }
 
     // The control list (0x1B10) of a real G515 TKL, and the Game mode bitmap 0x4523 fn 0 sets.
@@ -161,7 +163,10 @@ class FakeHidpp : Hidpp
                 case 2: buffer.Clear(); break;
                 case 3: buffer.AddRange(parameters.Take(16)); break;
                 case 6: if ((parameters[0] & 1) != 0) mode = parameters[0] >> 1 & 1; reply[0] = (byte)mode; reply[2] = 1; break;
-                case 7: Flash[readUInt16(0)] = buffer.Take(readUInt16(2)).ToArray(); break;
+                case 7:
+                    if (RefusedWrites.Contains(readUInt16(0))) throw new TimeoutException("a write the test refuses");
+                    Flash[readUInt16(0)] = buffer.Take(readUInt16(2)).ToArray();
+                    break;
                 case 8:
                     if (!Flash.ContainsKey(readUInt16(0))) throw new HidppError(4, "HID++ error 0x04");
                     buffer = Flash[readUInt16(0)].ToList();
