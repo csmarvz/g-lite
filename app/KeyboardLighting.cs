@@ -113,7 +113,14 @@ static class G515Profile
             DefaultPeriod = 5000
         },
         new EffectInfo { Id = 0x17, Name = "Ripple", Color = true, Speed = true, MinPeriod = 2, MaxPeriod = 200, DefaultPeriod = 20 },
+        new EffectInfo { Id = PulsarPoint, Name = "Pulsar Point" },
     };
+
+    // The G515's factory effect, G HUB's Pulsar Point: saved only, as the keys' cluster doesn't list it for 0x8071 (its reports list
+    // 0x00 to 0x17). Its parameters: two colours, two bytes (00 32 from G HUB, 00 00 in the factory profile), the intensity.
+    public const byte PulsarPoint = 0x18;
+    // The factory profile's (docs/G515.md), for a profile that doesn't hold Pulsar Point yet.
+    static readonly byte[] FactoryPulsar = { 0xFF, 0x00, 0x81, 0x80, 0xAA, 0xFF, 0x00, 0x00 };
 
     public static EffectInfo EffectById(byte id) { return Effects.FirstOrDefault(effect => effect.Id == id); }
 
@@ -144,6 +151,7 @@ static class G515Profile
                 putColor();
                 parameters[3] = 0xFF; parameters[6] = (byte)(lighting.Period >> 8); parameters[7] = (byte)lighting.Period;
                 break;
+            case PulsarPoint: parameters[8] = (byte)intensity; break;
         }
         return parameters;
     }
@@ -164,10 +172,13 @@ static class G515Profile
     }
 
     // Returns null when the profile holds an effect this app doesn't know (the factory animation).
+    // The light record the profile's choice picks (bit 0: the first of the pair).
+    static int LightRecordAt(byte[] profile) { return RecordsAt + ((profile[RecordChoiceAt] & 1) != 0 ? 0 : RecordLength); }
+
     public static Lighting Decode(byte[] profile)
     {
         int choice = profile[RecordChoiceAt];
-        int recordAt = RecordsAt + ((choice & 1) != 0 ? 0 : RecordLength);
+        int recordAt = LightRecordAt(profile);
         int dimAt = RecordsAt + ((choice & 2) != 0 ? 2 * RecordLength : 3 * RecordLength);
         var record = profile.Skip(recordAt).Take(RecordLength).ToArray();
         var dim = profile.Skip(dimAt).Take(RecordLength).ToArray();
@@ -184,7 +195,7 @@ static class G515Profile
         {
             if (effect.Color && Max3(lighting.Color) > 0)
                 lighting.Dim = (Max3(Rgb(dim, 1)) * 100 + Max3(lighting.Color) / 2) / Max3(lighting.Color);
-            else if (record[0] == 0x15 || record[0] == 0x16) lighting.Dim = dim[9];
+            else if (record[0] == 0x15 || record[0] == 0x16 || record[0] == PulsarPoint) lighting.Dim = dim[9];
         }
         return lighting;
     }
@@ -216,6 +227,14 @@ static class G515Profile
         int recordAt = RecordsAt + RecordLength, dimAt = RecordsAt + 3 * RecordLength;
         profile[recordAt] = lighting.Effect; Array.Copy(Encode(lighting, 100), 0, profile, recordAt + 1, 10);
         profile[dimAt] = lighting.Effect; Array.Copy(Encode(lighting, lighting.Dim), 0, profile, dimAt + 1, 10);
+        // Pulsar Point keeps the colours it has (G HUB lets them be picked), else the factory's.
+        if (lighting.Effect == PulsarPoint)
+        {
+            int heldAt = LightRecordAt(baseProfile);
+            var held = baseProfile[heldAt] == PulsarPoint ? baseProfile.Skip(heldAt + 1).Take(8).ToArray() : FactoryPulsar;
+            Array.Copy(held, 0, profile, recordAt + 1, 8);
+            Array.Copy(held, 0, profile, dimAt + 1, 8);
+        }
         profile[RecordChoiceAt] = 0;
         return profile;
     }

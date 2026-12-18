@@ -22,16 +22,17 @@ open
   8101 fn8  00 00 00 10
   8040 fn1
   8071 fn0  FF FF
-  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Effect Static
-  8040 fn1
-  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
-press Color FF2020
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
   8071 fn0
   8071 fn0  00 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Color FF2020
+  8040 fn1
   8071 fn1  00 01 FF 20 20 02 00 00 00 00 00 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FF2020> Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 slide Brightness 40
@@ -54,14 +55,15 @@ press Revert changes
   8040 fn2  00 64
   8071 fn5  01
   8101 fn6  03
-  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Effect Static
-  8040 fn1
-  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
-press Color 3080FF
   8040 fn1
   8101 fn6  05
   8071 fn5  01 03 04
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Color 3080FF
+  8040 fn1
   8071 fn1  00 01 30 80 FF 02 00 00 00 00 00 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color 3080FF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=30 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Dim after 1 min
@@ -294,7 +296,7 @@ menu Backups > Factory reset
   8101 fnC
   8040 fn1
   8071 fn0  FF FF
-  = status "Reset to the factory settings" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+  = status "Reset to the factory settings" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Effect Cycle
   8040 fn1
   8101 fn6  05

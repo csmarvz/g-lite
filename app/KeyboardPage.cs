@@ -260,8 +260,10 @@ class KeyboardPage : DevicePage
 
         canScreen = found.Has(0x8081);
         setup = ScreenSettings.FromText(Settings.Get(Saved));
-        effectIds = G515Profile.Effects.Select(effect => effect.Id).ToList();
-        var names = G515Profile.Effects.Select(effect => effect.Name).ToList();
+        // Pulsar Point is the G515's own; the keyboards that save the running profile wait for a report of one holding it.
+        var offered = G515Profile.Effects.Where(effect => effect.Id != G515Profile.PulsarPoint || kind.Saves).ToList();
+        effectIds = offered.Select(effect => effect.Id).ToList();
+        var names = offered.Select(effect => effect.Name).ToList();
         if (canScreen)
         {
             effectIds.Add(ScreenEffect);
@@ -1199,7 +1201,10 @@ class KeyboardPage : DevicePage
             hasIntensity = known && effect != null && effect.Intensity && (kind.Intensity || LiveEffects.Is(effect.Id));
         effects.Index = known ? effectIds.IndexOf(view.Effect) : -1;
         // With nothing known, the dropdown is blank: the row says what runs instead.
-        effectText.Hint.Text = known || screening ? ""
+        effectText.Hint.Text = screening ? ""
+            : known && view.Effect == G515Profile.PulsarPoint && (stored == null || stored.Effect != G515Profile.PulsarPoint)
+                ? "Plays once saved to the keyboard"
+            : known ? ""
             : broken ? "Half written on the keyboard"
             : live ? "The keyboard's own lighting, until you pick one"
             : "The keyboard's factory animation";
@@ -2146,6 +2151,8 @@ class KeyboardPage : DevicePage
         {
             if (startedAt != previewSequence) return;
             if (level != G515Profile.Brightness(hidpp)) G515Profile.SetBrightness(hidpp, level);
+            // Not a live effect: the keyboard shows its saved lighting until a save.
+            if (lighting.Effect == G515Profile.PulsarPoint) { if (claimed) { G515Profile.Release(hidpp); claimed = false; } return; }
             if (!claimed && !repaint && lighting.Same(stored)) return;
             if (!claimed) { G515Profile.Claim(hidpp); claimed = true; }
             try { G515Profile.Preview(hidpp, lighting); }
@@ -2571,6 +2578,7 @@ class KeyboardPage : DevicePage
                 {
                     var profile = G515Profile.ReadRunning(hidpp, runningFileRead, kind.RunningLength).Profile;
                     if (lighting == null) saved = G515Profile.Decode(profile);
+                    if (saved != null && !effectIds.Contains(saved.Effect)) saved = null;
                     if (!kind.NoIdleTimes) { savedTimes = new Lighting(); G515Profile.ReadIdleTimes(profile, savedTimes); }
                 }
                 catch (Exception) { }
@@ -2815,6 +2823,7 @@ class KeyboardPage : DevicePage
 
     static void Show(Hidpp hidpp, Lighting lighting, int level)
     {
+        if (lighting.Effect == G515Profile.PulsarPoint) return;
         if (level == 2) G515Profile.Preview(hidpp, new Lighting { Effect = 0 });
         else G515Profile.Preview(hidpp, lighting, level == 1 ? lighting.Dim : 100);
     }
@@ -2841,7 +2850,7 @@ class KeyboardPage : DevicePage
             if (level >= 0) G515Profile.SetBrightness(hidpp, level);
             if (!claimed && !repaint) return;
             if (!claimed) G515Profile.Claim(hidpp);
-            try { if (back != null) G515Profile.Preview(hidpp, back); }
+            try { if (back != null && back.Effect != G515Profile.PulsarPoint) G515Profile.Preview(hidpp, back); }
             catch (HidppError ex) { if (ex.Code != 5) throw; }
             G515Profile.Release(hidpp);
             claimed = false;

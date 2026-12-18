@@ -72,7 +72,7 @@ open
   8101 fn8  00 09 00 18
   8101 fnC
   8101 fnC  00 10
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick View Bindings
   = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=- [Revert (off)] [Save to keyboard (off)]
 click F2

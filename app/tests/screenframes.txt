@@ -23,7 +23,7 @@ open
   8101 fn8  00 00 00 10
   8040 fn1
   8071 fn0  FF FF
-  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Effect Screen
   8040 fn1
   = status "Live only." [Report] [Backups] G-Lite preset=– [New…] […] Effect=Screen [Add] [Reset] Monitor=<monitor> Color boost=33 Update rate=9 [Revert] [Save to keyboard (off)] Smooth changes=on Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on Pause on low battery=on Dim after=1 min Dim to=50% Turn off after=5 min

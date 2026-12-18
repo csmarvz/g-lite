@@ -251,7 +251,17 @@ static class SelfTest
         expected[45] = 0x02; expected[67] = 0x02;
         var white = new Lighting { Effect = 0x01, Color = 0xFFFFFF, Dim = 50, Idle = 60, Sleep = 300 };
         Check(G515Profile.BuildProfile(factory, white).SequenceEqual(expected), "static white profile");
-        Check(G515Profile.Decode(factory) == null, "factory animation is unknown");
+        var factoryLighting = G515Profile.Decode(factory);
+        Check(factoryLighting != null && factoryLighting.Effect == G515Profile.PulsarPoint, "the factory effect reads as Pulsar Point");
+        // Pulsar Point saved over another effect gets the factory's parameters, the dimmed copy its intensity at the dim level; over
+        // G HUB's (its colours ff00ab and 00b8fc, docs/reports/g515-40b4-20261218-0912.txt) it keeps them.
+        var pulsar = new Lighting { Effect = G515Profile.PulsarPoint, Dim = 50, Idle = 60, Sleep = 300 };
+        var overStatic = G515Profile.BuildProfile(G515Profile.BuildProfile(factory, white), pulsar);
+        var ghubPulsar = Hex("0001003C012C00470035003100350000000000000000000000000000000018FF00AB00B8FC00326400000000000000000000000018FF00AB00B8FC0032320000000000000000000000000300000000000000000010000104000200FFFF0003FFFFFFFF");
+        var overGHub = G515Profile.BuildProfile(ghubPulsar, pulsar);
+        Check(overStatic.Skip(41).Take(11).SequenceEqual(Hex("18FF008180AAFF00006400")) && overStatic.Skip(63).Take(11).SequenceEqual(Hex("18FF008180AAFF00003200"))
+            && overGHub.Skip(41).Take(11).SequenceEqual(Hex("18FF00AB00B8FC00326400")) && G515Profile.Decode(overGHub).Dim == 50,
+            "Pulsar Point is saved with the colours the profile holds, else the factory's");
 
         foreach (var effect in G515Profile.Effects)
         {
@@ -267,7 +277,7 @@ static class SelfTest
             if (effect.Direction) Check(back.Direction == 6, effect.Name + " direction");
         }
         var fake = new FakeHidpp();
-        Check(G515Profile.Decode(G515Profile.Snapshot(fake).FactoryProfile) == null, "fake starts on factory profile");
+        Check(G515Profile.Decode(G515Profile.Snapshot(fake).FactoryProfile).Effect == G515Profile.PulsarPoint, "fake starts on factory profile");
         var blue = new Lighting { Effect = 0x0A, Color = 0x3080FF, Period = 3000, Dim = 25, Idle = 30, Sleep = 600 };
         G515Profile.Claim(fake);
         G515Profile.Preview(fake, blue);
@@ -289,7 +299,7 @@ static class SelfTest
         G515Profile.Restore(keyboard, saved[0].Files, null);
         Check(G515Profile.Decode(G515Profile.Snapshot(keyboard).UserProfile).Same(blue), "restoring a backup brings its lighting back");
         G515Profile.Restore(keyboard, new G515Profile.Files(), null);
-        Check(G515Profile.Decode(G515Profile.Snapshot(keyboard).UserProfile) == null,
+        Check(G515Profile.Decode(G515Profile.Snapshot(keyboard).UserProfile).Effect == G515Profile.PulsarPoint,
             "restoring the factory lighting brings the factory animation back");
         keyboard.Flash[0x0008] = G515Profile.BuildProfile(keyboard.Flash[0x0008], white);
         bool half = false;
@@ -336,12 +346,12 @@ static class SelfTest
             && OnboardEntry.Read(remapped.Flash[0x0000])[0].Checksum == G515Profile.Crc32(remapped.Flash[0x0008])
             && remapped.Flash[0x0008].Take(30).Skip(6).SequenceEqual(remappedProfile.Take(30).Skip(6))
             && remapped.Flash[0x0008].Skip(75).SequenceEqual(remappedProfile.Skip(75));
-        Check(G515Profile.Decode(G515Profile.Snapshot(remapped).UserProfile) == null, "G HUB's factory effect reads as unknown");
+        Check(G515Profile.Decode(G515Profile.Snapshot(remapped).UserProfile).Effect == G515Profile.PulsarPoint, "G HUB's Pulsar Point reads");
         G515Profile.Store(remapped, blue);
         Check(remapKept() && G515Profile.Decode(G515Profile.Snapshot(remapped).UserProfile).Same(blue),
             "a save keeps the directory's 0x1B05 entry and the profile's name and pointer to it");
         G515Profile.Restore(remapped, new G515Profile.Files(), null);
-        Check(remapKept() && G515Profile.Decode(G515Profile.Snapshot(remapped).UserProfile) == null,
+        Check(remapKept() && G515Profile.Decode(G515Profile.Snapshot(remapped).UserProfile).Effect == G515Profile.PulsarPoint,
             "restoring the factory lighting keeps them too");
         var oldBackup = G515Profile.Read(keyboard);
         G515Profile.Restore(remapped, oldBackup, null);
