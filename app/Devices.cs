@@ -426,19 +426,40 @@ static class Devices
     static FoundDevice Describe(ScanProbe probe, HidPort port, byte index, string link)
     {
         var device = new FoundDevice { Path = port.LongPath, Index = index, Link = link, Key = port.LongPath + "|" + index };
+        // A reply lost or busy drops a feature, and the screen with it (a G815 got none on 0.1.20, #47): each call is asked once
+        // more, until a second ask fails too. Solaar and libratbag don't retry, but Solaar looks a missing feature up at the root.
+        bool retry = true;
         byte featureSet = probe.Feature(index, 0x0001);
+        if (featureSet == 0)
+        {
+            System.Threading.Thread.Sleep(30);
+            featureSet = probe.Feature(index, 0x0001);
+        }
         var list = new List<int>();
         var count = featureSet == 0 ? null : probe.Call(index, featureSet, 0);
+        if (featureSet != 0 && count == null)
+        {
+            System.Threading.Thread.Sleep(30);
+            count = probe.Call(index, featureSet, 0);
+            retry = count != null;
+        }
         if (count != null)
             for (int i = 1; i <= count[0]; i++)
             {
                 var id = probe.Call(index, featureSet, 1, (byte)i);
+                if (id == null && retry)
+                {
+                    System.Threading.Thread.Sleep(30);
+                    id = probe.Call(index, featureSet, 1, (byte)i);
+                    retry = id != null;
+                }
                 if (id != null) list.Add(id[0] << 8 | id[1]);
             }
         device.Features = list.ToArray();
         // The list gives each feature's index (its place, after the root at 0): a lookup each costs up to 0.15 s on a device asleep
         // between polls (a K270).
-        bool listed = count != null && list.Count == count[0];
+        // A late reply taken by the retry shifts the entries after it (fn 1's reply doesn't echo the entry), leaving one twice.
+        bool listed = count != null && list.Count == count[0] && list.Distinct().Count() == list.Count;
         Func<int, byte> featureIndex = id => listed ? (byte)(list.IndexOf(id) + 1) : probe.Feature(index, id);
         byte nameFeature = featureIndex(0x0005);
         if (nameFeature != 0)
