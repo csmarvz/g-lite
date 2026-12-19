@@ -35,6 +35,8 @@ jobs:
       - run: |
           awk -v v="[${GITHUB_REF_NAME#v}]" '/^## /{p = index($0, v) > 0; next} p' CHANGELOG.md > notes.md
           if [ -s notes.md ]; then set -- --notes-file notes.md; else set -- --generate-notes; fi
+          # An -alpha tag is a pre-release: /releases/latest skips it, so the update check and the site don't offer it.
+          case "$GITHUB_REF_NAME" in *-alpha*) set -- "$@" --prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* "$@"
         env:
           GH_TOKEN: ${{ github.token }}

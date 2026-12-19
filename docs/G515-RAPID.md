@@ -40,7 +40,7 @@ From [reports/g515rapidtkl-c363-20261219-0930.txt](reports/g515rapidtkl-c363-202
   So 0x5B is the actuation point in 0.1 mm (1.0, 1.5, 2.0; the guide's levels are 0.1, 0.5, 0.8, 1.0, 1.3, 1.5, 1.8, 2.0, 2.3, 2.5), 0x5C Rapid Trigger on, 0x5F–0x60 the entry of its 0x1B08 file (`01 04` the factory directory's entry 04, `00 04` the user one's, a guess from the storage bit the other addresses use), and 0x5D–0x5E the entry of a second 0x1B08 file, `00 06`, only on P1.
 - The 0x1B08 files: a count (big endian), then `<key> <value>` pairs, the keys in the analog matrix's ids (not the lighting's; RigDeck's notes say the same of the PRO X TKL RAPID). File 0B (and the factory's 04): 94 keys, 0x00 to 0x56 and 0x64 to 0x6A, every value `04`: Rapid Trigger's distance per key, probably 0.4 mm. File 0F: 102 keys, 88 at `0D` and 14 (0x3B, 0x57 to 0x5C, 0x64, 0x67 to 0x6A, 0x6E, 0x6F) at `0F`: probably per-key actuation points (1.3 and 1.5 mm) that P1's 2.0 mm at 0x5B gives way to; that G HUB wrote it isn't known.
 - The Customizable Analog Profile (FN+F5) isn't in either directory.
-- To find out: which keys the matrix ids are; whether 0x5B applies when 0x5D–0x5E names a file; what the state reads on FN+F5, and where FN+F6 stores its value (a report on FN+F5 before and after a change); 0x1B08's functions, none of which a report calls (none is known to only read).
+- To find out: which keys the matrix ids are; whether 0x5B applies when 0x5D–0x5E names a file; what the state reads on FN+F5, and where FN+F6 stores its value (a report on FN+F5 before and after a change); 0x1B08's capabilities (fn 0), Rapid Trigger (fn 1) and key priority (fn 4), which reports from 0.1.23-alpha.1 read (G HUB's names, [research/keyboards.md](research/keyboards.md)).
 
 ## Profiles
 

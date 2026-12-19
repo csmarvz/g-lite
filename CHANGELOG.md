@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.23-alpha.1] - 2026-12-19
+
+A pre-release for testing, not offered by the update check.
+
+### Added
+
+- G515 RAPID TKL: device reports read the analog switches' settings (0x1B08: capabilities, Rapid Trigger, key priority), toward setting the actuation point and Rapid Trigger from G-Lite (#48).
+
 ## [0.1.22-beta] - 2026-12-19
 
 ### Fixed

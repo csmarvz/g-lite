@@ -111,6 +111,8 @@ This gives a concrete new device row, rather than just the earlier Solaar enumer
 - A single-key actuation write was experimentally observed live, but the stored directory/profile was unchanged and a profile switch reset the value. Therefore “commit” in this file API is not by itself proof of permanent saving.
 - Host per-key lighting needs an ownership handshake and frame commit. Media/brightness LED IDs differ from the original G915. Profile changes can wipe host settings; a background service reapplies them.
 
+[OpenMouse-Project/keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol/blob/main/docs/logitech-support.md), AGPL-3.0, facts only, read 2026-12-19: its author inspected G HUB 2026.10 and lists 0x1B08's functions as 0 capabilities (long), 1 get Rapid Trigger, 2 set Rapid Trigger, 3 set key-travel events, 4 get key priority, 5 set key priority; its driver calls them on a G915 X TKL (which, per its own notes, doesn't list 0x1B08). G HUB's per-key actuation rows (`F1b08AnalogKeysTag`) are `<control index> <value BE16>`, sent through 0x8102's tags on the keyboards that have it, and its legacy profile tags are 0x0123 (actuation point) and 0x0124 (Rapid Trigger). The G515 RAPID TKL (C363) and PRO X TKL RAPID (C35B) are listed by id only. The G515 RAPID's own files hold 2-byte `<key> <value>` pairs instead ([../G515-RAPID.md](../G515-RAPID.md), "Analog settings"). G-Lite's report calls fn 0, 1 and 4, the getters.
+
 Do not transfer G-Lite's mechanical G515 persistent-lighting encoder wholesale into this analog keyboard just because both have 8101. Preserve feature-tagged files and the separate matrix/key/LED identifier spaces.
 
 ## Legacy USB identity cross-check

@@ -26,6 +26,9 @@ static class Report
         { 0x1B10, new[] { 0, 1 } },
         // The SUPERSTRIKE's analog buttons: fn 0 the limits, fn 2 a button's settings (fn 1 sets them, docs/superstrike.md).
         { 0x1B0C, new[] { 0, 2 } },
+        // The analog keyboards' switches: fn 0 capabilities, fn 1 Rapid Trigger, fn 4 key priority (fn 2, 3 and 5 set them), per
+        // G HUB's names in OpenMouse-Project/keyboard-protocol's notes (docs/research/keyboards.md). Untried on a real one.
+        { 0x1B08, new[] { 0, 1, 4 } },
         // 0x1C00, 0x2100, 0x4531, 0x4600 and 0x6501: the getters in OpenLogi's openlogi-hidpp (0BSD), for the Craft and the MX Master.
         { 0x1C00, new[] { 0, 1, 2, 3 } },
         { 0x1F20, new[] { 0, 1 } },
@@ -97,7 +100,7 @@ static class Report
         { 0x0020, "config change" }, { 0x1000, "battery" }, { 0x1001, "battery voltage" }, { 0x1004, "battery" },
         { 0x1300, "LED control" }, { 0x1814, "change host" }, { 0x1815, "hosts info" }, { 0x1982, "backlight" },
         { 0x1990, "illumination" }, { 0x1B04, "controls" },
-        { 0x1B0C, "analog buttons" }, { 0x1B10, "control list" }, { 0x1D4B, "wireless status" },
+        { 0x1B08, "analog keys" }, { 0x1B0C, "analog buttons" }, { 0x1B10, "control list" }, { 0x1D4B, "wireless status" },
         { 0x1F20, "battery and auto-off" },
         { 0x2110, "SmartShift" }, { 0x2111, "SmartShift" }, { 0x2121, "scroll wheel" }, { 0x2130, "scroll wheel, low resolution" },
         { 0x2150, "thumb wheel" }, { 0x2250, "XY stats" }, { 0x4220, "lock keys" },
@@ -474,6 +477,11 @@ static class Report
                 reader.Show("dpi list", id, 3, 0, 0);
                 reader.Show("lift-off list", id, 4, 0);
                 reader.Show("dpi", id, 5, 0);
+                break;
+            case 0x1B08:
+                reader.Show("capabilities", id, 0);
+                reader.Show("rapid trigger", id, 1);
+                reader.Show("key priority", id, 4);
                 break;
             case 0x1B0C:
                 reader.Show("limits", id, 0);
