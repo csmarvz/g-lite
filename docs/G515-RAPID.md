@@ -17,7 +17,30 @@ From Logitech's setup guide (`g515-rapid-tkl-setup-guide-emea.pdf`) and a produc
 - 0x8081 lists the G515's ids (0x00–0x4F, 0x61–0x6F, 0xFE) and five more: 0x96, 0x98, 0x99, 0x9A, 0x9B. On the G915 family Brightness, Play, Mute, Next and Previous are 0x99 and 0x9B–0x9E; OpenRGB has the PRO X RAPID's Brightness, Play and Next at 0x96, 0x98 and 0x9A, so these five are the same keys three ids down. This keyboard has none of them: they are probably the PRO X TKL RAPID's, from a shared firmware, or its two lights. A try would tell which, if any, lights.
 - 0x8101 directory 0x0000: CRC32 `145A457F`, 5 entries (the G515's has 1, the G512 X 75's 6). The first is `01 8101 40 6D`, CRC32 `506DC513`, file 08: a profile of 0x6D (109) bytes, as on the PRO X TKL RAPID. This report read only 16 bytes of a directory, so the other four aren't shown (reports after 0.1.7-beta read it whole); from the guide and rigdeck's PRO X TKL RAPID capture (08, 09, 0A and the Rapid Trigger file 0B), they would be the other profiles and the analog settings.
 - The factory directory 0x0100 has 4 entries, the first file 01 (0x6D bytes, CRC32 `3BD406DE`).
-- 0x0008 answers (the G512 X 75's didn't) and differs from the factory profile, so software wrote it (G HUB, probably). Bytes 0–1 `00 01` (the factory's `01 01`), 2–5 `FF`, the name from byte 6 in UTF-16 big endian ("PROFILE_NAM", 12 characters at most), and a static colour record at 0x29 (`01 0B C7 FD 02`) where the factory has `01 FF 72 03` at 0x1E and 0x29 and `01 80 39 01` at 0x34 and 0x3F. Its CRC32 (the G515's, `G515Profile.Crc32`) is `506DC513`, the one its entry lists; the factory profile's isn't (`66B658C7` for `3BD406DE`), as on the other 0x8101 keyboards. From 0x1E the layout is the G515's: four 11-byte records, the lighting twice, then the dimmed copies at half the colour (`FF 72 03`, then `80 39 01`), and the record choice at 0x4A (0, the second of each pair, which G HUB wrote here). The header differs (bytes 0–5, no idle times on this wired keyboard, and the name), and so do the 10 bytes past the G515's 99: 0x5C reads `0A` in the factory profile (1.0 mm, its actuation point per the guide) and `14` in the user one, so they look like the analog settings, which a save must keep as read.
+- 0x0008 answers (the G512 X 75's didn't) and differs from the factory profile, so software wrote it (G HUB, probably). Bytes 0–1 `00 01` (the factory's `01 01`), 2–5 `FF`, the name from byte 6 in UTF-16 big endian ("PROFILE_NAM", 12 characters at most), and a static colour record at 0x29 (`01 0B C7 FD 02`) where the factory has `01 FF 72 03` at 0x1E and 0x29 and `01 80 39 01` at 0x34 and 0x3F. Its CRC32 (the G515's, `G515Profile.Crc32`) is `506DC513`, the one its entry lists; the factory profile's isn't (`66B658C7` for `3BD406DE`), as on the other 0x8101 keyboards. From 0x1E the layout is the G515's: four 11-byte records, the lighting twice, then the dimmed copies at half the colour (`FF 72 03`, then `80 39 01`), and the record choice at 0x4A (0, the second of each pair, which G HUB wrote here). The header differs (bytes 0–5, no idle times on this wired keyboard, and the name), and so do the 10 bytes past the G515's 99: the analog settings, which a save keeps as read (below, "Analog settings").
+
+## Analog settings
+
+From [reports/g515rapidtkl-c363-20261219-0930.txt](reports/g515rapidtkl-c363-20261219-0930.txt) (@jmapagchema, #48; G-Lite 0.1.21-beta, the first report to read every file, G HUB not running and, per its owner, not starting on that PC). Nothing here has been written or tried yet.
+
+- The user directory (CRC32 `5632ADA4`, 5 entries, then `FF`): entries 01 to 03, profiles of 0x6D bytes in files 08, 09 and 0A; entry 04, `1B08 40 BE` (190 bytes) in file 0B; entry 06, `1B08 00 CE` (206 bytes, byte 3 `00` where every other entry has `40`, meaning unknown) in file 0F. The factory directory (`1BC0C0DB`, 4 entries): profiles 01 to 03 in files 01 to 03, and `1B08 40 BE` in file 04, byte for byte file 0B (CRC32 `89C47AA0`).
+- State `03 00 01`: P1 (entry 01, file 08) runs.
+- The factory profiles start with their number (`01 01`, `02 01`, `03 01`); G HUB's P1 with `00 01` and its name. P2 (file 09) is the factory's 0x0102 byte for byte; P3 (file 0A) the factory's 0x0103 but for byte 0x5F.
+- Bytes 0x5B to 0x60 (an earlier note here said 0x5C: it's 0x5B, in both reports), matching the guide's three factory profiles (1.0 mm with Rapid Trigger, 1.0 mm without, 1.5 mm with):
+
+| Profile | 0x5B | 0x5C | 0x5D–0x5E | 0x5F–0x60 |
+|---|---|---|---|---|
+| factory 1 | `0A` | `01` | `FF FF` | `01 04` |
+| factory 2 | `0A` | `00` | `FF FF` | `FF FF` |
+| factory 3 | `0F` | `01` | `FF FF` | `01 04` |
+| P1 (G HUB) | `14` | `00` | `00 06` | `FF FF` |
+| P2 | `0A` | `00` | `FF FF` | `FF FF` |
+| P3 | `0F` | `01` | `FF FF` | `00 04` |
+
+  So 0x5B is the actuation point in 0.1 mm (1.0, 1.5, 2.0; the guide's levels are 0.1, 0.5, 0.8, 1.0, 1.3, 1.5, 1.8, 2.0, 2.3, 2.5), 0x5C Rapid Trigger on, 0x5F–0x60 the entry of its 0x1B08 file (`01 04` the factory directory's entry 04, `00 04` the user one's, a guess from the storage bit the other addresses use), and 0x5D–0x5E the entry of a second 0x1B08 file, `00 06`, only on P1.
+- The 0x1B08 files: a count (big endian), then `<key> <value>` pairs, the keys in the analog matrix's ids (not the lighting's; RigDeck's notes say the same of the PRO X TKL RAPID). File 0B (and the factory's 04): 94 keys, 0x00 to 0x56 and 0x64 to 0x6A, every value `04`: Rapid Trigger's distance per key, probably 0.4 mm. File 0F: 102 keys, 88 at `0D` and 14 (0x3B, 0x57 to 0x5C, 0x64, 0x67 to 0x6A, 0x6E, 0x6F) at `0F`: probably per-key actuation points (1.3 and 1.5 mm) that P1's 2.0 mm at 0x5B gives way to; that G HUB wrote it isn't known.
+- The Customizable Analog Profile (FN+F5) isn't in either directory.
+- To find out: which keys the matrix ids are; whether 0x5B applies when 0x5D–0x5E names a file; what the state reads on FN+F5, and where FN+F6 stores its value (a report on FN+F5 before and after a change); 0x1B08's functions, none of which a report calls (none is known to only read).
 
 ## Profiles
 
