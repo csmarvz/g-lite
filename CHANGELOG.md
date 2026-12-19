@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.22-beta] - 2026-12-19
+
+### Fixed
+
+- A keyboard or mouse could get no screen when one of its answers was lost during the scan: the scan now asks again. Found in @BearAnimal's report of a G815 (#47).
+
 ## [0.1.21-beta] - 2026-12-19
 
 ### Added
