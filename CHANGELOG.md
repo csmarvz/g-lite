@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.23-alpha.2] - 2026-12-20
+
+A pre-release for testing, not offered by the update check.
 
 ### Added
 
