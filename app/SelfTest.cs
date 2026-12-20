@@ -68,6 +68,78 @@ static class SelfTest
         Check(Refused(() => G515Profile.ReadRunning(FakeG915.G915X(), 1, rapidLength)), "the Rapid's save refuses a G915 X's profile");
     }
 
+    // The G515 RAPID TKL's analog switches (docs/G515-RAPID.md, "The Analog view"), on a fake built from its 09:30 report: the live
+    // tags' bytes and OpenLogi's golden commit, what each profile shows, what a save writes into P1, P2 and P3, and FN+F5 refused.
+    static void CheckRapidAnalog()
+    {
+        var golden = FakeHidpp.Hex("005b00140114021403140414051406140714081409140a140b140c140d140e140f14101411141214131414141514161417141814190c"
+            + "1a141b141c141d141e141f1420142114221423142414251426142714281429142a142b142c142d142e142f1430143114321433143414351436143714381439"
+            + "143a143b143c143d143e143f1440144114421443144414451446144714481449144a144b144c144d144e144f145014511454145614571466146714681469"
+            + "146e146f14");
+        Check(golden.Length == 184 && G515Profile.Crc32(golden) == 0xBF332F86
+            && Analog.Commit(0, golden).SequenceEqual(FakeHidpp.Hex("1B0800020000B8BF332F86")),
+            "an analog tag is committed as G HUB does (OpenLogi's golden: 1B 08 00 02 00 00 B8 BF 33 2F 86)");
+
+        var keyboard = FakeG915.RapidTklReport();
+        var keys = Analog.Keys(keyboard);
+        var perKeyFile = keyboard.Files[0x000F];
+        var tag = Analog.Tag(keys, 0x0D);
+        Check(keys.Count == 102 && tag.Length == 206 && tag[0] == 0x00 && tag[1] == 0x66 && tag[2] == 0x00 && tag[3] == 0x0D
+            && Enumerable.Range(0, 102).All(i => tag[2 + 2 * i] == perKeyFile[2 + 2 * i]) && Analog.Top(keyboard) == 25,
+            "the analog keys are the 102 non-empty 0x1B10 indexes, the ids of the report's file 0F, and 0x1B08 fn 0 gives 2.5 mm");
+
+        var settings = new AnalogSettings { Ours = true, Actuation = 12, RapidTrigger = true, Distance = 3 };
+        Analog.SetLive(keyboard, settings);
+        Check(keyboard.RapidTrigger && keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 12)) && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys, 3)),
+            "set live: Rapid Trigger switched on, tag 0 every key at the actuation point, tag 1 at the distance");
+        Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 12 });
+        Check(!keyboard.RapidTrigger && keyboard.LiveTags[1].SequenceEqual(new byte[2]), "Rapid Trigger off: switched off and an empty tag 1");
+
+        Func<int, AnalogProfile> shown = entry =>
+        {
+            keyboard.RunningEntry = entry;
+            return Analog.Read(keyboard, G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength));
+        };
+        var first = shown(1);
+        var second = shown(2);
+        var third = shown(3);
+        Check(first.Actuation == 0x0D && first.PerKey && !first.RapidTrigger && !first.RapidFile
+            && second.Actuation == 0x0A && !second.PerKey && !second.RapidTrigger
+            && third.Actuation == 0x0F && third.RapidTrigger && third.RapidFile && third.Distance == 4,
+            "each profile shows its per-key file's most common value or 0x5B, Rapid Trigger and the distance from the file 0x5F names");
+
+        Func<int, AnalogSettings, byte[]> save = (entry, saving) =>
+        {
+            keyboard.RunningEntry = entry;
+            var before = keyboard.Files.ToDictionary(file => file.Key, file => (byte[])file.Value.Clone());
+            int profileFile = OnboardEntry.Read(keyboard.Files[0x0000]).First(candidate => candidate.Number == entry).File;
+            var saved = Analog.Save(keyboard, entry, saving, running => { });
+            var entries = OnboardEntry.Read(keyboard.Files[0x0000]);
+            bool rest = saved.Take(0x5B).SequenceEqual(before[profileFile].Take(0x5B)) && saved.Skip(0x61).SequenceEqual(before[profileFile].Skip(0x61))
+                && keyboard.Files[profileFile].SequenceEqual(saved) && G515Profile.ValidDirectory(keyboard.Files[0x0000])
+                && entries.First(candidate => candidate.File == profileFile).Checksum == G515Profile.Crc32(saved)
+                && keyboard.Files.Where(pair => pair.Key != 0 && pair.Key != profileFile).All(pair => pair.Value.SequenceEqual(before[pair.Key]))
+                && keyboard.RunningEntry == entry;
+            return rest ? saved : null;
+        };
+        var savedFirst = save(1, new AnalogSettings { Ours = true, Actuation = 15, RapidTrigger = true, Distance = 2 });
+        var savedSecond = save(2, new AnalogSettings { Ours = true, Actuation = 7 });
+        var savedThird = save(3, new AnalogSettings { Ours = true, Actuation = 18, RapidTrigger = true, Distance = 6 });
+        Check(savedFirst != null && savedFirst.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0F01FFFF0104"))
+            && savedSecond != null && savedSecond.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0700FFFFFFFF"))
+            && savedThird != null && savedThird.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("1201FFFF0004")),
+            "an analog save writes 0x5B and 0x5C, clears 0x5D, points 0x5F at the factory file only when Rapid Trigger is on and it names"
+                + " none, keeps every other byte and file, and writes that entry's CRC32 and the directory's");
+
+        keyboard.RunningEntry = Analog.Customizable;
+        var beforeRefused = keyboard.Files.ToDictionary(file => file.Key, file => (byte[])file.Value.Clone());
+        Check(Refused(() => Analog.Save(keyboard, 1, settings, running => { }))
+            && keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key])),
+            "an analog save is refused on FN+F5, nothing written");
+        Check(AnalogSettings.FromText(settings.ToText()).ToText() == "1 12 1 3" && AnalogSettings.FromText("1 0 1 3") == null,
+            "the analog settings are kept in settings.txt and read back");
+    }
+
     // The G915 X's save (docs/G915X.md): the RAPID's, into the running one of its report's three profiles, with the G515's length, the
     // idle times written, and every other file as read.
     static void CheckG915XSaves()
@@ -2383,6 +2455,7 @@ static class SelfTest
             && Report.IsRead(0x8101, 6, new byte[] { 0 }) && !Report.IsRead(0x8101, 6, new byte[] { 5 }),
             "the report reads a directory of several entries whole, each file it lists and the onboard state");
         CheckRapidSaves();
+        CheckRapidAnalog();
         CheckG915XSaves();
         var g915WithMacros = new FakeG915();
         g915WithMacros.Sectors[4] = Enumerable.Repeat((byte)0xAB, 255).ToArray();

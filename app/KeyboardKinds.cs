@@ -18,6 +18,9 @@ class KeyboardKinds
     public int RunningLength;
     // The lighting taken with 0x8071 alone, never 0x8101 host mode: the RAPID keyboards (KeyboardPage.HostMode).
     public bool NoHostMode;
+    // The Analog view: the actuation point and Rapid Trigger, live and saved into the running profile (Analog): the G515 RAPID TKL
+    // with 0x1B08 (docs/G515-RAPID.md).
+    public bool AnalogSwitches;
     // The G815 runs a profile written again only after leaving onboard mode and coming back (G915Lighting.Store).
     public bool ReloadThroughHostMode;
     // The brightness levels 0x8040 keeps; any other value drops to the one below (the G815, tried on a real keyboard). Null for any.
@@ -86,6 +89,7 @@ class KeyboardKinds
         {
             Keys = keys, Prefix = "profile." + found.SettingsKey + ".", Guessed = !known && !rapid,
             SavesRunningProfile = rapid || g915x, NoIdleTimes = rapid, NoHostMode = rapid,
+            AnalogSwitches = rapid && found.Has(0x1B08),
             RunningLength = rapid ? G515Profile.RapidLength : G515Profile.G515Length,
             GameMode = known ? GameModeSupport.Experimental : GameModeSupport.None
         };

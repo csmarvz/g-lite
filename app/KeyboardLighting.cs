@@ -335,12 +335,20 @@ static class G515Profile
     {
         if (address >= FactoryDirFile) throw new InvalidOperationException("refusing to write factory storage");
         byte feature = hidpp.FeatureIndex(0x8101);
-        hidpp.Call(feature, 2, (byte)(data.Length >> 8), (byte)data.Length);
-        for (int offset = 0; offset < data.Length; offset += 16) hidpp.Call(feature, 3, data.Skip(offset).Take(16).ToArray());
-        if (!ReadBuffer(hidpp, data.Length).SequenceEqual(data)) throw new IOException("Staging buffer mismatch, nothing written");
+        Stage(hidpp, data);
         var crc = new byte[4]; Put32(crc, 0, checksum);
         hidpp.Call(feature, 7, (byte)(address >> 8), (byte)address, (byte)(data.Length >> 8), (byte)data.Length, crc[0], crc[1], crc[2], crc[3]);
         if (!data.SequenceEqual(ReadFile(hidpp, address, data.Length) ?? new byte[0])) throw new IOException("Flash readback mismatch");
+    }
+
+    // The bytes into the keyboard's buffer (fn 2 the length, fn 3 16 bytes at a time), read back with fn 0xC: what fn 7 then writes to
+    // a file, or fn 9 sets live (Analog.SendTag).
+    public static void Stage(Hidpp hidpp, byte[] data)
+    {
+        byte feature = hidpp.FeatureIndex(0x8101);
+        hidpp.Call(feature, 2, (byte)(data.Length >> 8), (byte)data.Length);
+        for (int offset = 0; offset < data.Length; offset += 16) hidpp.Call(feature, 3, data.Skip(offset).Take(16).ToArray());
+        if (!ReadBuffer(hidpp, data.Length).SequenceEqual(data)) throw new IOException("Staging buffer mismatch, nothing written");
     }
 
     public class Files { public byte[] FactoryProfile, FactoryDir, UserProfile, UserDir; }
@@ -562,15 +570,16 @@ static class G515Profile
     // The user directory, whole: 16 bytes hold one entry, so a directory that counts more is read again at its entries' length (5 + 10
     // bytes an entry), then with the FF that ends the G515's (6 +) when its CRC32 doesn't check without it. The entries first: a read
     // longer than the file may be refused or not answered, and that one is only tried.
-    public static byte[] ReadDirectory(Hidpp hidpp)
+    // address: the factory directory's (0x0100) too, for the factory file a RAPID profile names (Analog).
+    public static byte[] ReadDirectory(Hidpp hidpp, int address = UserDirFile)
     {
-        var head = ReadFile(hidpp, UserDirFile, 16);
+        var head = ReadFile(hidpp, address, 16);
         if (head == null || head[4] < 2 || head[4] > 24) return head;
-        var entries = ReadFile(hidpp, UserDirFile, 5 + 10 * head[4]);
+        var entries = ReadFile(hidpp, address, 5 + 10 * head[4]);
         if (entries == null || ValidDirectory(entries)) return entries ?? head;
         try
         {
-            var withEnd = ReadFile(hidpp, UserDirFile, 6 + 10 * head[4]);
+            var withEnd = ReadFile(hidpp, address, 6 + 10 * head[4]);
             if (ValidDirectory(withEnd)) return withEnd;
         }
         catch (HidppError) { }

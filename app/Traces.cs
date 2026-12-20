@@ -656,6 +656,63 @@ static class Traces
         }
     }
 
+    // The G515 RAPID TKL's Analog view (docs/G515-RAPID.md, "The Analog view"), on the keyboard of its 09:30 report: G-Lite's settings
+    // start from P1's, are sent live as they change (0x1B08 fn 2, tags 0 and 1 through 0x8101's buffer and fn 9) and again after FN+F3;
+    // saved into P2, then into P1 after its question (per-key file); nothing sent on FN+F5; the profile's settings put back.
+    static string RapidAnalog()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|rapidanalog", Name = "G515 RAPID TKL", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B05, 0x1B08, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 }
+        };
+        KeyboardPage page = null;
+        var keyboard = FakeG915.RapidTklReport();
+        Func<int, byte[]> tagOf = value => Analog.Tag(Analog.Keys(keyboard), value);
+        Action<bool, int, int> live = (rapid, actuation, distance) =>
+        {
+            byte[] actuationTag, distanceTag;
+            if (keyboard.RapidTrigger != rapid || !keyboard.LiveTags.TryGetValue(0, out actuationTag) || !keyboard.LiveTags.TryGetValue(1, out distanceTag)
+                || !actuationTag.SequenceEqual(tagOf(actuation)) || !distanceTag.SequenceEqual(rapid ? tagOf(distance) : new byte[2]))
+                throw new InvalidOperationException("the keyboard holds other analog settings");
+        };
+        Func<int, byte[]> analogBytes = file => keyboard.Files[file].Skip(Analog.ActuationAt).Take(6).ToArray();
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Pick("View", "Analog");
+            script.Pick("Settings from", "G-Lite's");
+            script.Do("check P1's values sent", () => live(false, 0x0D, 4));
+            script.Slide("Actuation point", 10);
+            script.Press("Rapid Trigger");
+            script.Slide("Distance", 3);
+            script.Do("check them sent", () => live(true, 10, 3));
+            script.Do("FN+F3 pressed on the keyboard", () => { keyboard.RunningEntry = 2; page.Heard(9, 0); });
+            script.Do("check them sent again", () => live(true, 10, 3));
+            script.Press("Save to P2");
+            script.Do("check P2", () =>
+            {
+                if (!analogBytes(0x09).SequenceEqual(FakeHidpp.Hex("0A01FFFF0104"))) throw new InvalidOperationException("P2 holds other bytes");
+            });
+            script.Pick("Onboard profile", "P1");
+            script.Do("check them sent over P1", () => live(true, 10, 3));
+            script.Press("Save to P1");
+            script.Press("Save anyway");
+            script.Do("check P1", () =>
+            {
+                if (!analogBytes(0x08).SequenceEqual(FakeHidpp.Hex("0A01FFFF0104")) || !keyboard.Files.ContainsKey(0x000F))
+                    throw new InvalidOperationException("P1 holds other bytes");
+            });
+            script.Do("FN+F5 pressed on the keyboard", () => { keyboard.LiveTags.Clear(); keyboard.RunningEntry = Analog.Customizable; page.Heard(9, 0); });
+            script.Do("check nothing sent", () => { if (keyboard.LiveTags.Count > 0) throw new InvalidOperationException("a tag was sent"); });
+            script.Do("FN+F2 pressed on the keyboard", () => { keyboard.RunningEntry = 1; page.Heard(9, 0); });
+            script.Do("check them sent", () => live(true, 10, 3));
+            script.Pick("Settings from", "Profile's");
+            script.Do("check the profile's back", () => { if (keyboard.LiveTags.Count > 0) throw new InvalidOperationException("tags still live"); });
+            script.Do("quit", () => page.Exiting());
+            return script.Text;
+        }
+    }
+
     static string Generic()
     {
         var found = new FoundDevice
@@ -2766,6 +2823,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g19", G19);
         yield return new KeyValuePair<string, Func<string>>("prox60", Generic);
         yield return new KeyValuePair<string, Func<string>>("rapid", RapidTkl);
+        yield return new KeyValuePair<string, Func<string>>("rapidanalog", RapidAnalog);
         yield return new KeyValuePair<string, Func<string>>("litra", Litra);
         yield return new KeyValuePair<string, Func<string>>("superlight", Superlight);
         yield return new KeyValuePair<string, Func<string>>("g502xplus", G502XPlus);

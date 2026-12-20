@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- G515 RAPID TKL: **Analog** view, experimental: actuation point for all keys, Rapid Trigger and its distance, set live and saved into the running profile, from @jmapagchema's reports (#48). In --demo too.
+
 ## [0.1.23-alpha.1] - 2026-12-19
 
 A pre-release for testing, not offered by the update check.
