@@ -16,6 +16,7 @@ Reports from G-Lite's Report button, kept as they were sent, so the facts in the
 | [g515tkl-c358-20261217-1815.txt](g515tkl-c358-20261217-1815.txt) | G515 TKL, wired (USB C358), a user's (#46), 0x4540 layout 0x0F (ISO); a profile G HUB saved (`00 01` and its name) | U1 67.01, build 0008 | 2026-12-17 | [G515.md](../G515.md) |
 | [g915tkl-408e.txt](g915tkl-408e.txt) | G915 TKL (408E, USB C343), Swiss layout, through its receiver | MPK 14.02, build 0022 | 2026-11-17 | [G815-G915.md](../G815-G915.md) |
 | [g815-c33f.txt](g815-c33f.txt) | G815 (USB C33F), Swiss layout | U1 31.02, build 0018 | 2026-11-21 | [G815-G915.md](../G815-G915.md) |
+| [g815-c33f-20261219-0231.txt](g815-c33f-20261219-0231.txt) | G815 (USB C33F), @BearAnimal's (#47), layout 0x37, from 0.1.20-beta, which gave it no screen (a feature-list reply lost in the scan); 0.1.22-beta works | U1 31.02, build 0018 | 2026-12-19 | [G815-G915.md](../G815-G915.md) |
 | [g512x75-c35f.txt](g512x75-c35f.txt) | G512 X 75 (USB C35F) | U1 81.05, build 0020 | 2026-11-11 | [G512X.md](../G512X.md) |
 | [g515rapidtkl-c363.txt](g515rapidtkl-c363.txt) | G515 RAPID TKL (USB C363), a user's, wired, 0x4540 layout 0x0F (ISO) | U1 78.00, build 0004 | 2026-12-04 | [G515-RAPID.md](../G515-RAPID.md) |
 | [g915x-40b5.txt](g915x-40b5.txt) | G915 X LIGHTSPEED, full size, "G915 X LS" (40B5, USB C356, Bluetooth B38A), a user's, through its receiver; three profiles in 0x8101, the control list (0x1B10, 128 ids) | MPK 26.00, build 0012 | 2026-12-05 | [G915X.md](../G915X.md) |
