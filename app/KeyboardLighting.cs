@@ -570,16 +570,15 @@ static class G515Profile
     // The user directory, whole: 16 bytes hold one entry, so a directory that counts more is read again at its entries' length (5 + 10
     // bytes an entry), then with the FF that ends the G515's (6 +) when its CRC32 doesn't check without it. The entries first: a read
     // longer than the file may be refused or not answered, and that one is only tried.
-    // address: the factory directory's (0x0100) too, for the factory file a RAPID profile names (Analog).
-    public static byte[] ReadDirectory(Hidpp hidpp, int address = UserDirFile)
+    public static byte[] ReadDirectory(Hidpp hidpp)
     {
-        var head = ReadFile(hidpp, address, 16);
+        var head = ReadFile(hidpp, UserDirFile, 16);
         if (head == null || head[4] < 2 || head[4] > 24) return head;
-        var entries = ReadFile(hidpp, address, 5 + 10 * head[4]);
+        var entries = ReadFile(hidpp, UserDirFile, 5 + 10 * head[4]);
         if (entries == null || ValidDirectory(entries)) return entries ?? head;
         try
         {
-            var withEnd = ReadFile(hidpp, address, 6 + 10 * head[4]);
+            var withEnd = ReadFile(hidpp, UserDirFile, 6 + 10 * head[4]);
             if (ValidDirectory(withEnd)) return withEnd;
         }
         catch (HidppError) { }

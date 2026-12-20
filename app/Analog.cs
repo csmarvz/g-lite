@@ -13,6 +13,15 @@ class AnalogSettings
 
     public AnalogSettings Clone() { return (AnalogSettings)MemberwiseClone(); }
 
+    // Both values from 0.1 mm to top: settings.txt takes up to 25.5 mm.
+    public AnalogSettings Within(int top)
+    {
+        var within = Clone();
+        within.Actuation = Math.Max(1, Math.Min(top, Actuation));
+        within.Distance = Math.Max(1, Math.Min(top, Distance));
+        return within;
+    }
+
     public string ToText()
     {
         return (Ours ? "1" : "0") + " " + Actuation + " " + (RapidTrigger ? "1" : "0") + " " + Distance;
@@ -99,8 +108,10 @@ static class Analog
     }
 
     // G HUB's order: Rapid Trigger's switch, then the actuation points, then the distances (empty when off).
-    public static void SetLive(Hidpp hidpp, AnalogSettings settings)
+    // top: the deepest point the page read (Top), so a send needs no 0x1B08 fn 0.
+    public static void SetLive(Hidpp hidpp, AnalogSettings settings, int top)
     {
+        settings = settings.Within(top);
         var keys = Keys(hidpp);
         hidpp.Call(hidpp.FeatureIndex(0x1B08), 2, (byte)(settings.RapidTrigger ? 1 : 0));
         SendTag(hidpp, 0, Tag(keys, settings.Actuation));
@@ -131,10 +142,18 @@ static class Analog
     {
         if (named == None || named >> 8 > 1) return null;
         bool factory = named >> 8 == 1;
-        var directory = factory ? G515Profile.ReadDirectory(hidpp, G515Profile.FactoryDirFile) : userDirectory;
+        var directory = factory ? ReadFactoryDirectory(hidpp) : userDirectory;
         var entry = OnboardEntry.Read(directory).FirstOrDefault(candidate => candidate.Number == (named & 0xFF) && candidate.Feature == 0x1B08);
         if (entry == null) return null;
         return G515Profile.ReadFile(hidpp, (factory ? G515Profile.FactoryDirFile : 0) | entry.File, entry.Length);
+    }
+
+    // The factory directory at its entries' length (5 + 10 bytes an entry), without G515Profile.ReadDirectory's retry one byte longer,
+    // which may go unanswered past the file's end.
+    static byte[] ReadFactoryDirectory(Hidpp hidpp)
+    {
+        var head = G515Profile.ReadFile(hidpp, G515Profile.FactoryDirFile, 16);
+        return head[4] < 2 || head[4] > 24 ? head : G515Profile.ReadFile(hidpp, G515Profile.FactoryDirFile, 5 + 10 * head[4]);
     }
 
     // The value most keys of a 0x1B08 file have; 0 for none.
@@ -163,24 +182,11 @@ static class Analog
         return built;
     }
 
-    // Into the profile that runs, through the lighting save's path (ReadRunning, a backup, StoreRunning: the profile, its entry's
-    // CRC32 and the directory's, then fn 9). Not on FN+F5, whose profile no directory lists. Returns the profile written.
-    public static byte[] Save(Hidpp hidpp, int expected, AnalogSettings settings, Action<G515Profile.RunningProfile> backup)
-    {
-        if (KeyboardCalls.RunningFile(hidpp) == Customizable)
-            throw new RefusedException("The keyboard runs FN+F5's Customizable Analog Profile, which G-Lite doesn't save to");
-        var running = G515Profile.ReadRunning(hidpp, expected, G515Profile.RapidLength);
-        backup(running);
-        var built = Build(running.Profile, settings);
-        G515Profile.StoreRunning(hidpp, running, built);
-        return built;
-    }
-
     public static string Millimetres(int tenths) { return (tenths / 10.0).ToString("0.0", CultureInfo.InvariantCulture) + " mm"; }
 }
 
 // The keyboard screen's Analog view (the G515 RAPID TKL): a picture of the keys tinted by their actuation point, and the rows. The
-// page sends and saves; this keeps the settings in settings.txt and says when they change.
+// page sends and saves; this keeps the settings in settings.txt once a change is final, and says when they change.
 sealed class AnalogSection
 {
     const int NotePadding = 14;
@@ -194,19 +200,15 @@ sealed class AnalogSection
     readonly Slider actuation, distance;
     readonly Label actuationValue, distanceValue;
     readonly Toggle rapid;
-    // A question before a save (Ask), under the rows, with its two buttons; asked: what Save anyway does, null when none.
-    readonly Label question;
-    readonly FlatButton confirm, cancel;
-    Action asked;
     readonly int rowsTop;
     volatile AnalogSettings settings;
     AnalogProfile profile;
-    int top = Analog.DefaultTop;
+    int top;
     bool customizable, showing;
 
     // Profile's or G-Lite's picked.
     public event Action SourceChanged;
-    // A value changed while G-Lite's run; sliding: the slider is dragged (the page sends once it's let go).
+    // A value changed while G-Lite's run, or a slider let go; sliding: the slider is still dragged (the page sends once it's let go).
     public event Action<bool> ValuesChanged;
     public event Action HeightChanged;
 
@@ -215,15 +217,16 @@ sealed class AnalogSection
         this.page = page;
         settingKey = setting;
         settings = AnalogSettings.FromText(global::Settings.Get(settingKey)) ?? new AnalogSettings();
+        // Picking for its labelled keys; no CanPick, so no key takes a click or a hover.
         picture = Ui.Add(page, new KeyPicture(layout) { Picking = true, AccessibleName = "Actuation points" }, 20, pictureTop, Rows.Width,
             pictureHeight);
         picture.Visible = false;
-        const string note = "Experimental, not tried on this keyboard yet. Set live while G-Lite runs, and sent again when the keyboard"
-            + " connects and after each profile switch (FN+F2 to F4). Save writes them into the profile that runs, so they work without"
-            + " G-Lite. The Customizable Analog Profile (FN+F5) keeps its own.";
-        int sectionTop = 0, noteHeight = Rows.NoteHeight(note) + 2 * NotePadding;
-        rowsTop = noteHeight;
-        box = Rows.Section(sheet, "Analog switches", ref sectionTop, new RoundedBox(), noteHeight + 4 * Ui.RowHeight, out heading);
+        const string note = "Experimental, not tried on this keyboard yet. Sent live: the keyboard keeps them until it switches profiles or"
+            + " powers off, and G-Lite sends them again when it connects and after each switch (FN+F2 to F4). Save writes them into the"
+            + " profile that runs, so they stay without G-Lite. The Customizable Analog Profile (FN+F5) keeps its own.";
+        int sectionTop = 0;
+        rowsTop = Rows.NoteHeight(note) + 2 * NotePadding;
+        box = Rows.Section(sheet, "Analog switches", ref sectionTop, new RoundedBox(), rowsTop + 4 * Ui.RowHeight, out heading);
         Rows.Note(box, NotePadding, note);
         int y = rowsTop;
         sourceRow = Rows.Row(box, y, "Settings from", "");
@@ -232,39 +235,20 @@ sealed class AnalogSection
         y += Ui.RowHeight;
         actuationRow = Rows.Row(box, y, "Actuation point", "How far a key goes down before it types");
         actuation = Rows.Slider(box, y, "Actuation point", out actuationValue);
-        actuation.ZeroWhenOff = false;
-        actuation.Changed += (s, e) => { if (!showing) Change(copy => copy.Actuation = actuation.Value, actuation.Dragging); };
-        actuation.Released += (s, e) => { if (!showing && ValuesChanged != null) ValuesChanged(false); };
+        actuation.Changed += (s, e) => Change(copy => copy.Actuation = actuation.Value, actuation.Dragging);
+        actuation.Released += (s, e) => Change(copy => { }, false);
         y += Ui.RowHeight;
         rapidRow = Rows.Row(box, y, "Rapid Trigger", "A key resets as soon as it rises, and fires again as soon as it goes down");
         rapid = Rows.Toggle(box, y, "Rapid Trigger");
-        rapid.Changed += () => { if (!showing) Change(copy => copy.RapidTrigger = rapid.Checked, false); };
+        rapid.Changed += () => Change(copy => copy.RapidTrigger = rapid.Checked, false);
         y += Ui.RowHeight;
         distanceRow = Rows.Row(box, y, "Distance", "How far a key moves before it resets or fires again");
         distance = Rows.Slider(box, y, "Distance", out distanceValue);
-        distance.ZeroWhenOff = false;
-        distance.Changed += (s, e) => { if (!showing) Change(copy => copy.Distance = distance.Value, distance.Dragging); };
-        distance.Released += (s, e) => { if (!showing && ValuesChanged != null) ValuesChanged(false); };
-        question = Rows.Note(box, 0, "");
-        question.ForeColor = Theme.Text;
-        Ui.Style(question, () => question.ForeColor = Theme.Text);
-        confirm = Rows.Button(box, 0, "Save anyway", "Save anyway");
-        cancel = Ui.Add(box, new FlatButton { Text = "Cancel", AccessibleName = "Cancel the save" },
-            Rows.Width - Rows.Inset - 2 * Rows.ButtonWidth - 8, 0, Rows.ButtonWidth, Rows.ControlHeight);
-        confirm.Style = ButtonStyle.Primary;
-        confirm.Click += (s, e) => { var action = asked; Ask(null, null); if (action != null) action(); };
-        cancel.Click += (s, e) => Ask(null, null);
-        question.Visible = confirm.Visible = cancel.Visible = false;
-    }
-
-    // Shows text and Save anyway, which runs yes; null for neither.
-    public void Ask(string text, Action yes)
-    {
-        asked = yes;
-        question.Text = text ?? "";
-        Show();
-        // Focused, the button scrolls into view (ScrollPanel).
-        if (yes != null) confirm.Focus();
+        distance.Changed += (s, e) => Change(copy => copy.Distance = distance.Value, distance.Dragging);
+        distance.Released += (s, e) => Change(copy => { }, false);
+        actuation.ZeroWhenOff = distance.ZeroWhenOff = false;
+        SetTop(Analog.DefaultTop);
+        settings = settings.Within(top);
     }
 
     public AnalogSettings Settings { get { return settings; } }
@@ -276,48 +260,64 @@ sealed class AnalogSection
 
     public void SetLayout(KeyLayout layout) { picture.SetModel(layout); }
 
-    void Keep(AnalogSettings changed)
+    void SetTop(int deepest)
     {
-        settings = changed;
-        global::Settings.Set(settingKey, changed.ToText());
+        top = Math.Max(1, deepest);
+        foreach (var slider in new[] { actuation, distance })
+        {
+            slider.Max = top;
+            slider.Stops = Enumerable.Range(1, top).ToArray();
+        }
     }
 
-    // G-Lite's start from what the profile holds the first time they're picked.
+    // Into settings.txt, when they differ from what it holds.
+    void Keep()
+    {
+        string text = settings.ToText();
+        if (text != global::Settings.Get(settingKey)) global::Settings.Set(settingKey, text);
+    }
+
+    // G-Lite's start from what the profile holds the first time they're picked; from 2.0 mm if it isn't read yet.
     void SetOurs(bool ours)
     {
         if (showing || ours == settings.Ours) return;
-        asked = null;
         var changed = settings.Clone();
         changed.Ours = ours;
         if (ours && global::Settings.Get(settingKey) == "" && profile != null)
         {
-            changed.Actuation = Math.Min(top, profile.Actuation);
+            changed.Actuation = profile.Actuation;
             changed.RapidTrigger = profile.RapidTrigger;
-            changed.Distance = Math.Min(top, profile.Distance);
+            changed.Distance = profile.Distance;
         }
-        Keep(changed);
+        settings = changed.Within(top);
+        Keep();
         Show();
         if (SourceChanged != null) SourceChanged();
     }
 
+    // Kept once final (not while dragged); a slider let go with nothing changed still says so, and the page sends only a change.
     void Change(Action<AnalogSettings> set, bool sliding)
     {
-        asked = null;
+        if (showing) return;
         var changed = settings.Clone();
         set(changed);
-        Keep(changed);
-        Show();
-        if (ValuesChanged != null) ValuesChanged(sliding);
+        bool same = changed.ToText() == settings.ToText();
+        settings = changed;
+        if (!sliding) Keep();
+        if (!same) Show();
+        if (ValuesChanged != null && (!same || !sliding)) ValuesChanged(sliding);
     }
 
-    // read: the running profile's (null when not read, or on FN+F5); top: the deepest point; onCustomizable: FN+F5 runs.
+    // read: the running profile's (null when not read, or on FN+F5); deepest: the deepest point; onCustomizable: FN+F5 runs.
     public void Show(AnalogProfile read, int deepest, bool onCustomizable)
     {
-        // A question about another profile, or none, goes.
-        if (read != profile && (read == null || profile == null || read.Entry != profile.Entry)) asked = null;
         profile = read;
-        top = deepest;
         customizable = onCustomizable;
+        if (deepest != top)
+        {
+            SetTop(deepest);
+            settings = settings.Within(top);
+        }
         Show();
     }
 
@@ -334,12 +334,7 @@ sealed class AnalogSection
         source.Invalidate();
         sourceRow.Hint.Text = customizable ? "FN+F5 runs its own: G-Lite's don't apply there"
             : ours ? "Sent by G-Lite" : profile != null ? "What the running profile holds" : "";
-        foreach (var slider in new[] { actuation, distance })
-        {
-            slider.Max = Math.Max(1, top);
-            slider.Stops = Enumerable.Range(1, Math.Max(1, top)).ToArray();
-            slider.Enabled = editable;
-        }
+        actuation.Enabled = distance.Enabled = rapid.Enabled = editable;
         if (!actuation.Capture) actuation.Value = Math.Max(1, Math.Min(top, shownActuation));
         if (!distance.Capture) distance.Value = Math.Max(1, Math.Min(top, shownDistance));
         actuationValue.Text = known && shownActuation > 0 ? Analog.Millimetres(shownActuation) : "";
@@ -351,27 +346,14 @@ sealed class AnalogSection
             ? "Live; a save keeps " + Analog.Millimetres(profile.RapidFile ? profile.Distance : 4) + " for now"
             : "How far a key moves before it resets or fires again";
         rapid.Checked = shownRapid;
-        rapid.Enabled = editable;
         actuationRow.Enable(editable);
         rapidRow.Enable(editable);
         distanceRow.Enable(editable);
         actuation.Invalidate();
         distance.Invalidate();
         // Distance only while Rapid Trigger is on.
-        bool distanceShown = shownRapid;
-        distanceRow.Title.Visible = distance.Visible = distanceValue.Visible = distanceShown;
-        int boxHeight = rowsTop + (distanceShown ? 4 : 3) * Ui.RowHeight;
-        bool asking = asked != null;
-        question.Visible = confirm.Visible = cancel.Visible = asking;
-        if (asking)
-        {
-            int questionHeight = Rows.NoteHeight(question.Text);
-            question.Top = page.Scaled(boxHeight + NotePadding);
-            question.Height = page.Scaled(questionHeight);
-            boxHeight += NotePadding + questionHeight;
-            confirm.Top = cancel.Top = page.Scaled(boxHeight + (Ui.RowHeight - Rows.ControlHeight) / 2);
-            boxHeight += Ui.RowHeight;
-        }
+        distanceRow.Title.Visible = distance.Visible = distanceValue.Visible = shownRapid;
+        int boxHeight = rowsTop + (shownRapid ? 4 : 3) * Ui.RowHeight;
         box.Height = page.Scaled(boxHeight);
         Height = Rows.TitleGap + boxHeight + Rows.SectionGap;
         // Keys tinted by their actuation point: shallow in the accent colour, deep near the keys' own.

@@ -89,11 +89,13 @@ static class SelfTest
             "the analog keys are the 102 non-empty 0x1B10 indexes, the ids of the report's file 0F, and 0x1B08 fn 0 gives 2.5 mm");
 
         var settings = new AnalogSettings { Ours = true, Actuation = 12, RapidTrigger = true, Distance = 3 };
-        Analog.SetLive(keyboard, settings);
+        Analog.SetLive(keyboard, settings, Analog.Top(keyboard));
         Check(keyboard.RapidTrigger && keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 12)) && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys, 3)),
             "set live: Rapid Trigger switched on, tag 0 every key at the actuation point, tag 1 at the distance");
-        Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 12 });
+        Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 12 }, Analog.Top(keyboard));
         Check(!keyboard.RapidTrigger && keyboard.LiveTags[1].SequenceEqual(new byte[2]), "Rapid Trigger off: switched off and an empty tag 1");
+        Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 200 }, Analog.Top(keyboard));
+        Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 25)), "an actuation point past 0x1B08 fn 0's top is sent at the top");
 
         Func<int, AnalogProfile> shown = entry =>
         {
@@ -113,7 +115,9 @@ static class SelfTest
             keyboard.RunningEntry = entry;
             var before = keyboard.Files.ToDictionary(file => file.Key, file => (byte[])file.Value.Clone());
             int profileFile = OnboardEntry.Read(keyboard.Files[0x0000]).First(candidate => candidate.Number == entry).File;
-            var saved = Analog.Save(keyboard, entry, saving, running => { });
+            var running = G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength);
+            var saved = Analog.Build(running.Profile, saving);
+            G515Profile.StoreRunning(keyboard, running, saved);
             var entries = OnboardEntry.Read(keyboard.Files[0x0000]);
             bool rest = saved.Take(0x5B).SequenceEqual(before[profileFile].Take(0x5B)) && saved.Skip(0x61).SequenceEqual(before[profileFile].Skip(0x61))
                 && keyboard.Files[profileFile].SequenceEqual(saved) && G515Profile.ValidDirectory(keyboard.Files[0x0000])
@@ -133,7 +137,8 @@ static class SelfTest
 
         keyboard.RunningEntry = Analog.Customizable;
         var beforeRefused = keyboard.Files.ToDictionary(file => file.Key, file => (byte[])file.Value.Clone());
-        Check(Refused(() => Analog.Save(keyboard, 1, settings, running => { }))
+        Check(Refused(() => G515Profile.ReadRunning(keyboard, 1, G515Profile.RapidLength))
+            && Refused(() => G515Profile.ReadRunning(keyboard, 0, G515Profile.RapidLength))
             && keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key])),
             "an analog save is refused on FN+F5, nothing written");
         Check(AnalogSettings.FromText(settings.ToText()).ToText() == "1 12 1 3" && AnalogSettings.FromText("1 0 1 3") == null,

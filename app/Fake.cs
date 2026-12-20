@@ -692,22 +692,15 @@ class FakeG915 : Hidpp
         }
     }
 
+    // Only the staged form, `1B 08 <tag> 02 00 <length BE16> <CRC32>`, the one G-Lite sends.
     void LiveTag(byte[] parameters)
     {
         uint checksum = (uint)(parameters[7] << 24 | parameters[8] << 16 | parameters[9] << 8 | parameters[10]);
         int length = parameters[5] << 8 | parameters[6];
-        if (parameters[3] == 0x02)
-        {
-            var data = fileBuffer.Take(length).ToArray();
-            if (parameters[4] != 0 || data.Length != length || G515Profile.Crc32(data) != checksum) throw new HidppError(5, "HID++ error 0x05");
-            LiveTags[parameters[2]] = data;
-            return;
-        }
-        int directoryAt = parameters[3] == 0x01 ? 0x0100 : 0x0000;
-        var entry = OnboardEntry.Read(Files[directoryAt]).FirstOrDefault(candidate => candidate.Number == parameters[4]);
-        if (parameters[3] > 1 || entry == null || entry.Feature != 0x1B08 || entry.Length != length || entry.Checksum != checksum)
-            throw new HidppError(2, "HID++ error 0x02");
-        LiveTags[parameters[2]] = Files[directoryAt | entry.File];
+        var data = fileBuffer.Take(length).ToArray();
+        if (parameters[3] != 0x02 || parameters[4] != 0 || data.Length != length || G515Profile.Crc32(data) != checksum)
+            throw new HidppError(5, "HID++ error 0x05");
+        LiveTags[parameters[2]] = data;
     }
 
     protected override byte[] Send(byte featureIndex, int fn, byte[] parameters)

@@ -686,7 +686,7 @@ static class Traces
             script.Press("Rapid Trigger");
             script.Slide("Distance", 3);
             script.Do("check them sent", () => live(true, 10, 3));
-            script.Do("FN+F3 pressed on the keyboard", () => { keyboard.RunningEntry = 2; page.Heard(9, 0); });
+            script.Do("FN+F3 pressed on the keyboard", () => { keyboard.LiveTags.Clear(); keyboard.RunningEntry = 2; page.Heard(9, 0); });
             script.Do("check them sent again", () => live(true, 10, 3));
             script.Press("Save to P2");
             script.Do("check P2", () =>
@@ -696,12 +696,18 @@ static class Traces
             script.Pick("Onboard profile", "P1");
             script.Do("check them sent over P1", () => live(true, 10, 3));
             script.Press("Save to P1");
-            script.Press("Save anyway");
+            // Beside the footer's profiles the status line itself takes the click (DevicePage.ShowStatus).
+            script.Press("All keys to 1.0 mm over P1's per-key points; backed up first. Save anyway.");
             script.Do("check P1", () =>
             {
                 if (!analogBytes(0x08).SequenceEqual(FakeHidpp.Hex("0A01FFFF0104")) || !keyboard.Files.ContainsKey(0x000F))
                     throw new InvalidOperationException("P1 holds other bytes");
             });
+            script.Pick("View", "Settings");
+            script.Press("Color 30D050");
+            script.Press("Save to P1");
+            script.Do("check them sent after the lighting save", () => live(true, 10, 3));
+            script.Pick("View", "Analog");
             script.Do("FN+F5 pressed on the keyboard", () => { keyboard.LiveTags.Clear(); keyboard.RunningEntry = Analog.Customizable; page.Heard(9, 0); });
             script.Do("check nothing sent", () => { if (keyboard.LiveTags.Count > 0) throw new InvalidOperationException("a tag was sent"); });
             script.Do("FN+F2 pressed on the keyboard", () => { keyboard.RunningEntry = 1; page.Heard(9, 0); });
