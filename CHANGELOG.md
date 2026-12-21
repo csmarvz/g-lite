@@ -2,13 +2,9 @@
 
 ## [Unreleased]
 
-### Added
-
-- G515 RAPID TKL: each key's own actuation point and Rapid Trigger distance in the Analog view: click keys on the picture to pick them. Live only for now: Save writes one value for every key.
-
 ### Changed
 
-- G515 RAPID TKL: the Analog view reported working on a real one, from @jmapagchema's test of 0.1.23-alpha.2 (#48).
+- G515 RAPID TKL: the Analog view reported working on a real one, from @jmapagchema's test of 0.1.23-alpha.2 (#48). Simpler: it shows the running profile's actuation point and Rapid Trigger, sends a change live and Save writes it into that profile, without the Profile's or G-Lite's choice, the note, or a question before saving over per-key points. Rapid Trigger's distance is set live but can't be saved yet.
 
 ## [0.1.23-alpha.2] - 2026-12-20
 

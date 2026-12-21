@@ -168,13 +168,13 @@ class KeyboardPage : DevicePage
     // Settings, Bindings (the keys whose bindings the keyboard holds) or Game mode; views holds the ones this keyboard has, in the
     // picker's order.
     const int SettingsView = 0, KeysView = 1, GameView = 2, AnalogView = 3;
-    // The Analog view (null without one, KeyboardKinds.AnalogSwitches): G-Lite's analog settings are sent live on each connection, after
-    // each profile switch and when changed (SetAnalogLive), never on FN+F5; analogProfile is what the running profile holds (null until
-    // read, or on FN+F5), analogTop the deepest actuation point, analogKeys the analog keys' lighting ids (null until read).
+    // The Analog view (null without one, KeyboardKinds.AnalogSwitches): its values start from the running profile's; changed, they're
+    // sent live (SetAnalogLive), again on connecting and after a profile run from this screen, never on FN+F5, and dropped when the
+    // keyboard switches profiles; analogProfile is what the running profile holds (null until read, or on FN+F5), analogTop the deepest
+    // actuation point.
     readonly AnalogSection analog;
     AnalogProfile analogProfile;
     int analogTop = Analog.DefaultTop;
-    HashSet<int> analogKeys;
     readonly List<int> views = new List<int> { SettingsView };
     int openView;
     // The Game view (null without one): the keys the Game mode key turns off besides Windows and Menu, as GameModeKeys codes (USB
@@ -583,9 +583,8 @@ class KeyboardPage : DevicePage
         }
         if (kind.AnalogSwitches)
         {
-            analog = new AnalogSection(this, sheet, kind.Keys, "analog." + found.SettingsKey, BodyTop, PictureHeight);
+            analog = new AnalogSection(this, sheet, kind.Keys, BodyTop, PictureHeight);
             analog.HeightChanged += () => { if (openView == AnalogView) FitBody(analog.Height); };
-            analog.SourceChanged += AnalogSourceChanged;
             analogSent = analog.Settings.ToText();
             analog.ValuesChanged += sliding =>
             {
@@ -1151,21 +1150,21 @@ class KeyboardPage : DevicePage
 
     protected override bool ReopensWhenFound
     {
-        get { return game != null && game.KeyCodes.Count > 0 || analog != null && analog.Settings.Ours; }
+        get { return game != null && game.KeyCodes.Count > 0 || analog != null && analog.Settings.Edited; }
     }
 
-    // Sent only while G-Lite's settings run, and not on FN+F5, which keeps its own.
+    // Only to the profile the values are from, and not on FN+F5, which keeps its own.
     static void SetAnalogLive(Hidpp hidpp, AnalogSettings settings, int top)
     {
-        if (!settings.Ours || KeyboardCalls.RunningFile(hidpp) == Analog.Customizable) return;
+        if (settings.Entry < 0 || KeyboardCalls.RunningFile(hidpp) != settings.Entry) return;
         Analog.SetLive(hidpp, settings, top);
     }
 
-    // On connecting, and after every profile run (fn 9: a switch, a save, a restore), which drops what was set live. A failure only
-    // logs: what came before it worked.
+    // Changed values, on connecting and after every profile run from this screen (fn 9: a save, a restore, the same profile picked),
+    // which drops what was set live. A failure only logs: what came before it worked.
     void SendAnalogAgain(Hidpp hidpp)
     {
-        if (analog == null) return;
+        if (analog == null || !analog.Settings.Edited) return;
         try { SetAnalogLive(hidpp, analog.Settings, analogTop); }
         catch (Exception ex) { Log.Add(DeviceLabel, "error", "Analog settings: " + ex.Message); }
     }
@@ -1186,7 +1185,7 @@ class KeyboardPage : DevicePage
         SendAnalogAgain(hidpp);
     }
 
-    // A change made here, or G-Lite's picked.
+    // A change made here: sent even when it's back to the profile's values, to put them back live.
     void SendAnalogSettings()
     {
         var settings = analog.Settings;
@@ -1195,31 +1194,6 @@ class KeyboardPage : DevicePage
         int top = analogTop;
         RunOnDevice(hidpp => SetAnalogLive(hidpp, settings, top), null,
             message => ShowStatus("The keyboard didn't take the analog settings: " + message, true));
-    }
-
-    // G-Lite's: sent. The profile's: the running profile runs again (0x8101 fn 9, as when it's picked), which brings back its stored
-    // values as a profile switch does (RigDeck); ReadRunning finds it with one profile too, and refuses if the keyboard switched.
-    // Nothing to undo on FN+F5, where G-Lite's weren't sent.
-    void AnalogSourceChanged()
-    {
-        saveButton.Enabled = AnalogSavable;
-        ClearStatus();
-        if (analog.Settings.Ours) { SendAnalogSettings(); return; }
-        analogSent = analog.Settings.ToText();
-        if (runningFile == Analog.Customizable) return;
-        LogUserAction("Analog settings from the profile");
-        int expected = runningFile;
-        bool refused = false;
-        RunOnDevice(hidpp =>
-        {
-            G515Profile.RunningProfile running;
-            // Refused mostly when the keyboard switched since it was read: the load that follows shows the one it runs.
-            try { running = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength); }
-            catch (RefusedException) { refused = true; return; }
-            RunProfile(hidpp, running.Entry);
-        }, () => { if (refused) Note = "The keyboard switched profiles: G-Lite reads it again"; },
-            message => ShowStatus("The profile's analog settings didn't come back: " + message, true));
-        Load();
     }
 
     void SendGameKeys(Hidpp hidpp) { if (game != null) game.Send(hidpp, DeviceLabel); }
@@ -1511,7 +1485,7 @@ class KeyboardPage : DevicePage
                 pickedSlot >= 0 ? new[] { pickedSlot } : new int[0], MacroNames(), savesMacros);
         }
         if (game != null) game.Show();
-        if (analog != null && openView == AnalogView) analog.Show(analogProfile, analogTop, runningFile == Analog.Customizable, analogKeys);
+        if (analog != null && openView == AnalogView) analog.Show(analogProfile, analogTop, runningFile == Analog.Customizable);
         if (macrosButton != null)
         {
             macrosButton.Visible = savesMacros && keyActions != null && !takenOver;
@@ -2039,6 +2013,7 @@ class KeyboardPage : DevicePage
                 Log.Add(DeviceLabel, "found", "FN+F5 picked on the keyboard");
                 runningFile = now;
                 analogProfile = null;
+                analog.Forget();
                 RefreshControls();
                 ClearStatus();
                 return;
@@ -2057,9 +2032,10 @@ class KeyboardPage : DevicePage
         if (entry == null || (picked && number == runningFile)) return;
         if (picked) LogUserAction("Switch to " + FileName(number));
         runningFile = number;
+        // The switch drops what was set live: the view shows the profile's.
+        if (analog != null) analog.Forget();
         RefreshControls();
-        // A switch on the keyboard drops the analog settings set live too.
-        RunOnDevice(hidpp => { if (picked) RunProfile(hidpp, entry); else SendAnalogAgain(hidpp); });
+        if (picked) RunOnDevice(hidpp => RunProfile(hidpp, entry));
         Load();
     }
 
@@ -2290,7 +2266,7 @@ class KeyboardPage : DevicePage
 
     void Save()
     {
-        if (openView == AnalogView && analog != null) { SaveAnalog(false); return; }
+        if (openView == AnalogView && analog != null) { SaveAnalog(); return; }
         if (live && kind.SavesRunningProfile) { SaveRunning(); return; }
         if (live) { SaveProfile(); return; }
         var lighting = current.Clone();
@@ -2437,13 +2413,14 @@ class KeyboardPage : DevicePage
         });
     }
 
-    // G-Lite's analog settings would change the running profile (Analog.Build): Save in the Analog view saves them, and only them.
+    // The view's changed values would change the running profile (Analog.Build): Save in the Analog view saves them, and only them.
     bool AnalogSavable
     {
         get
         {
-            return analog != null && analog.Settings.Ours && analogProfile != null && runningFile == analogProfile.Entry
-                && !takenOver && !Analog.Build(analogProfile.Profile, analog.Settings).SequenceEqual(analogProfile.Profile);
+            return analog != null && analog.Settings.Edited && analogProfile != null && runningFile == analogProfile.Entry
+                && analog.Settings.Entry == analogProfile.Entry && !takenOver
+                && !Analog.Build(analogProfile.Profile, analog.Settings).SequenceEqual(analogProfile.Profile);
         }
     }
 
@@ -2451,11 +2428,10 @@ class KeyboardPage : DevicePage
     {
         var settings = analog.Settings;
         string name = profileFiles.Count > 1 && profileFiles.Any(entry => entry.Number == runningFile) ? FileName(runningFile) : "the keyboard";
-        if (runningFile == Analog.Customizable)
-            return settings.Ours ? "FN+F5 runs: G-Lite's analog settings don't apply there" : "FN+F5 runs, with its own analog settings";
-        if (!settings.Ours || analogProfile == null) return "";
-        if (AnalogSavable) return "Set live by G-Lite, not saved to " + name;
-        return "Saved in " + name + LiveOnly(settings, analogProfile);
+        if (runningFile == Analog.Customizable) return "FN+F5 runs, with its own analog settings";
+        if (analogProfile == null) return "";
+        if (AnalogSavable) return "Set live, not saved to " + name;
+        return "Saved in " + name + (DistanceLiveOnly(settings, analogProfile) ? ", the distance live only" : "");
     }
 
     // A save never writes the file 0x5F names: Rapid Trigger's distance in the profile is that file's, or the factory's 0.4 mm that a
@@ -2465,29 +2441,13 @@ class KeyboardPage : DevicePage
         return settings.RapidTrigger && settings.Distance != (profile.RapidFile ? profile.Distance : 4);
     }
 
-    // What a save doesn't write: the keys' own values (every key gets every key's), and a distance other than the file's.
-    static string LiveOnly(AnalogSettings settings, AnalogProfile profile)
-    {
-        bool distance = DistanceLiveOnly(settings, profile);
-        if (settings.PerKey) return distance ? ", the keys' own values and the distance live only" : ", the keys' own values live only";
-        return distance ? ", the distance live only" : "";
-    }
-
-    // Asks first when the profile has per-key actuation points (G HUB's), which the save stops naming. As SaveRunning, with only the
-    // analog bytes changed (Analog.Build); FN+F5's profile, in no directory, is refused by ReadRunning.
-    void SaveAnalog(bool confirmed)
+    // As SaveRunning, with only the analog bytes changed (Analog.Build: a per-key file the profile names, G HUB's, is no longer named,
+    // after the backup); FN+F5's profile, in no directory, is refused by ReadRunning.
+    void SaveAnalog()
     {
         var settings = analog.Settings.Within(analogTop);
         var profile = analogProfile;
         if (profile == null) return;
-        string name = profileFiles.Count > 1 ? FileName(runningFile) : "the profile";
-        if (!confirmed && profile.PerKey)
-        {
-            // Short: beside the footer's profiles the line holds two lines, Save anyway included.
-            ShowStatus("All keys to " + Analog.Millimetres(settings.Actuation) + " over " + name + "'s per-key points; backed up first.", true,
-                () => SaveAnalog(true), "Save anyway");
-            return;
-        }
         int expected = runningFile;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
@@ -2500,7 +2460,7 @@ class KeyboardPage : DevicePage
         }, () =>
         {
             Note = "Saved to " + (profileFiles.Count > 1 ? FileName(expected) : "the keyboard")
-                + LiveOnly(settings, profile);
+                + (DistanceLiveOnly(settings, profile) ? ", the distance live only" : "");
             Load();
         }, message =>
         {
@@ -2747,7 +2707,6 @@ class KeyboardPage : DevicePage
         Dictionary<int, bool?> powerOnRead = null;
         AnalogProfile analogRead = null;
         int analogTopRead = analogTop;
-        var analogKeysRead = analogKeys;
         RunOnDevice(hidpp =>
         {
             if (readLayout) layoutCode = KeyboardCalls.LayoutCode(hidpp);
@@ -2781,11 +2740,7 @@ class KeyboardPage : DevicePage
             // so any failure leaves the screen on live lighting as before.
             // A keyboard whose idle times are saved (the G915 X) shows the profile's, even under an effect G-Lite can't read or a
             // remembered lighting, so a save doesn't write the defaults over them.
-            if (analog != null)
-            {
-                analogTopRead = Analog.Top(hidpp);
-                try { analogKeysRead = Analog.KeyIds(hidpp); } catch (Exception) { }
-            }
+            if (analog != null) analogTopRead = Analog.Top(hidpp);
             if (kind.SavesRunningProfile && (lighting == null || !kind.NoIdleTimes || analog != null))
                 try
                 {
@@ -2834,7 +2789,6 @@ class KeyboardPage : DevicePage
             runningFile = runningFileRead;
             analogProfile = analogRead;
             analogTop = analogTopRead;
-            analogKeys = analogKeysRead;
             takenOver = hostRead;
             takenBy = hostRead && takenByRead != null && takenByRead.Count > 0 ? takenByRead : null;
             if (switched && !hostRead) Note = BackOnboard;

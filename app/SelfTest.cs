@@ -88,23 +88,14 @@ static class SelfTest
             && Enumerable.Range(0, 102).All(i => tag[2 + 2 * i] == perKeyFile[2 + 2 * i]) && Analog.Top(keyboard) == 25,
             "the analog keys are the 102 non-empty 0x1B10 indexes, the ids of the report's file 0F, and 0x1B08 fn 0 gives 2.5 mm");
 
-        var settings = new AnalogSettings { Ours = true, Actuation = 12, RapidTrigger = true, Distance = 3 };
+        var settings = new AnalogSettings { Actuation = 12, RapidTrigger = true, Distance = 3 };
         Analog.SetLive(keyboard, settings, Analog.Top(keyboard));
         Check(keyboard.RapidTrigger && keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 12)) && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys, 3)),
             "set live: Rapid Trigger switched on, tag 0 every key at the actuation point, tag 1 at the distance");
-        Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 12 }, Analog.Top(keyboard));
+        Analog.SetLive(keyboard, new AnalogSettings { Actuation = 12 }, Analog.Top(keyboard));
         Check(!keyboard.RapidTrigger && keyboard.LiveTags[1].SequenceEqual(new byte[2]), "Rapid Trigger off: switched off and an empty tag 1");
-        Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 200 }, Analog.Top(keyboard));
+        Analog.SetLive(keyboard, new AnalogSettings { Actuation = 200 }, Analog.Top(keyboard));
         Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 25)), "an actuation point past 0x1B08 fn 0's top is sent at the top");
-        // W is lighting id 0x17, at control index 0x1D (0x0138) in the report's list.
-        var perKey = new AnalogSettings { Ours = true, Actuation = 12, RapidTrigger = true, Distance = 3 };
-        perKey.KeyActuation[0x17] = 5;
-        perKey.KeyDistance[0x17] = 1;
-        Analog.SetLive(keyboard, perKey, Analog.Top(keyboard));
-        Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, index => index == 0x1D ? 5 : 12))
-            && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys, index => index == 0x1D ? 1 : 3))
-            && AnalogSettings.FromText(perKey.ToText()).ToText() == "1 12 1 3 23:5:1",
-            "a key's own actuation point and distance are sent at its index, and kept in settings.txt");
 
         Func<int, AnalogProfile> shown = entry =>
         {
@@ -118,10 +109,6 @@ static class SelfTest
             && second.Actuation == 0x0A && !second.PerKey && !second.RapidTrigger
             && third.Actuation == 0x0F && third.RapidTrigger && third.RapidFile && third.Distance == 4,
             "each profile shows its per-key file's most common value or 0x5B, Rapid Trigger and the distance from the file 0x5F names");
-        // Of P1's 14 keys at 1.5 mm, G-Lite names `\` (0x2E) and the media keys (0x9B to 0x9E); not the JIS keys.
-        Check(first.KeyActuation.Count > 0 && first.KeyActuation.Values.All(value => value == 0x0F) && first.KeyActuation.ContainsKey(0x2E)
-            && first.KeyActuation.ContainsKey(0x9B) && second.KeyActuation.Count == 0 && third.KeyDistance.Count == 0,
-            "the keys of a per-key file that differ from its most common value show their own, by lighting id");
 
         Func<int, AnalogSettings, byte[]> save = (entry, saving) =>
         {
@@ -139,9 +126,9 @@ static class SelfTest
                 && keyboard.RunningEntry == entry;
             return rest ? saved : null;
         };
-        var savedFirst = save(1, new AnalogSettings { Ours = true, Actuation = 15, RapidTrigger = true, Distance = 2 });
-        var savedSecond = save(2, new AnalogSettings { Ours = true, Actuation = 7 });
-        var savedThird = save(3, new AnalogSettings { Ours = true, Actuation = 18, RapidTrigger = true, Distance = 6 });
+        var savedFirst = save(1, new AnalogSettings { Actuation = 15, RapidTrigger = true, Distance = 2 });
+        var savedSecond = save(2, new AnalogSettings { Actuation = 7 });
+        var savedThird = save(3, new AnalogSettings { Actuation = 18, RapidTrigger = true, Distance = 6 });
         Check(savedFirst != null && savedFirst.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0F01FFFF0104"))
             && savedSecond != null && savedSecond.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0700FFFFFFFF"))
             && savedThird != null && savedThird.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("1201FFFF0004")),
@@ -154,8 +141,6 @@ static class SelfTest
             && Refused(() => G515Profile.ReadRunning(keyboard, 0, G515Profile.RapidLength))
             && keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key])),
             "an analog save is refused on FN+F5, nothing written");
-        Check(AnalogSettings.FromText(settings.ToText()).ToText() == "1 12 1 3" && AnalogSettings.FromText("1 0 1 3") == null,
-            "the analog settings are kept in settings.txt and read back");
     }
 
     // The G915 X's save (docs/G915X.md): the RAPID's, into the running one of its report's three profiles, with the G515's length, the
