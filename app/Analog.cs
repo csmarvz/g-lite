@@ -277,8 +277,10 @@ sealed class AnalogSection
     readonly Label actuationValue, distanceValue;
     readonly Toggle rapid;
     readonly int rowsTop;
-    // The keys picked on the picture (lighting ids), whose own values the sliders set; analogKeys, the keys that can be picked.
+    // The keys picked on the picture (lighting ids), whose own values the sliders set, which show the last key picked's (lastPicked);
+    // analogKeys, the keys that can be picked.
     readonly HashSet<int> picked = new HashSet<int>();
+    int lastPicked = -1;
     HashSet<int> analogKeys = new HashSet<int>();
     volatile AnalogSettings settings;
     AnalogProfile profile;
@@ -299,7 +301,7 @@ sealed class AnalogSection
         picture = Ui.Add(page, new KeyPicture(layout) { Picking = true, AccessibleName = "Actuation points" }, 20, pictureTop, Rows.Width,
             pictureHeight);
         picture.CanPick = id => editable && analogKeys.Contains(id);
-        picture.IdPicked += id => { if (!picked.Remove(id)) picked.Add(id); Show(); };
+        picture.IdPicked += id => { if (!picked.Remove(id)) { picked.Add(id); lastPicked = id; } Show(); };
         picture.Visible = false;
         const string note = "Experimental. Sent live: the keyboard keeps them until it switches profiles or powers off, and G-Lite sends"
             + " them again when it connects and after each switch (FN+F2 to F4). Click keys on the picture to give them their own values,"
@@ -446,13 +448,13 @@ sealed class AnalogSection
         editable = ours && !customizable;
         if (!editable) picked.Clear();
         bool known = ours || profile != null;
-        // Every key's values and the keys' own, G-Lite's or the profile's; the sliders show the first picked key's.
+        // Every key's values and the keys' own, G-Lite's or the profile's; the sliders show the last picked key's.
         int everyActuation = ours ? current.Actuation : profile != null ? profile.Actuation : 0;
         int everyDistance = ours ? current.Distance : profile != null ? profile.Distance : 0;
         bool shownRapid = ours ? current.RapidTrigger : profile != null && profile.RapidTrigger;
         var ownActuation = ours ? current.KeyActuation : profile != null ? profile.KeyActuation : new Dictionary<int, int>();
         var ownDistance = ours ? current.KeyDistance : profile != null ? profile.KeyDistance : new Dictionary<int, int>();
-        int first = picked.Count > 0 ? picked.Min() : -1;
+        int first = picked.Contains(lastPicked) ? lastPicked : picked.Count > 0 ? picked.Min() : -1;
         int shownActuation = ownActuation.ContainsKey(first) ? ownActuation[first] : everyActuation;
         int shownDistance = ownDistance.ContainsKey(first) ? ownDistance[first] : everyDistance;
         var own = new HashSet<int>(ownActuation.Keys.Union(ownDistance.Keys));

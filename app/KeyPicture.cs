@@ -399,7 +399,9 @@ class KeyPicture : DrawnControl
                 if (tint != null) fill = tint.Value;
                 if (key == hovered) fill = Ui.Mix(fill, Theme.Text, 0.2);
                 FillKey(graphics, key, fill);
-                if (marked) using (var pen = new Pen(Theme.Accent, DpiScale)) Outline(graphics, key, pen);
+                // Over a tint near the accent (a shallow point), outlines and names in the text colour; picked keys outlined thicker.
+                if (marked) using (var pen = new Pen(tint != null ? Theme.Text : Theme.Accent, DpiScale)) Outline(graphics, key, pen);
+                if (picked && Tint != null) using (var pen = new Pen(Theme.Text, 2 * DpiScale)) Outline(graphics, key, pen);
                 var cap = Cap(keys[key]);
                 if (gameModeKey)
                 {
@@ -411,7 +413,7 @@ class KeyPicture : DrawnControl
                     using (var hatch = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(120, Theme.Dim), Color.Transparent))
                     using (var path = KeyPath(key, cap))
                         graphics.FillPath(hatch, path);
-                var color = picked ? Theme.OnAccent : marked ? Theme.Accent : pickable || Tint != null ? Theme.Text : Theme.Dim;
+                var color = picked ? Theme.OnAccent : tint != null ? Theme.Text : marked ? Theme.Accent : pickable || Tint != null ? Theme.Text : Theme.Dim;
                 if (shaped.Contains(key) && (!Round(key) || DrawIcon(graphics, key, color))) continue;
                 var label = Label != null ? Label(keyId, names[key]) : names[key];
                 if (string.IsNullOrEmpty(label)) continue;
