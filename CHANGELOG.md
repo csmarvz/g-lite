@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- G502 HERO: now listed as working, confirmed on a real one (lighting, bindings, DPI stages saved and kept after a replug), from @wow-ai-awesome's report (#49). The G515 LIGHTSPEED TKL on its USB cable works too (lighting, saving to the keyboard, Game mode keys), from the same report.
+
 ## [0.1.22-beta] - 2026-12-19
 
 ### Fixed
