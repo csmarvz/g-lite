@@ -683,6 +683,8 @@ static class Traces
         {
             script.Pick("View", "Analog");
             script.Do("check nothing sent", nothingSent);
+            script.Slide("Actuation point", 13);
+            script.Do("check nothing sent for a slider let go where it was", nothingSent);
             script.Slide("Actuation point", 10);
             script.Press("Rapid Trigger");
             script.Slide("Distance", 3);
@@ -726,10 +728,13 @@ static class Traces
             script.Do("check nothing sent", nothingSent);
             script.Do("FN+F2 pressed on the keyboard", () => { keyboard.RunningEntry = 1; page.Heard(9, 0); });
             script.Do("check nothing sent after the switch", nothingSent);
+            script.Slide("Actuation point", 12);
+            script.Do("check the value sent before the switch sent again", () => live(false, 12, 4));
             script.Do("quit", () => page.Exiting());
             return script.Text;
         }
     }
+
     static string Generic()
     {
         var found = new FoundDevice

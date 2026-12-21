@@ -56,9 +56,12 @@ static class SelfTest
         G515Profile.StoreRunning(halfway, mending, backup);
         Check(halfway.Files[0x0008].SequenceEqual(backup) && G515Profile.ReadRunning(halfway, 1, rapidLength).Profile.SequenceEqual(backup),
             "a backup mends a save that stopped before the directory");
-        Check(Refused(() => G515Profile.ReadRunning(halfway, 1, rapidLength, new byte[0x6D])) == false
-            && Refused(() => { halfway.Files[0x0008][0x29] ^= 1; G515Profile.ReadRunning(halfway, 1, rapidLength, new byte[0x6D]); }),
-            "only the profile the directory lists mends it");
+        // A restore stopped there: the directory lists a profile no backup holds.
+        var older = G515Profile.BuildRapid(backup, new Lighting { Effect = 0x01, Color = 0x123456 });
+        halfway.Files[0x0008] = (byte[])older.Clone();
+        G515Profile.StoreRunning(halfway, G515Profile.ReadRunning(halfway, 1, rapidLength, older), older);
+        Check(G515Profile.ReadRunning(halfway, 1, rapidLength).Profile.SequenceEqual(older),
+            "a restore that stopped before the directory is mended by the same restore again");
 
         var saved = G515Profile.BuildRapid(running.Profile, lighting);
         G515Profile.StoreRunning(keyboard, running, saved);
@@ -161,6 +164,29 @@ static class SelfTest
         var restoredRead = shown(3);
         Check(restoredRead.Actuation == 0x0F && restoredRead.RapidTrigger && restoredRead.Distance == 4
             && OnboardEntry.Read(keyboard.Files[0x0000]).Count == 6, "a restored profile has its distance back");
+
+        // A link to an entry not listed, saved at the 0.4 mm it shows as: a file is written for it.
+        var dangling = FakeG915.RapidTklReport();
+        dangling.RunningEntry = 2;
+        var unlinked = G515Profile.ReadRunning(dangling, 2, G515Profile.RapidLength);
+        var unlinkedProfile = (byte[])unlinked.Profile.Clone();
+        FakeHidpp.Hex("01FFFF0033").CopyTo(unlinkedProfile, 0x5C);
+        G515Profile.StoreRunning(dangling, unlinked, unlinkedProfile);
+        unlinked = G515Profile.ReadRunning(dangling, 2, G515Profile.RapidLength);
+        byte[] danglingDirectory;
+        var relinked = Analog.Prepare(dangling, unlinked, new AnalogSettings { Actuation = 9, RapidTrigger = true, Distance = 4 }, out danglingDirectory);
+        Check(Analog.Read(dangling, unlinked).DistanceMissing && relinked.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0901FFFF0005"))
+            && OnboardEntry.Read(danglingDirectory).Count == 6, "a distance file the keyboard doesn't list is written again");
+
+        // P1's backup names the per-key points of entry 06: with another file under that number, it's refused.
+        var perKeyBackup = new Dictionary<string, byte[]> { { "0000", dangling.Files[0x0000] }, { "0008", dangling.Files[0x0008] } };
+        dangling.RunningEntry = 1;
+        var perKeyRunning = G515Profile.ReadRunning(dangling, 1, G515Profile.RapidLength);
+        perKeyRunning.Directory = (byte[])perKeyRunning.Directory.Clone();
+        perKeyRunning.Directory[OnboardEntry.Read(perKeyRunning.Directory).First(entry => entry.Number == 6).At + 5] ^= 1;
+        byte[] perKeyDirectory;
+        Check(Refused(() => Analog.PrepareRestore(dangling, perKeyRunning, dangling.Files[0x0008], perKeyBackup, out perKeyDirectory)),
+            "a backup whose per-key points the keyboard no longer has is refused");
 
         // Two profiles naming one file: a save for one leaves it to the other.
         var shared = FakeG915.RapidTklReport();
@@ -595,7 +621,7 @@ static class SelfTest
         var manyRead = G515KeyFiles.ReadBindings(fileKeyboard);
         var manyEntries = OnboardEntry.Read(fileKeyboard.Flash[0x0000]);
         const int MovedTo = 0x0C;
-        Check(manyEntries.All(entry => OnboardEntry.Fits(manyEntries.Where(other => other != entry), entry.File, entry.Length))
+        Check(manyEntries.All(entry => OnboardEntry.Fits(manyEntries.Where(neighbour => neighbour != entry), entry.File, entry.Length))
             && manyRead.Macros.Keys.SequenceEqual(new[] { MovedTo }) && manyKeys[0x02].SequenceEqual(Hex("000C0000"))
             && manyKeys[0x12].SequenceEqual(Hex("000C0022"))
             && KeyBindings.Slots(KeyBindings.Records(manyRead.Data), 0x40)[0x12].SequenceEqual(Hex("000C0022")),
@@ -604,6 +630,34 @@ static class SelfTest
             && KeyBindings.Slots(KeyBindings.Records(manyRead.Data), 0x40)[0x3D].SequenceEqual(Hex("80020004"))
             && G515KeyFiles.MacrosOf(manyRead, manyKeys).Count == 3,
             "G515 files over 255 bytes are written whole");
+        // A key given a macro at its old place, as the screen has it after a save that failed past the directory: refused.
+        var staleKeys = Bindings.Copy(manyKeys);
+        staleKeys[0x15] = Hex("00090000");
+        Check(Refused(() => G515KeyFiles.StoreKeys(fileKeyboard, staleKeys, Bindings.Copy(manyKeys)))
+            && G515KeyFiles.ReadBindings(fileKeyboard).Data.SequenceEqual(manyRead.Data), "a pointer to a macro file that moved isn't saved");
+        // A macro with a jump, or a macro record of a layout not seen: the file doesn't move, and nothing is written.
+        foreach (var odd in new[] { "0201000000000000090000", "0201000000000100090000" })
+        {
+            var jumping = new FakeHidpp();
+            var jumpMacro = odd == "0201000000000000090000" ? Hex("6000090005430004440004FF") : Hex("430004440004FF");
+            var oddBindings = Hex("0001" + odd);
+            jumping.Flash[0x0008] = Hex(boundProfileHex.Replace("0002FFFFFFFF", "0003FFFFFFFF"));
+            jumping.Flash[0x0009] = jumpMacro;
+            jumping.Flash[0x000A] = oddBindings;
+            var jumpDirectory = Hex("0000000003" + "0181014063" + "0000000008FF");
+            jumpDirectory[4] = 1;
+            G515Profile.Put32(jumpDirectory, 10, G515Profile.Crc32(jumping.Flash[0x0008]));
+            jumpDirectory = OnboardEntry.Added(jumpDirectory, OnboardEntry.Build(2, 0x1B05, 0x00, 0x09, jumpMacro));
+            jumpDirectory = OnboardEntry.Added(jumpDirectory, OnboardEntry.Build(3, 0x1B05, 0x40, 0x0A, oddBindings));
+            G515Profile.FixChecksum(jumpDirectory);
+            jumping.Flash[0x0000] = jumpDirectory;
+            var jumpWere = KeyBindings.Slots(KeyBindings.Records(oddBindings), 0x20);
+            var jumpKeys = Bindings.Copy(jumpWere);
+            jumpKeys[0x13] = Macros.Taps(Enumerable.Range(0x04, 26).Select(usage => new byte[] { 0, (byte)usage }).ToList());
+            Check(Refused(() => G515KeyFiles.StoreKeys(jumping, jumpKeys, jumpWere)) && jumping.Flash[0x0000].SequenceEqual(jumpDirectory)
+                && jumping.Flash[0x0009].SequenceEqual(jumpMacro) && jumping.Flash[0x000A].SequenceEqual(oddBindings),
+                "a macro file G-Lite can't move whole stays (" + odd + ")");
+        }
         // A save that stops before the directory: the files it lists read as they were, and the save goes through again.
         var stopped = Bindings.Copy(manyKeys);
         stopped[0x14] = Macros.Taps(new[] { new byte[] { 0, 0x1D } });

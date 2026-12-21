@@ -28,9 +28,10 @@ class AnalogSettings
         return new AnalogSettings { Entry = profile.Entry, Actuation = profile.Actuation, RapidTrigger = profile.RapidTrigger, Distance = profile.Distance };
     }
 
+    // Never a profile with per-key points: one value for every key is another setting.
     public bool SameAs(AnalogProfile profile)
     {
-        return Actuation == profile.Actuation && RapidTrigger == profile.RapidTrigger && (!RapidTrigger || Distance == profile.Distance);
+        return !profile.PerKey && Actuation == profile.Actuation && RapidTrigger == profile.RapidTrigger && (!RapidTrigger || Distance == profile.Distance);
     }
 
     public string ToText() { return Actuation + " " + (RapidTrigger ? "1" : "0") + " " + Distance; }
@@ -38,12 +39,11 @@ class AnalogSettings
 
 // What the running profile holds (docs/G515-RAPID.md, "Analog settings"): its actuation point (0x5B, or the most common value of the
 // per-key file 0x5D names, which the keys follow), Rapid Trigger (0x5C) and its distance (the most common value of the file 0x5F
-// names), and the profile itself, to tell whether a save would change it.
+// names; DistanceMissing when that file isn't listed).
 class AnalogProfile
 {
     public int Entry, Actuation, Distance;
-    public bool RapidTrigger, PerKey;
-    public byte[] Profile;
+    public bool RapidTrigger, PerKey, DistanceMissing;
 }
 
 // The G515 RAPID TKL's analog switches (docs/G515-RAPID.md, "The Analog view"), from RigDeck's notes on the PRO X TKL RAPID and
@@ -123,13 +123,14 @@ static class Analog
         int perKey = Named(profile, PerKeyAt), rapidFile = Named(profile, RapidFileAt);
         var read = new AnalogProfile
         {
-            Entry = running.Entry.Number, Profile = profile, Actuation = profile[ActuationAt], RapidTrigger = profile[RapidTriggerAt] != 0,
+            Entry = running.Entry.Number, Actuation = profile[ActuationAt], RapidTrigger = profile[RapidTriggerAt] != 0,
             PerKey = perKey != None, Distance = 4
         };
         int value = MostCommon(ReadNamed(hidpp, running.Directory, perKey));
         if (value > 0) read.Actuation = value;
         value = MostCommon(ReadNamed(hidpp, running.Directory, rapidFile));
         if (value > 0) read.Distance = value;
+        else read.DistanceMissing = rapidFile != None;
         return read;
     }
 
@@ -180,9 +181,11 @@ static class Analog
     }
 
     // The user directory's 0x1B08 entry a profile names for its distance; null with none, or the factory's.
-    public static OnboardEntry RapidEntry(byte[] userDirectory, byte[] profile)
+    public static OnboardEntry RapidEntry(byte[] userDirectory, byte[] profile) { return NamedEntry(userDirectory, profile, RapidFileAt); }
+
+    static OnboardEntry NamedEntry(byte[] userDirectory, byte[] profile, int at)
     {
-        int named = Named(profile, RapidFileAt);
+        int named = Named(profile, at);
         return named >> 8 != 0 ? null : OnboardEntry.Read(userDirectory).FirstOrDefault(entry => entry.Number == named && entry.Feature == 0x1B08);
     }
 
@@ -192,7 +195,8 @@ static class Analog
     {
         directory = running.Directory;
         var profile = Build(running.Profile, settings);
-        if (!settings.RapidTrigger || settings.Distance == Read(hidpp, running).Distance) return profile;
+        var read = Read(hidpp, running);
+        if (!settings.RapidTrigger || settings.Distance == read.Distance && !read.DistanceMissing) return profile;
         var factory = ReadNamed(hidpp, running.Directory, FactoryRapidFile);
         if (MostCommon(factory) == 0) throw new RefusedException("The keyboard's own Rapid Trigger file didn't read, not saving the distance");
         var keys = Enumerable.Range(0, (factory.Length - 2) / 2).Select(i => (int)factory[2 + 2 * i]).ToList();
@@ -204,6 +208,11 @@ static class Analog
         out byte[] directory)
     {
         directory = running.Directory;
+        // Its per-key points stay listed by every save here, so only G HUB takes them away, and another file can then have their number.
+        var perKeyHeld = NamedEntry(data["0000"], backup, PerKeyAt);
+        var perKeyListed = NamedEntry(running.Directory, backup, PerKeyAt);
+        if (perKeyHeld != null && (perKeyListed == null || perKeyListed.Checksum != perKeyHeld.Checksum))
+            throw new RefusedException("The keyboard no longer has this backup's per-key actuation points");
         var held = RapidEntry(data["0000"], backup);
         if (held == null) return backup;
         var listed = RapidEntry(running.Directory, backup);
@@ -323,21 +332,25 @@ sealed class AnalogSection
         if (showing || settings.Entry < 0) return;
         var changed = settings.Clone();
         set(changed);
-        changed.Edited = profile == null || !changed.SameAs(profile);
         bool same = changed.ToText() == settings.ToText();
-        settings = changed;
-        if (!same) Show();
+        if (!same)
+        {
+            changed.Edited = profile == null || !changed.SameAs(profile);
+            settings = changed;
+            Show();
+        }
         if (ValuesChanged != null && (!same || !sliding)) ValuesChanged(sliding);
     }
 
-    // read: the running profile's (null when not read, or on FN+F5), whose values the view takes when it's another profile's than
-    // those shown; deepest: the deepest point; onCustomizable: FN+F5 runs.
-    public void Show(AnalogProfile read, int deepest, bool onCustomizable)
+    // read: the running profile's (null when not read, or on FN+F5), whose values the view takes unless it has changed ones for that
+    // profile; deepest: the deepest point; onCustomizable: FN+F5 runs. True when it took them.
+    public bool Show(AnalogProfile read, int deepest, bool onCustomizable)
     {
         profile = read;
         customizable = onCustomizable;
         if (deepest != top) SetTop(deepest);
-        if (read != null && read.Entry != settings.Entry) settings = AnalogSettings.Of(read).Within(top);
+        bool taken = read != null && (read.Entry != settings.Entry || !settings.Edited);
+        if (taken) settings = AnalogSettings.Of(read).Within(top);
         else if (read != null)
         {
             var current = settings.Within(top);
@@ -345,6 +358,7 @@ sealed class AnalogSection
             settings = current;
         }
         Show();
+        return taken;
     }
 
     void Show()

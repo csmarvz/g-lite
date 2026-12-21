@@ -255,6 +255,10 @@ static class G515KeyFiles
         var read = ReadBindings(hidpp);
         if (read == null) throw new RefusedException("Save to the keyboard once first: the key bindings go with its profile");
         var recordsRead = KeyBindings.Records(read.Data);
+        // A key given a macro whose file has moved since the screen read it (a save that failed after the directory).
+        if (Enumerable.Range(0, keys.Length).Any(slot => Macros.IsMacro(keys[slot]) && !read.Macros.ContainsKey(keys[slot][1])
+            && (keysWere == null || slot >= keysWere.Length || !keys[slot].SequenceEqual(keysWere[slot]))))
+            throw new RefusedException("The keyboard's macros moved since they were read: open its screen again, then bind them");
         var newSlots = Enumerable.Range(0, keys.Length).Where(slot => Macros.IsNew(keys[slot])).ToList();
         if (newSlots.Count > 0)
         {
@@ -283,6 +287,8 @@ static class G515KeyFiles
             int file = stays ? macroEntry.File : OnboardEntry.FreeFile(entries, FirstBindingFile, data.Count);
             if (macroEntry != null && !stays)
             {
+                if (!Movable(recordsRead, macroEntry.File, read.Macros[macroEntry.File]))
+                    throw new RefusedException("Not enough room after the keyboard's macros, and G-Lite can't move them");
                 keysWere = Bindings.Copy(keysWere);
                 foreach (var binding in keys.Concat(keysWere).Where(binding => Macros.IsMacro(binding) && binding[1] == macroEntry.File))
                     binding[1] = (byte)file;
@@ -317,6 +323,23 @@ static class G515KeyFiles
             };
         }
         StoreBindings(hidpp, read, KeyBindings.File(KeyBindings.FromSlots(keys, keysWere, recordsRead)));
+    }
+
+    // Whether every pointer to the macro file is one a move can change: no macro record of a layout not seen, and no jump (60) inside a
+    // macro, which would name the old file.
+    static bool Movable(List<byte[]> records, int macroFile, byte[] macroData)
+    {
+        var sector = macroData.Concat(new byte[] { 0xFF, 0xFF }).ToArray();
+        foreach (var record in records.Where(record => record[3] == 0x00))
+        {
+            var binding = KeyBindings.Binding(record);
+            if (binding == null) return false;
+            if (binding[1] != macroFile) continue;
+            int reads = 0;
+            Macros.Steps(file => { reads++; return sector; }, macroFile, binding[2] << 8 | binding[3]);
+            if (reads > 1) return false;
+        }
+        return true;
     }
 
     // The macros the keys point to, by Macros.Key: their steps from the macro files read.
