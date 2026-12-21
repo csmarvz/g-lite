@@ -657,8 +657,9 @@ static class Traces
     }
 
     // The G515 RAPID TKL's Analog view (docs/G515-RAPID.md, "The Analog view"), on the keyboard of its 09:30 report: G-Lite's settings
-    // start from P1's, are sent live as they change (0x1B08 fn 2, tags 0 and 1 through 0x8101's buffer and fn 9) and again after FN+F3;
-    // saved into P2, then into P1 after its question (per-key file); nothing sent on FN+F5; the profile's settings put back.
+    // start from P1's, its keys' own included, then reset; are sent live as they change (0x1B08 fn 2, tags 0 and 1 through 0x8101's buffer
+    // and fn 9), W and A picked with their own values, and again after FN+F3; saved into P2 (every key's; the keys' own stay live), then
+    // into P1 after its question (per-key file); nothing sent on FN+F5; the profile's settings put back.
     static string RapidAnalog()
     {
         var found = new FoundDevice
@@ -668,31 +669,56 @@ static class Traces
         };
         KeyboardPage page = null;
         var keyboard = FakeG915.RapidTklReport();
-        Func<int, byte[]> tagOf = value => Analog.Tag(Analog.Keys(keyboard), value);
-        Action<bool, int, int> live = (rapid, actuation, distance) =>
+        // A key's value by its analog index: every key's, or W's and A's own (lighting ids 0x17 and 0x01).
+        Func<int, int, Func<int, int>> withOwn = (every, own) => index =>
         {
+            int id = Analog.LightingIdOf(GameModeKeys.Controls(keyboard)[index]);
+            return id == 0x17 || id == 0x01 ? own : every;
+        };
+        Action<bool, Func<int, int>, Func<int, int>> liveKeys = (rapid, actuation, distance) =>
+        {
+            var keys = Analog.Keys(keyboard);
             byte[] actuationTag, distanceTag;
             if (keyboard.RapidTrigger != rapid || !keyboard.LiveTags.TryGetValue(0, out actuationTag) || !keyboard.LiveTags.TryGetValue(1, out distanceTag)
-                || !actuationTag.SequenceEqual(tagOf(actuation)) || !distanceTag.SequenceEqual(rapid ? tagOf(distance) : new byte[2]))
+                || !actuationTag.SequenceEqual(Analog.Tag(keys, actuation))
+                || !distanceTag.SequenceEqual(rapid ? Analog.Tag(keys, distance) : new byte[2]))
                 throw new InvalidOperationException("the keyboard holds other analog settings");
+        };
+        Action<bool, int, int> live = (rapid, actuation, distance) => liveKeys(rapid, index => actuation, index => distance);
+        // P1's per-key file (0F): 1.3 mm, and 1.5 mm on the keys this ISO keyboard lacks; G-Lite's start from it, the keys it names.
+        var perKeyFile = keyboard.Files[0x000F];
+        Func<int, int> fromP1 = index =>
+        {
+            int at = Enumerable.Range(0, perKeyFile[1]).First(i => perKeyFile[2 + 2 * i] == index);
+            return Analog.LightingIdOf(GameModeKeys.Controls(keyboard)[index]) >= 0 ? perKeyFile[3 + 2 * at] : 0x0D;
         };
         Func<int, byte[]> analogBytes = file => keyboard.Files[file].Skip(Analog.ActuationAt).Take(6).ToArray();
         using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
         {
             script.Pick("View", "Analog");
             script.Pick("Settings from", "G-Lite's");
-            script.Do("check P1's values sent", () => live(false, 0x0D, 4));
+            script.Do("check P1's values sent, its keys' own too", () => liveKeys(false, fromP1, index => 4));
+            script.Press("Reset all");
+            script.Do("check every key sent at P1's", () => live(false, 0x0D, 4));
             script.Slide("Actuation point", 10);
             script.Press("Rapid Trigger");
             script.Slide("Distance", 3);
             script.Do("check them sent", () => live(true, 10, 3));
+            script.Click("W");
+            script.Click("A");
+            script.Slide("Actuation point", 5);
+            script.Slide("Distance", 2);
+            script.Do("check W's and A's own sent", () => liveKeys(true, withOwn(10, 5), withOwn(3, 2)));
             script.Do("FN+F3 pressed on the keyboard", () => { keyboard.LiveTags.Clear(); keyboard.RunningEntry = 2; page.Heard(9, 0); });
-            script.Do("check them sent again", () => live(true, 10, 3));
+            script.Do("check them sent again", () => liveKeys(true, withOwn(10, 5), withOwn(3, 2)));
             script.Press("Save to P2");
-            script.Do("check P2", () =>
+            script.Do("check P2: every key's saved", () =>
             {
                 if (!analogBytes(0x09).SequenceEqual(FakeHidpp.Hex("0A01FFFF0104"))) throw new InvalidOperationException("P2 holds other bytes");
             });
+            script.Do("check W's and A's own still live", () => liveKeys(true, withOwn(10, 5), withOwn(3, 2)));
+            script.Press("Every key's");
+            script.Do("check every key sent at every key's", () => live(true, 10, 3));
             script.Pick("Onboard profile", "P1");
             script.Do("check them sent over P1", () => live(true, 10, 3));
             script.Press("Save to P1");

@@ -96,6 +96,15 @@ static class SelfTest
         Check(!keyboard.RapidTrigger && keyboard.LiveTags[1].SequenceEqual(new byte[2]), "Rapid Trigger off: switched off and an empty tag 1");
         Analog.SetLive(keyboard, new AnalogSettings { Ours = true, Actuation = 200 }, Analog.Top(keyboard));
         Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 25)), "an actuation point past 0x1B08 fn 0's top is sent at the top");
+        // W is lighting id 0x17, at control index 0x1D (0x0138) in the report's list.
+        var perKey = new AnalogSettings { Ours = true, Actuation = 12, RapidTrigger = true, Distance = 3 };
+        perKey.KeyActuation[0x17] = 5;
+        perKey.KeyDistance[0x17] = 1;
+        Analog.SetLive(keyboard, perKey, Analog.Top(keyboard));
+        Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, index => index == 0x1D ? 5 : 12))
+            && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys, index => index == 0x1D ? 1 : 3))
+            && AnalogSettings.FromText(perKey.ToText()).ToText() == "1 12 1 3 23:5:1",
+            "a key's own actuation point and distance are sent at its index, and kept in settings.txt");
 
         Func<int, AnalogProfile> shown = entry =>
         {
@@ -109,6 +118,10 @@ static class SelfTest
             && second.Actuation == 0x0A && !second.PerKey && !second.RapidTrigger
             && third.Actuation == 0x0F && third.RapidTrigger && third.RapidFile && third.Distance == 4,
             "each profile shows its per-key file's most common value or 0x5B, Rapid Trigger and the distance from the file 0x5F names");
+        // Of P1's 14 keys at 1.5 mm, G-Lite names `\` (0x2E) and the media keys (0x9B to 0x9E); not the JIS keys.
+        Check(first.KeyActuation.Count > 0 && first.KeyActuation.Values.All(value => value == 0x0F) && first.KeyActuation.ContainsKey(0x2E)
+            && first.KeyActuation.ContainsKey(0x9B) && second.KeyActuation.Count == 0 && third.KeyDistance.Count == 0,
+            "the keys of a per-key file that differ from its most common value show their own, by lighting id");
 
         Func<int, AnalogSettings, byte[]> save = (entry, saving) =>
         {

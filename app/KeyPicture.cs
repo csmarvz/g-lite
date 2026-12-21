@@ -41,8 +41,8 @@ class KeyPicture : DrawnControl
     public Func<int, bool> CanPick;
     public Func<int, string, string> Label;
     public string GameModeKey;
-    // In Picking, every key with an id filled with this colour (the Analog view's actuation point); null for none.
-    public Color? Tint;
+    // In Picking, a key's fill from its id when it isn't picked (the Analog view's actuation points); null for none.
+    public Func<int, Color?> Tint;
     public event Action<int> IdPicked;
     int hovered = -1;
 
@@ -395,7 +395,8 @@ class KeyPicture : DrawnControl
                     marked = !picked && keyId >= 0 && MarkedIds.Contains(keyId);
                 var fill = picked ? Theme.Accent : marked ? Theme.AccentBackground : pickable || fixedOff || gameModeKey ? Theme.KeyOff
                     : Ui.Mix(Theme.PictureBackground, Theme.KeyOff, 0.4);
-                if (Tint != null && keyId >= 0) fill = Tint.Value;
+                var tint = Tint != null && keyId >= 0 && !picked ? Tint(keyId) : null;
+                if (tint != null) fill = tint.Value;
                 if (key == hovered) fill = Ui.Mix(fill, Theme.Text, 0.2);
                 FillKey(graphics, key, fill);
                 if (marked) using (var pen = new Pen(Theme.Accent, DpiScale)) Outline(graphics, key, pen);

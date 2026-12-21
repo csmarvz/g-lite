@@ -170,10 +170,11 @@ class KeyboardPage : DevicePage
     const int SettingsView = 0, KeysView = 1, GameView = 2, AnalogView = 3;
     // The Analog view (null without one, KeyboardKinds.AnalogSwitches): G-Lite's analog settings are sent live on each connection, after
     // each profile switch and when changed (SetAnalogLive), never on FN+F5; analogProfile is what the running profile holds (null until
-    // read, or on FN+F5), analogTop the deepest actuation point.
+    // read, or on FN+F5), analogTop the deepest actuation point, analogKeys the analog keys' lighting ids (null until read).
     readonly AnalogSection analog;
     AnalogProfile analogProfile;
     int analogTop = Analog.DefaultTop;
+    HashSet<int> analogKeys;
     readonly List<int> views = new List<int> { SettingsView };
     int openView;
     // The Game view (null without one): the keys the Game mode key turns off besides Windows and Menu, as GameModeKeys codes (USB
@@ -1510,7 +1511,7 @@ class KeyboardPage : DevicePage
                 pickedSlot >= 0 ? new[] { pickedSlot } : new int[0], MacroNames(), savesMacros);
         }
         if (game != null) game.Show();
-        if (analog != null && openView == AnalogView) analog.Show(analogProfile, analogTop, runningFile == Analog.Customizable);
+        if (analog != null && openView == AnalogView) analog.Show(analogProfile, analogTop, runningFile == Analog.Customizable, analogKeys);
         if (macrosButton != null)
         {
             macrosButton.Visible = savesMacros && keyActions != null && !takenOver;
@@ -2454,7 +2455,7 @@ class KeyboardPage : DevicePage
             return settings.Ours ? "FN+F5 runs: G-Lite's analog settings don't apply there" : "FN+F5 runs, with its own analog settings";
         if (!settings.Ours || analogProfile == null) return "";
         if (AnalogSavable) return "Set live by G-Lite, not saved to " + name;
-        return "Saved in " + name + (DistanceLiveOnly(settings, analogProfile) ? ", the distance live only" : "");
+        return "Saved in " + name + LiveOnly(settings, analogProfile);
     }
 
     // A save never writes the file 0x5F names: Rapid Trigger's distance in the profile is that file's, or the factory's 0.4 mm that a
@@ -2462,6 +2463,14 @@ class KeyboardPage : DevicePage
     static bool DistanceLiveOnly(AnalogSettings settings, AnalogProfile profile)
     {
         return settings.RapidTrigger && settings.Distance != (profile.RapidFile ? profile.Distance : 4);
+    }
+
+    // What a save doesn't write: the keys' own values (every key gets every key's), and a distance other than the file's.
+    static string LiveOnly(AnalogSettings settings, AnalogProfile profile)
+    {
+        bool distance = DistanceLiveOnly(settings, profile);
+        if (settings.PerKey) return distance ? ", the keys' own values and the distance live only" : ", the keys' own values live only";
+        return distance ? ", the distance live only" : "";
     }
 
     // Asks first when the profile has per-key actuation points (G HUB's), which the save stops naming. As SaveRunning, with only the
@@ -2491,7 +2500,7 @@ class KeyboardPage : DevicePage
         }, () =>
         {
             Note = "Saved to " + (profileFiles.Count > 1 ? FileName(expected) : "the keyboard")
-                + (DistanceLiveOnly(settings, profile) ? ", the distance live only" : "");
+                + LiveOnly(settings, profile);
             Load();
         }, message =>
         {
@@ -2738,6 +2747,7 @@ class KeyboardPage : DevicePage
         Dictionary<int, bool?> powerOnRead = null;
         AnalogProfile analogRead = null;
         int analogTopRead = analogTop;
+        var analogKeysRead = analogKeys;
         RunOnDevice(hidpp =>
         {
             if (readLayout) layoutCode = KeyboardCalls.LayoutCode(hidpp);
@@ -2771,7 +2781,11 @@ class KeyboardPage : DevicePage
             // so any failure leaves the screen on live lighting as before.
             // A keyboard whose idle times are saved (the G915 X) shows the profile's, even under an effect G-Lite can't read or a
             // remembered lighting, so a save doesn't write the defaults over them.
-            if (analog != null) analogTopRead = Analog.Top(hidpp);
+            if (analog != null)
+            {
+                analogTopRead = Analog.Top(hidpp);
+                try { analogKeysRead = Analog.KeyIds(hidpp); } catch (Exception) { }
+            }
             if (kind.SavesRunningProfile && (lighting == null || !kind.NoIdleTimes || analog != null))
                 try
                 {
@@ -2820,6 +2834,7 @@ class KeyboardPage : DevicePage
             runningFile = runningFileRead;
             analogProfile = analogRead;
             analogTop = analogTopRead;
+            analogKeys = analogKeysRead;
             takenOver = hostRead;
             takenBy = hostRead && takenByRead != null && takenByRead.Count > 0 ? takenByRead : null;
             if (switched && !hostRead) Note = BackOnboard;
