@@ -146,6 +146,17 @@ From the same RigDeck document (GPL-3.0, facts only; G HUB 2026 captures over us
 
 Do not transfer G-Lite's mechanical G515 persistent-lighting encoder wholesale into this analog keyboard just because both have 8101. Preserve feature-tagged files and the separate matrix/key/LED identifier spaces.
 
+### 0x8101's storage: which files are free, read 2026-12-22
+
+From OpenMouse's onboard driver ([keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol) `src/logitech/onboard.ts`, AGPL-3.0, facts only; saves tried on a G915 X TKL LIGHTSPEED) and G HUB's USB captures on a G515 RAPID TKL (chrisheib in [mevdschee/logirgb#4](https://github.com/mevdschee/logirgb/issues/4), U1 78.00 build 0004), checked against our own reports:
+
+- A "file" number is a **128-byte sector**, and a longer file takes the sectors after it too. fn 0's bytes 2-3 are the sector size (`00 80`) and byte 7 the last user sector (`7F`): the same on the G515 TKL (C358, logirgb), G515 RAPID TKL, PRO X TKL RAPID and G915 X. The user directory has 0x400 bytes, sectors 00 to 07, so files start at 08.
+- It explains every directory seen: on the G515 RAPID, 0B (190 bytes) takes 0B and 0C, and the per-key file (206 bytes) is at 0D, or at 0F (0F and 10). No directory in `docs/reports` overlaps read this way.
+- A free place is a run of enough sectors from 08 to 7F that no listed file covers. OpenMouse writes there, reads it back, then moves the directory.
+- An entry's bytes 3-4: the top two bits a kind, the low 14 the length. The kind is fn 9's tag: 0x1B08 kind 0 the actuation points, 1 Rapid Trigger's distances; 0x1B05 kind 0 the macros, 1 the bindings; 0x8101 kind 1 a profile.
+- **G HUB stores Rapid Trigger's distance as such a file.** Copying a desktop profile to M1, it wrote the profile (109 bytes, 08), the actuation points (206 bytes, 09), the distances (178 bytes, 88 keys at `04`, 0B, entry 06) and a six-entry directory; all read back after unplugging. The actuation point then changed to 1.0 mm: a new file at 0D, entry 05 replaced by 07, the profile's byte 94 (0x5E) `07`; the distance's entry 06 and file as they were. How the keys behaved wasn't checked.
+- On FN+F5 there, a lighting save by logirgb ran profile 1 and FN+F5 stopped switching until the keyboard was unplugged.
+
 ## Legacy USB identity cross-check
 
 The pinned [USB ID registry](usb-id-registry.md) adds component labels C221 (G11/G15 keyboard), C223 (hub), C226/C227 (G15 refresh), C228 (G19 keyboard), C229 (G19 macro component), C22A/C22B (G110 keyboard/G-keys), C231 (G13 virtual mouse) and C2AB (G13 joystick). These are useful discovery leads, not a replacement for a full descriptor capture.

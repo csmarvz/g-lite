@@ -105,9 +105,9 @@ static class SelfTest
         var first = shown(1);
         var second = shown(2);
         var third = shown(3);
-        Check(first.Actuation == 0x0D && first.PerKey && !first.RapidTrigger && !first.RapidFile
+        Check(first.Actuation == 0x0D && first.PerKey && !first.RapidTrigger
             && second.Actuation == 0x0A && !second.PerKey && !second.RapidTrigger
-            && third.Actuation == 0x0F && third.RapidTrigger && third.RapidFile && third.Distance == 4,
+            && third.Actuation == 0x0F && third.RapidTrigger && third.Distance == 4,
             "each profile shows its per-key file's most common value or 0x5B, Rapid Trigger and the distance from the file 0x5F names");
 
         Func<int, AnalogSettings, byte[]> save = (entry, saving) =>
@@ -116,24 +116,67 @@ static class SelfTest
             var before = keyboard.Files.ToDictionary(file => file.Key, file => (byte[])file.Value.Clone());
             int profileFile = OnboardEntry.Read(keyboard.Files[0x0000]).First(candidate => candidate.Number == entry).File;
             var running = G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength);
-            var saved = Analog.Build(running.Profile, saving);
-            G515Profile.StoreRunning(keyboard, running, saved);
+            byte[] directory;
+            var saved = Analog.Prepare(keyboard, running, saving, out directory);
+            G515Profile.StoreRunning(keyboard, running, saved, directory);
             var entries = OnboardEntry.Read(keyboard.Files[0x0000]);
             bool rest = saved.Take(0x5B).SequenceEqual(before[profileFile].Take(0x5B)) && saved.Skip(0x61).SequenceEqual(before[profileFile].Skip(0x61))
                 && keyboard.Files[profileFile].SequenceEqual(saved) && G515Profile.ValidDirectory(keyboard.Files[0x0000])
                 && entries.First(candidate => candidate.File == profileFile).Checksum == G515Profile.Crc32(saved)
-                && keyboard.Files.Where(pair => pair.Key != 0 && pair.Key != profileFile).All(pair => pair.Value.SequenceEqual(before[pair.Key]))
-                && keyboard.RunningEntry == entry;
+                && before.Where(pair => pair.Key != 0 && pair.Key != profileFile).All(pair => keyboard.Files[pair.Key].SequenceEqual(pair.Value))
+                && entries.All(listed => OnboardEntry.Fits(entries.Where(candidate => candidate != listed), listed.File, listed.Length)
+                    && listed.Checksum == G515Profile.Crc32(keyboard.Files[listed.File]))
+                && Analog.Read(keyboard, G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength)).Distance
+                    == (saving.RapidTrigger ? saving.Distance : 4) && keyboard.RunningEntry == entry;
             return rest ? saved : null;
         };
         var savedFirst = save(1, new AnalogSettings { Actuation = 15, RapidTrigger = true, Distance = 2 });
         var savedSecond = save(2, new AnalogSettings { Actuation = 7 });
+        var thirdBackup = new Dictionary<string, byte[]>
+        {
+            { "0000", keyboard.Files[0x0000] }, { "000A", keyboard.Files[0x000A] }, { "000B", keyboard.Files[0x000B] }
+        };
         var savedThird = save(3, new AnalogSettings { Actuation = 18, RapidTrigger = true, Distance = 6 });
-        Check(savedFirst != null && savedFirst.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0F01FFFF0104"))
+        Check(savedFirst != null && savedFirst.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0F01FFFF0005"))
             && savedSecond != null && savedSecond.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0700FFFFFFFF"))
-            && savedThird != null && savedThird.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("1201FFFF0004")),
-            "an analog save writes 0x5B and 0x5C, clears 0x5D, points 0x5F at the factory file only when Rapid Trigger is on and it names"
-                + " none, keeps every other byte and file, and writes that entry's CRC32 and the directory's");
+            && savedThird != null && savedThird.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("1201FFFF0007")),
+            "an analog save writes 0x5B and 0x5C, clears 0x5D, names a new distance file at 0x5F, keeps every other byte and file, and"
+                + " writes the entries' CRC32s and the directory's");
+        // The report's files take 08 to 0C and 0F to 10: P1's distances go to 0D, P3's past them, and P3's entry 04 gives way to 07.
+        var listedAfter = OnboardEntry.Read(keyboard.Files[0x0000]);
+        Check(listedAfter.Select(entry => entry.Number).SequenceEqual(new[] { 1, 2, 3, 7, 6, 5 })
+            && listedAfter.First(entry => entry.Number == 5).File == 0x0D && listedAfter.First(entry => entry.Number == 7).File == 0x11
+            && keyboard.Files[0x0000].Skip(listedAfter[3].At).Take(5).SequenceEqual(FakeHidpp.Hex("071B0840BE"))
+            && keyboard.Files[0x0011].SequenceEqual(Analog.Tag(Enumerable.Range(0, 0x57).Concat(Enumerable.Range(0x64, 7)).ToList(), 6)),
+            "the distances go to free sectors, on the factory file's keys, their entry replacing the one only that profile named");
+
+        // Restoring P3's backup writes its distances again, as the directory no longer lists them; without them it's refused.
+        var restoring = G515Profile.ReadRunning(keyboard, 3, G515Profile.RapidLength);
+        byte[] restoredDirectory;
+        var incomplete = thirdBackup.Where(pair => pair.Key != "000B").ToDictionary(pair => pair.Key, pair => pair.Value);
+        Check(Refused(() => Analog.PrepareRestore(keyboard, restoring, thirdBackup["000A"], incomplete, out restoredDirectory)),
+            "a backup without the distances the keyboard no longer has is refused");
+        var restored = Analog.PrepareRestore(keyboard, restoring, thirdBackup["000A"], thirdBackup, out restoredDirectory);
+        G515Profile.StoreRunning(keyboard, restoring, restored, restoredDirectory);
+        var restoredRead = shown(3);
+        Check(restoredRead.Actuation == 0x0F && restoredRead.RapidTrigger && restoredRead.Distance == 4
+            && OnboardEntry.Read(keyboard.Files[0x0000]).Count == 6, "a restored profile has its distance back");
+
+        // Two profiles naming one file: a save for one leaves it to the other.
+        var shared = FakeG915.RapidTklReport();
+        shared.RunningEntry = 2;
+        var sharing = G515Profile.ReadRunning(shared, 2, G515Profile.RapidLength);
+        var sharingProfile = (byte[])sharing.Profile.Clone();
+        FakeHidpp.Hex("01FFFF0004").CopyTo(sharingProfile, 0x5C);
+        G515Profile.StoreRunning(shared, sharing, sharingProfile);
+        sharing = G515Profile.ReadRunning(shared, 2, G515Profile.RapidLength);
+        byte[] sharedDirectory;
+        var unshared = Analog.Prepare(shared, sharing, new AnalogSettings { Actuation = 10, RapidTrigger = true, Distance = 2 }, out sharedDirectory);
+        G515Profile.StoreRunning(shared, sharing, unshared, sharedDirectory);
+        shared.RunningEntry = 3;
+        Check(OnboardEntry.Read(shared.Files[0x0000]).Count == 6
+            && Analog.Read(shared, G515Profile.ReadRunning(shared, 3, G515Profile.RapidLength)).Distance == 4,
+            "a distance file another profile names stays listed");
 
         keyboard.RunningEntry = Analog.Customizable;
         var beforeRefused = keyboard.Files.ToDictionary(file => file.Key, file => (byte[])file.Value.Clone());
@@ -538,9 +581,26 @@ static class SelfTest
         var manyKeys = widened(Bindings.Copy(added));
         for (int slot = 0x20; slot < 0x3E; slot++) manyKeys[slot] = Hex("80020004");
         manyKeys[0x13] = Macros.Taps(Enumerable.Range(0x04, 26).Select(usage => new byte[] { 0, (byte)usage }).ToList());
+        // The macros no longer fit between 09 and the bindings: they move, and the keys' pointers with them. Stopped before the
+        // directory, the files it lists are still whole.
+        fileKeyboard.RefusedWrites.Add(0x0000);
+        bool moveStopped = false;
+        try { G515KeyFiles.StoreKeys(fileKeyboard, Bindings.Copy(manyKeys), manyWere); }
+        catch (TimeoutException) { moveStopped = true; }
+        fileKeyboard.RefusedWrites.Clear();
+        var afterMoveStop = G515KeyFiles.ReadBindings(fileKeyboard);
+        Check(moveStopped && afterMoveStop.Data.SequenceEqual(addedRead.Data) && afterMoveStop.Macros[0x09].SequenceEqual(addedRead.Macros[0x09]),
+            "a G515 macro file's move stopped before the directory leaves the listed files whole");
         G515KeyFiles.StoreKeys(fileKeyboard, manyKeys, manyWere);
         var manyRead = G515KeyFiles.ReadBindings(fileKeyboard);
-        Check(manyRead.Data.Length == 2 + 11 * 35 && manyRead.Macros[0x09].Length > 0xFF
+        var manyEntries = OnboardEntry.Read(fileKeyboard.Flash[0x0000]);
+        const int MovedTo = 0x0C;
+        Check(manyEntries.All(entry => OnboardEntry.Fits(manyEntries.Where(other => other != entry), entry.File, entry.Length))
+            && manyRead.Macros.Keys.SequenceEqual(new[] { MovedTo }) && manyKeys[0x02].SequenceEqual(Hex("000C0000"))
+            && manyKeys[0x12].SequenceEqual(Hex("000C0022"))
+            && KeyBindings.Slots(KeyBindings.Records(manyRead.Data), 0x40)[0x12].SequenceEqual(Hex("000C0022")),
+            "a G515 macro file that would run into the next file moves, its keys' pointers with it");
+        Check(manyRead.Data.Length == 2 + 11 * 35 && manyRead.Macros[MovedTo].Length > 0xFF
             && KeyBindings.Slots(KeyBindings.Records(manyRead.Data), 0x40)[0x3D].SequenceEqual(Hex("80020004"))
             && G515KeyFiles.MacrosOf(manyRead, manyKeys).Count == 3,
             "G515 files over 255 bytes are written whole");
@@ -557,13 +617,13 @@ static class SelfTest
         fileKeyboard.RefusedWrites.Clear();
         var afterStop = G515KeyFiles.ReadBindings(fileKeyboard);
         Check(stoppedThrew && fileKeyboard.Flash[0x0000].SequenceEqual(directoryBefore) && afterStop.Data.SequenceEqual(manyRead.Data)
-            && afterStop.Macros[0x09].SequenceEqual(manyRead.Macros[0x09]),
+            && afterStop.Macros[MovedTo].SequenceEqual(manyRead.Macros[MovedTo]),
             "a G515 key save that stops before the directory leaves the files it lists as they were");
         G515KeyFiles.StoreKeys(fileKeyboard, stopped, stoppedWere);
         var retried = G515KeyFiles.ReadBindings(fileKeyboard);
-        int macrosEnd = manyRead.Macros[0x09].Length;
-        Check(stopped[0x14].SequenceEqual(new byte[] { 0x00, 0x09, (byte)(macrosEnd >> 8), (byte)macrosEnd })
-            && retried.Macros[0x09].Length == macrosEnd + Macros.NewBody(Macros.Taps(new[] { new byte[] { 0, 0x1D } })).Length
+        int macrosEnd = manyRead.Macros[MovedTo].Length;
+        Check(stopped[0x14].SequenceEqual(new byte[] { 0x00, MovedTo, (byte)(macrosEnd >> 8), (byte)macrosEnd })
+            && retried.Macros[MovedTo].Length == macrosEnd + Macros.NewBody(Macros.Taps(new[] { new byte[] { 0, 0x1D } })).Length
             && KeyBindings.Slots(KeyBindings.Records(retried.Data), 0x40)[0x01].SequenceEqual(Hex("800300E9")),
             "the save goes through again after one that stopped, its new macro placed once");
         // The first binding stopped between the profile and the directory: the profile links to an entry not listed and its CRC32 no

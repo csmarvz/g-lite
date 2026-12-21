@@ -659,7 +659,7 @@ static class Traces
     // The G515 RAPID TKL's Analog view (docs/G515-RAPID.md, "The Analog view"), on the keyboard of its 09:30 report: the view shows the
     // running profile's values and sends nothing until they change; changed, they're sent live (0x1B08 fn 2, tags 0 and 1 through
     // 0x8101's buffer and fn 9); FN+F3 drops them and shows P2's; saved into P2, then into P1 (its per-key file no longer named); an
-    // unsaved change sent again after a lighting save; nothing sent on FN+F5, nor after FN+F2.
+    // unsaved change sent again after a lighting save (P2's distance in a new file); nothing sent on FN+F5, nor after FN+F2.
     static string RapidAnalog()
     {
         var found = new FoundDevice
@@ -696,6 +696,13 @@ static class Traces
             script.Do("check P2", () =>
             {
                 if (!analogBytes(0x09).SequenceEqual(FakeHidpp.Hex("0801FFFF0104"))) throw new InvalidOperationException("P2 holds other bytes");
+            });
+            script.Slide("Distance", 3);
+            script.Press("Save to P2");
+            script.Do("check P2's distance in a new file", () =>
+            {
+                if (!analogBytes(0x09).SequenceEqual(FakeHidpp.Hex("0801FFFF0005")) || Analog.MostCommon(keyboard.Files[0x000D]) != 3)
+                    throw new InvalidOperationException("P2's distance isn't saved");
             });
             script.Do("forget what was sent", () => keyboard.LiveTags.Clear());
             script.Pick("Onboard profile", "P1");

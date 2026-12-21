@@ -4,7 +4,11 @@
 
 ### Changed
 
-- G515 RAPID TKL: the Analog view reported working on a real one, from @jmapagchema's test of 0.1.23-alpha.2 (#48). Simpler: it shows the running profile's actuation point and Rapid Trigger, sends a change live and Save writes it into that profile, without the Profile's or G-Lite's choice, the note, or a question before saving over per-key points. Rapid Trigger's distance is set live but can't be saved yet.
+- G515 RAPID TKL: the Analog view reported working on a real one, from @jmapagchema's test of 0.1.23-alpha.2 (#48). Simpler: it shows the running profile's actuation point and Rapid Trigger, sends a change live and Save writes it into that profile, without the Profile's or G-Lite's choice, the note, or a question before saving over per-key points. Rapid Trigger's distance is saved too, in a file of its own as G HUB does, not tried on a real one yet.
+
+### Fixed
+
+- G515: many key bindings (12 or more) or long macros could overwrite each other in the keyboard's memory when saved. Found by reading how G HUB places its files, not reported.
 
 ## [0.1.23-alpha.2] - 2026-12-20
 

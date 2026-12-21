@@ -55,6 +55,16 @@ class FakeHidpp : Hidpp
 
     public static void Controls(int fn, byte[] parameters, byte[] reply) { Controls(ControlList, fn, parameters, reply); }
 
+    // 0x8101's fn 7: a file covers a 128-byte sector and the next ones when longer, and any other file it runs into is lost.
+    public static void WriteFile(Dictionary<int, byte[]> files, int address, byte[] data)
+    {
+        Func<int, int> sectors = length => Math.Max(1, (length + 0x7F) / 0x80);
+        int end = address + sectors(data.Length);
+        foreach (int other in files.Keys.Where(key => key < 0x0100 && key != address && key < end && address < key + sectors(files[key].Length)).ToList())
+            files.Remove(other);
+        files[address] = data;
+    }
+
     // A G515 whose user files G HUB wrote with two key bindings (docs/G515.md): F2 types A, F6 Win + R. The directory lists the
     // profile (the factory one) and the bindings, file 0x0009, each with its CRC32.
     public static FakeHidpp WithKeyBindings()
@@ -165,7 +175,7 @@ class FakeHidpp : Hidpp
                 case 6: if ((parameters[0] & 1) != 0) mode = parameters[0] >> 1 & 1; reply[0] = (byte)mode; reply[2] = 1; break;
                 case 7:
                     if (RefusedWrites.Contains(readUInt16(0))) throw new TimeoutException("a write the test refuses");
-                    Flash[readUInt16(0)] = buffer.Take(readUInt16(2)).ToArray();
+                    WriteFile(Flash, readUInt16(0), buffer.Take(readUInt16(2)).ToArray());
                     break;
                 case 8:
                     if (!Flash.ContainsKey(readUInt16(0))) throw new HidppError(4, "HID++ error 0x04");
@@ -658,11 +668,12 @@ class FakeG915 : Hidpp
 
     public override void Dispose() { }
 
-    // fn 6 the state (onboard, the running entry), fn 8 and 0xC a file's bytes (error 4 past its end), fn 2 and 3 stage bytes, fn 7
+    // fn 0 the G515 RAPID's (128-byte sectors up to 7F), fn 6 the state (onboard, the running entry), fn 8 and 0xC a file's bytes (error 4 past its end), fn 2 and 3 stage bytes, fn 7
     // writes them to a file (never one of the factory's), fn 9 runs an entry its directory lists.
     void OnboardFile(int fn, byte[] parameters, byte[] reply)
     {
-        if (fn == 6) { reply[0] = State; reply[2] = (byte)RunningEntry; }
+        if (fn == 0) FakeHidpp.Hex("0102008005807F7F0714FFFFFF200307").CopyTo(reply, 0);
+        else if (fn == 6) { reply[0] = State; reply[2] = (byte)RunningEntry; }
         else if (fn == 8)
         {
             byte[] file;
@@ -679,7 +690,7 @@ class FakeG915 : Hidpp
             var written = fileBuffer.Take(parameters[2] << 8 | parameters[3]).ToArray();
             uint checksum = (uint)(parameters[4] << 24 | parameters[5] << 16 | parameters[6] << 8 | parameters[7]);
             if (checksum != G515Profile.Crc32(address == 0 ? written.Skip(4).ToArray() : written)) throw new HidppError(5, "HID++ error 0x05");
-            Files[address] = written;
+            FakeHidpp.WriteFile(Files, address, written);
         }
         else if (fn == 0xC) fileBuffer.Skip(parameters[0] << 8 | parameters[1]).Take(16).ToArray().CopyTo(reply, 0);
         else if (fn == 9 && parameters[0] == 0x1B && parameters[1] == 0x08) LiveTag(parameters);

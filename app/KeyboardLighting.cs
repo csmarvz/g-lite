@@ -58,6 +58,47 @@ class OnboardEntry
     public uint Checksum;
     public bool IsProfile { get { return Feature == 0x8101; } }
 
+    // A file's number is a sector of 128 bytes, and a longer file covers the next ones too; user files go from 08 (the directory has
+    // the first eight) to 7F (docs/research/keyboards.md, "0x8101's storage").
+    public const int SectorLength = 0x80, FirstFile = 0x08, LastFile = 0x7F;
+
+    static int Sectors(int length) { return Math.Max(1, (length + SectorLength - 1) / SectorLength); }
+
+    // Whether length bytes at file run into none of the entries' files.
+    public static bool Fits(IEnumerable<OnboardEntry> entries, int file, int length)
+    {
+        int end = file + Sectors(length);
+        return end <= LastFile + 1 && entries.All(entry => end <= entry.File || entry.File + Sectors(entry.Length) <= file);
+    }
+
+    // The lowest file from first with room for length bytes, as G HUB picks them.
+    public static int FreeFile(ICollection<OnboardEntry> entries, int first, int length)
+    {
+        int file = Enumerable.Range(first, LastFile + 1 - first).FirstOrDefault(candidate => Fits(entries, candidate, length));
+        if (file == 0) throw new RefusedException("Not enough room left in the keyboard's memory");
+        return file;
+    }
+
+    // An entry's ten bytes; flags: 40 or 00, above the length.
+    public static byte[] Build(int number, int feature, int flags, int file, byte[] data)
+    {
+        var entry = new byte[]
+        {
+            (byte)number, (byte)(feature >> 8), (byte)feature, (byte)(flags | data.Length >> 8), (byte)data.Length, 0, 0, 0, 0, (byte)file
+        };
+        G515Profile.Put32(entry, 5, G515Profile.Crc32(data));
+        return entry;
+    }
+
+    // The directory with the entry added after its last one, before its FF; its CRC32 left to the caller.
+    public static byte[] Added(byte[] directory, byte[] entry)
+    {
+        int end = 5 + 10 * directory[4];
+        var changed = directory.Take(end).Concat(entry).Concat(directory.Skip(end)).ToArray();
+        changed[4]++;
+        return changed;
+    }
+
     public static List<OnboardEntry> Read(byte[] directory)
     {
         var entries = new List<OnboardEntry>();
@@ -69,7 +110,7 @@ class OnboardEntry
             entries.Add(new OnboardEntry
             {
                 At = at, Number = directory[at], Feature = directory[at + 1] << 8 | directory[at + 2],
-                Length = (directory[at + 3] & 0x0F) << 8 | directory[at + 4],
+                Length = (directory[at + 3] & 0x3F) << 8 | directory[at + 4],
                 Checksum = (uint)(directory[at + 5] << 24 | directory[at + 6] << 16 | directory[at + 7] << 8 | directory[at + 8]),
                 File = directory[at + 9]
             });
@@ -641,10 +682,11 @@ static class G515Profile
     }
 
     // Writes the profile into the running entry's file, then the directory with only that entry's CRC32 and its own changed, then
-    // runs it: the other files (profiles, analog settings) aren't touched.
-    public static void StoreRunning(Hidpp hidpp, RunningProfile running, byte[] profile)
+    // runs it: the other files (profiles, analog settings) aren't touched. newDirectory: the directory with another entry changed too
+    // (Analog.WithRapidFile), the running one where it was.
+    public static void StoreRunning(Hidpp hidpp, RunningProfile running, byte[] profile, byte[] newDirectory = null)
     {
-        var directory = WithChecksum(running.Directory, running.Entry, profile);
+        var directory = WithChecksum(newDirectory ?? running.Directory, running.Entry, profile);
         if (!profile.SequenceEqual(running.Profile)) SaveFile(hidpp, running.Entry.File, profile, Crc32(profile));
         if (!directory.SequenceEqual(running.Directory)) SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(4).ToArray()));
         Select(hidpp, running.Entry.Number, running.Entry.Length, Crc32(profile));

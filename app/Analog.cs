@@ -42,13 +42,14 @@ class AnalogSettings
 class AnalogProfile
 {
     public int Entry, Actuation, Distance;
-    public bool RapidTrigger, PerKey, RapidFile;
+    public bool RapidTrigger, PerKey;
     public byte[] Profile;
 }
 
 // The G515 RAPID TKL's analog switches (docs/G515-RAPID.md, "The Analog view"), from RigDeck's notes on the PRO X TKL RAPID and
 // OpenLogi's G512 X 75 adapter (docs/research/keyboards.md): live through 0x1B08 fn 2 (Rapid Trigger's switch) and 0x8101's buffer
-// (tag 0 the actuation points, tag 1 Rapid Trigger's distances), saved into the running profile's bytes 0x5B to 0x60. Reported working on one (#48).
+// (tag 0 the actuation points, tag 1 Rapid Trigger's distances), saved into the running profile's bytes 0x5B to 0x60, the distance in
+// a 0x1B08 file they name, as G HUB does. Reported working on one (#48), the distance's save not tried yet.
 static class Analog
 {
     public const int ActuationAt = 0x5B, RapidTriggerAt = 0x5C, PerKeyAt = 0x5D, RapidFileAt = 0x5F;
@@ -123,7 +124,7 @@ static class Analog
         var read = new AnalogProfile
         {
             Entry = running.Entry.Number, Profile = profile, Actuation = profile[ActuationAt], RapidTrigger = profile[RapidTriggerAt] != 0,
-            PerKey = perKey != None, RapidFile = rapidFile != None, Distance = 4
+            PerKey = perKey != None, Distance = 4
         };
         int value = MostCommon(ReadNamed(hidpp, running.Directory, perKey));
         if (value > 0) read.Actuation = value;
@@ -178,6 +179,71 @@ static class Analog
         return built;
     }
 
+    // The user directory's 0x1B08 entry a profile names for its distance; null with none, or the factory's.
+    public static OnboardEntry RapidEntry(byte[] userDirectory, byte[] profile)
+    {
+        int named = Named(profile, RapidFileAt);
+        return named >> 8 != 0 ? null : OnboardEntry.Read(userDirectory).FirstOrDefault(entry => entry.Number == named && entry.Feature == 0x1B08);
+    }
+
+    // What a save writes: the profile (Build) and the directory. A distance the profile's file doesn't hold is written to a new file
+    // here, on the factory file's keys: nothing names it until the profile and the directory are written (G515Profile.StoreRunning).
+    public static byte[] Prepare(Hidpp hidpp, G515Profile.RunningProfile running, AnalogSettings settings, out byte[] directory)
+    {
+        directory = running.Directory;
+        var profile = Build(running.Profile, settings);
+        if (!settings.RapidTrigger || settings.Distance == Read(hidpp, running).Distance) return profile;
+        var factory = ReadNamed(hidpp, running.Directory, FactoryRapidFile);
+        if (MostCommon(factory) == 0) throw new RefusedException("The keyboard's own Rapid Trigger file didn't read, not saving the distance");
+        var keys = Enumerable.Range(0, (factory.Length - 2) / 2).Select(i => (int)factory[2 + 2 * i]).ToList();
+        return WithRapidFile(hidpp, running, profile, Tag(keys, settings.Distance), out directory);
+    }
+
+    // The same for a backup's profile: the distance file it names is written again when the directory no longer lists it.
+    public static byte[] PrepareRestore(Hidpp hidpp, G515Profile.RunningProfile running, byte[] backup, Dictionary<string, byte[]> data,
+        out byte[] directory)
+    {
+        directory = running.Directory;
+        var held = RapidEntry(data["0000"], backup);
+        if (held == null) return backup;
+        var listed = RapidEntry(running.Directory, backup);
+        if (listed != null && listed.Checksum == held.Checksum) return backup;
+        byte[] file;
+        if (!data.TryGetValue(held.File.ToString("X4"), out file) || G515Profile.Crc32(file) != held.Checksum)
+            throw new RefusedException("This backup doesn't hold its Rapid Trigger distance, which the keyboard no longer has");
+        return WithRapidFile(hidpp, running, backup, file, out directory);
+    }
+
+    // The profile naming a new file of distances, written to free room, and the directory listing it: in place of the entry the running
+    // profile names, unless another profile names that one too (P3 can name G HUB's), else added. A new number, as G HUB does.
+    static byte[] WithRapidFile(Hidpp hidpp, G515Profile.RunningProfile running, byte[] profile, byte[] data, out byte[] directory)
+    {
+        var storage = hidpp.Call(hidpp.FeatureIndex(0x8101), 0);
+        if ((storage[2] << 8 | storage[3]) != OnboardEntry.SectorLength || storage[7] != OnboardEntry.LastFile)
+            throw new RefusedException("The keyboard's memory isn't laid out the way G-Lite expects, not saving the distance");
+        var entries = OnboardEntry.Read(running.Directory);
+        var replaced = RapidEntry(running.Directory, running.Profile);
+        if (replaced != null && entries.Where(entry => entry.IsProfile && entry.Number != running.Entry.Number).Any(entry =>
+        {
+            var other = G515Profile.ReadFile(hidpp, entry.File, entry.Length);
+            return other == null || other.Length < RapidFileAt + 2 || Named(other, RapidFileAt) == replaced.Number;
+        })) replaced = null;
+        int number = Enumerable.Range(1, 0x7F).First(candidate => entries.All(entry => entry.Number != candidate));
+        int file = OnboardEntry.FreeFile(entries, OnboardEntry.FirstFile, data.Length);
+        var added = OnboardEntry.Build(number, 0x1B08, 0x40, file, data);
+        if (replaced == null) directory = OnboardEntry.Added(running.Directory, added);
+        else
+        {
+            directory = (byte[])running.Directory.Clone();
+            added.CopyTo(directory, replaced.At);
+        }
+        G515Profile.SaveFile(hidpp, file, data, G515Profile.Crc32(data));
+        var linked = (byte[])profile.Clone();
+        linked[RapidFileAt] = 0x00;
+        linked[RapidFileAt + 1] = (byte)number;
+        return linked;
+    }
+
     public static string Millimetres(int tenths) { return (tenths / 10.0).ToString("0.0", CultureInfo.InvariantCulture) + " mm"; }
 }
 
@@ -221,8 +287,7 @@ sealed class AnalogSection
         rapid = Rows.Toggle(box, y, "Rapid Trigger");
         rapid.Changed += () => Change(copy => copy.RapidTrigger = rapid.Checked, false);
         y += Ui.RowHeight;
-        // A save points the profile at a distance file G-Lite doesn't write yet: its own, else the factory's 0.4 mm.
-        distanceRow = Rows.Row(box, y, "Distance", "Cannot be saved yet");
+        distanceRow = Rows.Row(box, y, "Distance", "");
         distance = Rows.Slider(box, y, "Distance", out distanceValue);
         distance.Changed += (s, e) => Change(copy => copy.Distance = distance.Value, distance.Dragging);
         distance.Released += (s, e) => Change(copy => { }, false);

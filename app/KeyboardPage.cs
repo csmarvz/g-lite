@@ -1178,9 +1178,9 @@ class KeyboardPage : DevicePage
         SendAnalogAgain(hidpp);
     }
 
-    void StoreRunningProfile(Hidpp hidpp, G515Profile.RunningProfile running, byte[] profile)
+    void StoreRunningProfile(Hidpp hidpp, G515Profile.RunningProfile running, byte[] profile, byte[] directory = null)
     {
-        G515Profile.StoreRunning(hidpp, running, profile);
+        G515Profile.StoreRunning(hidpp, running, profile, directory);
         claimed = false;
         SendAnalogAgain(hidpp);
     }
@@ -2278,6 +2278,20 @@ class KeyboardPage : DevicePage
         var newOwners = keys != null && macroList != null ? macroList.NewOwners(keys) : new Dictionary<int, int>();
         var placedBodies = new Dictionary<int, byte[]>();
         if (keys != null) for (int i = 0; i < keys.Length; i++) if (Macros.IsNew(keys[i])) placedBodies[i] = Macros.NewBody(keys[i]);
+        // The keyboard's macros too: a save can move their file (G515KeyFiles.StoreKeys).
+        var keysAtStart = Bindings.Copy(keys);
+        if (keys != null)
+        {
+            var entries = macroList == null ? new List<MacroList.Entry>() : macroList.Entries();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var body = Macros.IsMacro(keys[i]) ? MacroBody(keys[i]) : null;
+                if (body == null) continue;
+                placedBodies[i] = body;
+                var owner = macroList == null ? null : macroList.Owner(entries, keys[i], body);
+                if (owner != null) newOwners[i] = owner.Number;
+            }
+        }
         int keyEditsAtStart = keyEdits;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
@@ -2309,6 +2323,10 @@ class KeyboardPage : DevicePage
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);
+            // Changed again meanwhile: the other keys still take the places their macros got.
+            else if (keys != null && keyActions != null)
+                for (int i = 0; i < Math.Min(keys.Length, keyActions.Length); i++)
+                    if (keyActions[i].SequenceEqual(keysAtStart[i])) keyActions[i] = (byte[])keys[i].Clone();
             RefreshControls();
             ShowStatus("Saved to the keyboard");
             if (keys != null) ReadKeyBindings();
@@ -2397,7 +2415,7 @@ class KeyboardPage : DevicePage
         {
             LeaveHostModeToSave(hidpp);
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength);
-            BackUpRunning(runningProfile);
+            BackUpRunning(hidpp, runningProfile);
             var built = kind.NoIdleTimes ? G515Profile.BuildRapid(runningProfile.Profile, lighting)
                 : G515Profile.BuildKeepingNever(runningProfile.Profile, lighting);
             StoreRunningProfile(hidpp, runningProfile, built);
@@ -2413,41 +2431,31 @@ class KeyboardPage : DevicePage
         });
     }
 
-    // The view's changed values would change the running profile (Analog.Build): Save in the Analog view saves them, and only them.
+    // The view's values differ from the running profile's: Save in the Analog view saves them, and only them.
     bool AnalogSavable
     {
         get
         {
             return analog != null && analog.Settings.Edited && analogProfile != null && runningFile == analogProfile.Entry
-                && analog.Settings.Entry == analogProfile.Entry && !takenOver
-                && !Analog.Build(analogProfile.Profile, analog.Settings).SequenceEqual(analogProfile.Profile);
+                && analog.Settings.Entry == analogProfile.Entry && !takenOver;
         }
     }
 
     string AnalogStatus()
     {
-        var settings = analog.Settings;
         string name = profileFiles.Count > 1 && profileFiles.Any(entry => entry.Number == runningFile) ? FileName(runningFile) : "the keyboard";
         if (runningFile == Analog.Customizable) return "FN+F5 runs, with its own analog settings";
         if (analogProfile == null) return "";
-        if (AnalogSavable) return "Set live, not saved to " + name;
-        return "Saved in " + name + (DistanceLiveOnly(settings, analogProfile) ? ", the distance live only" : "");
-    }
-
-    // A save never writes the file 0x5F names: Rapid Trigger's distance in the profile is that file's, or the factory's 0.4 mm that a
-    // save points it at.
-    static bool DistanceLiveOnly(AnalogSettings settings, AnalogProfile profile)
-    {
-        return settings.RapidTrigger && settings.Distance != (profile.RapidFile ? profile.Distance : 4);
+        return (AnalogSavable ? "Set live, not saved to " : "Saved in ") + name;
     }
 
     // As SaveRunning, with only the analog bytes changed (Analog.Build: a per-key file the profile names, G HUB's, is no longer named,
-    // after the backup); FN+F5's profile, in no directory, is refused by ReadRunning.
+    // after the backup) and a changed distance in a new file (Analog.Prepare); FN+F5's profile, in no directory, is refused by
+    // ReadRunning.
     void SaveAnalog()
     {
         var settings = analog.Settings.Within(analogTop);
-        var profile = analogProfile;
-        if (profile == null) return;
+        if (analogProfile == null) return;
         int expected = runningFile;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
@@ -2455,12 +2463,13 @@ class KeyboardPage : DevicePage
         RunOnDevice(hidpp =>
         {
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength);
-            BackUpRunning(runningProfile);
-            StoreRunningProfile(hidpp, runningProfile, Analog.Build(runningProfile.Profile, settings));
+            BackUpRunning(hidpp, runningProfile);
+            byte[] directory;
+            var built = Analog.Prepare(hidpp, runningProfile, settings, out directory);
+            StoreRunningProfile(hidpp, runningProfile, built, directory);
         }, () =>
         {
-            Note = "Saved to " + (profileFiles.Count > 1 ? FileName(expected) : "the keyboard")
-                + (DistanceLiveOnly(settings, profile) ? ", the distance live only" : "");
+            Note = "Saved to " + (profileFiles.Count > 1 ? FileName(expected) : "the keyboard");
             Load();
         }, message =>
         {
@@ -2486,23 +2495,26 @@ class KeyboardPage : DevicePage
         catch (TimeoutException) { }
     }
 
-    // Before a save into the running profile: the directory and the profile, which the save changes both.
-    void BackUpRunning(G515Profile.RunningProfile running)
+    // Before a save into the running profile: the directory and the profile, which the save changes both, and on the analog keyboards
+    // the file of Rapid Trigger's distance the profile names, whose entry a later save can replace.
+    void BackUpRunning(Hidpp hidpp, G515Profile.RunningProfile running)
     {
-        Backups.Save(ProfileBackups, new Dictionary<string, byte[]>
+        var data = new Dictionary<string, byte[]>
         {
             { "0000", running.Directory }, { running.Entry.File.ToString("X4"), running.Profile }
-        }, DeviceLabel);
+        };
+        var rapid = analog == null ? null : Analog.RapidEntry(running.Directory, running.Profile);
+        var rapidFile = rapid == null ? null : G515Profile.ReadFile(hidpp, rapid.File, rapid.Length);
+        if (rapidFile != null) data[rapid.File.ToString("X4")] = rapidFile;
+        Backups.Save(ProfileBackups, data, DeviceLabel);
     }
 
-    // A backup of a SaveRunning: the directory and the profile file it held.
+    // The profile file a backup of BackUpRunning holds: the one its directory lists as a profile; -1 when damaged.
     int BackupFile(Backups.Entry entry)
     {
-        int file;
-        var other = entry.Data.Keys.FirstOrDefault(key => key != "0000");
-        return entry.Data.Count == 2 && entry.Get("0000") != null && other != null
-            && int.TryParse(other, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out file) && file > 0 && file < 0x100
-            && entry.Data[other].Length == kind.RunningLength ? file : -1;
+        var profiles = OnboardEntry.Read(entry.Get("0000")).Where(listed => listed.IsProfile && listed.File > 0
+            && entry.Get(listed.File.ToString("X4")) != null).ToList();
+        return profiles.Count == 1 && entry.Get(profiles[0].File.ToString("X4")).Length == kind.RunningLength ? profiles[0].File : -1;
     }
 
     void ShowRunningBackups()
@@ -2543,7 +2555,9 @@ class KeyboardPage : DevicePage
             if (runningProfile.Entry.File != file)
                 throw new RefusedException("The keyboard runs another profile than the one in this backup");
             // Restoring a backup takes none: each restore would add one, and push older ones out.
-            StoreRunningProfile(hidpp, runningProfile, backup);
+            byte[] directory = null;
+            var restored = analog == null ? backup : Analog.PrepareRestore(hidpp, runningProfile, backup, entry.Data, out directory);
+            StoreRunningProfile(hidpp, runningProfile, restored, directory);
             SetIdleTimes(hidpp, backup);
         }, () =>
         {
