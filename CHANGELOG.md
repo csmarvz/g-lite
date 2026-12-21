@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- G515 RAPID TKL: the Analog view reported working on a real one, from @jmapagchema's test of 0.1.23-alpha.2 (#48).
+
 ## [0.1.23-alpha.2] - 2026-12-20
 
 A pre-release for testing, not offered by the update check.
