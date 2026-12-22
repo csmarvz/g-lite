@@ -58,6 +58,47 @@ class OnboardEntry
     public uint Checksum;
     public bool IsProfile { get { return Feature == 0x8101; } }
 
+    // A file's number is a sector of 128 bytes, and a longer file covers the next ones too; user files go from 08 (the directory has
+    // the first eight) to 7F (docs/research/keyboards.md, "0x8101's storage").
+    public const int SectorLength = 0x80, FirstFile = 0x08, LastFile = 0x7F;
+
+    static int Sectors(int length) { return Math.Max(1, (length + SectorLength - 1) / SectorLength); }
+
+    // Whether length bytes at file run into none of the entries' files.
+    public static bool Fits(IEnumerable<OnboardEntry> entries, int file, int length)
+    {
+        int end = file + Sectors(length);
+        return end <= LastFile + 1 && entries.All(entry => end <= entry.File || entry.File + Sectors(entry.Length) <= file);
+    }
+
+    // The lowest file from first with room for length bytes, as G HUB picks them.
+    public static int FreeFile(ICollection<OnboardEntry> entries, int first, int length)
+    {
+        int file = Enumerable.Range(first, LastFile + 1 - first).FirstOrDefault(candidate => Fits(entries, candidate, length));
+        if (file == 0) throw new RefusedException("Not enough room left in the keyboard's memory");
+        return file;
+    }
+
+    // An entry's ten bytes; flags: 40 or 00, above the length.
+    public static byte[] Build(int number, int feature, int flags, int file, byte[] data)
+    {
+        var entry = new byte[]
+        {
+            (byte)number, (byte)(feature >> 8), (byte)feature, (byte)(flags | data.Length >> 8), (byte)data.Length, 0, 0, 0, 0, (byte)file
+        };
+        G515Profile.Put32(entry, 5, G515Profile.Crc32(data));
+        return entry;
+    }
+
+    // The directory with the entry added after its last one, before its FF; its CRC32 left to the caller.
+    public static byte[] Added(byte[] directory, byte[] entry)
+    {
+        int end = 5 + 10 * directory[4];
+        var changed = directory.Take(end).Concat(entry).Concat(directory.Skip(end)).ToArray();
+        changed[4]++;
+        return changed;
+    }
+
     public static List<OnboardEntry> Read(byte[] directory)
     {
         var entries = new List<OnboardEntry>();
@@ -69,7 +110,7 @@ class OnboardEntry
             entries.Add(new OnboardEntry
             {
                 At = at, Number = directory[at], Feature = directory[at + 1] << 8 | directory[at + 2],
-                Length = (directory[at + 3] & 0x0F) << 8 | directory[at + 4],
+                Length = (directory[at + 3] & 0x3F) << 8 | directory[at + 4],
                 Checksum = (uint)(directory[at + 5] << 24 | directory[at + 6] << 16 | directory[at + 7] << 8 | directory[at + 8]),
                 File = directory[at + 9]
             });
@@ -335,12 +376,20 @@ static class G515Profile
     {
         if (address >= FactoryDirFile) throw new InvalidOperationException("refusing to write factory storage");
         byte feature = hidpp.FeatureIndex(0x8101);
-        hidpp.Call(feature, 2, (byte)(data.Length >> 8), (byte)data.Length);
-        for (int offset = 0; offset < data.Length; offset += 16) hidpp.Call(feature, 3, data.Skip(offset).Take(16).ToArray());
-        if (!ReadBuffer(hidpp, data.Length).SequenceEqual(data)) throw new IOException("Staging buffer mismatch, nothing written");
+        Stage(hidpp, data);
         var crc = new byte[4]; Put32(crc, 0, checksum);
         hidpp.Call(feature, 7, (byte)(address >> 8), (byte)address, (byte)(data.Length >> 8), (byte)data.Length, crc[0], crc[1], crc[2], crc[3]);
         if (!data.SequenceEqual(ReadFile(hidpp, address, data.Length) ?? new byte[0])) throw new IOException("Flash readback mismatch");
+    }
+
+    // The bytes into the keyboard's buffer (fn 2 the length, fn 3 16 bytes at a time), read back with fn 0xC: what fn 7 then writes to
+    // a file, or fn 9 sets live (Analog.SendTag).
+    public static void Stage(Hidpp hidpp, byte[] data)
+    {
+        byte feature = hidpp.FeatureIndex(0x8101);
+        hidpp.Call(feature, 2, (byte)(data.Length >> 8), (byte)data.Length);
+        for (int offset = 0; offset < data.Length; offset += 16) hidpp.Call(feature, 3, data.Skip(offset).Take(16).ToArray());
+        if (!ReadBuffer(hidpp, data.Length).SequenceEqual(data)) throw new IOException("Staging buffer mismatch, nothing written");
     }
 
     public class Files { public byte[] FactoryProfile, FactoryDir, UserProfile, UserDir; }
@@ -598,8 +647,8 @@ static class G515Profile
     // The profile the keyboard runs, read and checked before anything is written: the directory's CRC32, the entry (a profile of
     // length bytes, in user storage, its file listed once), the profile's CRC32 against the entry's. expected is the entry the
     // screen shows (0 when none): a keyboard that switched since is refused, and one whose state names none only with one profile.
-    // repairWith: a backup's profile that may replace one that doesn't match its entry, when it matches the entry itself (a save
-    // that stopped after writing the profile, before the directory).
+    // repairWith: a backup's profile about to replace this one whole, which then needn't match its entry, nor read (a save or a
+    // restore that stopped while writing the profile, or before the directory).
     public static RunningProfile ReadRunning(Hidpp hidpp, int expected, int length, byte[] repairWith = null)
     {
         int now = KeyboardCalls.RunningFile(hidpp);
@@ -617,26 +666,30 @@ static class G515Profile
             || entries.Count(entry => entry.File == running.File) != 1)
             throw new RefusedException("The keyboard's profile isn't laid out the way G-Lite expects, not touching it");
         var profile = ReadFile(hidpp, running.File, running.Length);
-        bool repairing = repairWith != null && Crc32(repairWith) == running.Checksum;
-        if (profile == null || (Crc32(profile) != running.Checksum && !repairing))
+        if (repairWith == null && (profile == null || Crc32(profile) != running.Checksum))
             throw new RefusedException("The keyboard's profile doesn't match its list, so a save may have stopped halfway."
                 + " Restore the last backup from Backups.");
-        return new RunningProfile { Entry = running, Directory = directory, Profile = profile };
+        return new RunningProfile { Entry = running, Directory = directory, Profile = profile ?? new byte[length] };
     }
 
-    // The idle and sleep times stay as read: the keyboard has none to set.
+    // The idle and sleep times stay as read: the keyboard has none to set. The PRO X TKL RAPID's light records are taken to be where
+    // the G515 RAPID's are, which no report shows yet, so a profile that can't hold them there is refused (the effect ids seen end
+    // at 0x19).
     public static byte[] BuildRapid(byte[] profile, Lighting lighting)
     {
+        if (profile[RecordChoiceAt] > 3 || Enumerable.Range(0, 4).Any(i => profile[RecordsAt + i * RecordLength] > 0x19))
+            throw new RefusedException("The keyboard's profile doesn't hold its lighting where G-Lite expects it, not touching it");
         var built = BuildProfile(profile, lighting);
         Array.Copy(profile, IdleAt, built, IdleAt, 4);
         return built;
     }
 
     // Writes the profile into the running entry's file, then the directory with only that entry's CRC32 and its own changed, then
-    // runs it: the other files (profiles, analog settings) aren't touched.
-    public static void StoreRunning(Hidpp hidpp, RunningProfile running, byte[] profile)
+    // runs it: the other files (profiles, analog settings) aren't touched. newDirectory: the directory with another entry changed too
+    // (Analog.WithRapidFile), the running one where it was.
+    public static void StoreRunning(Hidpp hidpp, RunningProfile running, byte[] profile, byte[] newDirectory = null)
     {
-        var directory = WithChecksum(running.Directory, running.Entry, profile);
+        var directory = WithChecksum(newDirectory ?? running.Directory, running.Entry, profile);
         if (!profile.SequenceEqual(running.Profile)) SaveFile(hidpp, running.Entry.File, profile, Crc32(profile));
         if (!directory.SequenceEqual(running.Directory)) SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(4).ToArray()));
         Select(hidpp, running.Entry.Number, running.Entry.Length, Crc32(profile));

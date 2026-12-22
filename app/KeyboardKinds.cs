@@ -12,12 +12,15 @@ class KeyboardKinds
     public bool NoIdleTimes;
     // Live lighting, saved into the 0x8101 profile the keyboard runs (G515Profile.ReadRunning), whose profiles are RunningLength
     // bytes: the G515 RAPID TKL, the G515's layout with its analog settings after it (docs/G515-RAPID.md), wired, with no idle times;
-    // and the G915 X, the G515's layout itself, with its idle times (docs/G915X.md). Not the PRO X TKL RAPID: its profiles are as
-    // long as the G515 RAPID's, but no report shows their layout.
+    // the PRO X TKL RAPID, whose profiles have the same length and analog bytes (its light records unseen, no report yet); and the
+    // G915 X, the G515's layout itself, with its idle times (docs/G915X.md).
     public bool SavesRunningProfile;
     public int RunningLength;
     // The lighting taken with 0x8071 alone, never 0x8101 host mode: the RAPID keyboards (KeyboardPage.HostMode).
     public bool NoHostMode;
+    // The Analog view, with 0x1B08 and 0x8101: the actuation point and Rapid Trigger (Analog), live and saved into the running profile
+    // on the RAPID keyboards (docs/G515-RAPID.md), live only and kept by G-Lite on the G512 X (docs/G512X.md).
+    public bool AnalogSwitches;
     // The G815 runs a profile written again only after leaving onboard mode and coming back (G915Lighting.Store).
     public bool ReloadThroughHostMode;
     // The brightness levels 0x8040 keeps; any other value drops to the one below (the G815, tried on a real keyboard). Null for any.
@@ -79,13 +82,15 @@ class KeyboardKinds
         // G515 RAPID TKL's keys are the G515's (wentyss/signalrgb-logitech-g515-rapid-tkl maps its 87 keys to the same ids).
         bool known = file.StartsWith("g915-x");
         string upper = found.Name.ToUpper();
-        bool rapid = upper.Contains("G515") && upper.Contains("RAPID") && found.Has(0x8101);
+        // Not the PRO X2 RAPID, which has 0x8102 instead.
+        bool rapid = upper.Contains("RAPID") && found.Has(0x8101);
         // The G915 X's save is the RAPID's with the G515's profile length: untried on a real one.
         bool g915x = known && found.Has(0x8101);
         return new KeyboardKinds
         {
             Keys = keys, Prefix = "profile." + found.SettingsKey + ".", Guessed = !known && !rapid,
             SavesRunningProfile = rapid || g915x, NoIdleTimes = rapid, NoHostMode = rapid,
+            AnalogSwitches = rapid || upper.Contains("G512 X"),
             RunningLength = rapid ? G515Profile.RapidLength : G515Profile.G515Length,
             GameMode = known ? GameModeSupport.Experimental : GameModeSupport.None
         };
@@ -121,7 +126,7 @@ class KeyboardKinds
         G512X = new KeyboardKinds
         {
             Keys = KeyLayout.Load("g512-x-75.json"), Prefix = "profile.g512x.", Bar = Enumerable.Range(0xA0, 33).ToArray(),
-            GameMode = GameModeSupport.Experimental
+            GameMode = GameModeSupport.Experimental, AnalogSwitches = true
         };
 }
 

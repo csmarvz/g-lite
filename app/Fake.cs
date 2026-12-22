@@ -55,6 +55,16 @@ class FakeHidpp : Hidpp
 
     public static void Controls(int fn, byte[] parameters, byte[] reply) { Controls(ControlList, fn, parameters, reply); }
 
+    // 0x8101's fn 7: a file covers a 128-byte sector and the next ones when longer, and any other file it runs into is lost.
+    public static void WriteFile(Dictionary<int, byte[]> files, int address, byte[] data)
+    {
+        Func<int, int> sectors = length => Math.Max(1, (length + 0x7F) / 0x80);
+        int end = address + sectors(data.Length);
+        foreach (int other in files.Keys.Where(key => key < 0x0100 && key != address && key < end && address < key + sectors(files[key].Length)).ToList())
+            files.Remove(other);
+        files[address] = data;
+    }
+
     // A G515 whose user files G HUB wrote with two key bindings (docs/G515.md): F2 types A, F6 Win + R. The directory lists the
     // profile (the factory one) and the bindings, file 0x0009, each with its CRC32.
     public static FakeHidpp WithKeyBindings()
@@ -165,7 +175,7 @@ class FakeHidpp : Hidpp
                 case 6: if ((parameters[0] & 1) != 0) mode = parameters[0] >> 1 & 1; reply[0] = (byte)mode; reply[2] = 1; break;
                 case 7:
                     if (RefusedWrites.Contains(readUInt16(0))) throw new TimeoutException("a write the test refuses");
-                    Flash[readUInt16(0)] = buffer.Take(readUInt16(2)).ToArray();
+                    WriteFile(Flash, readUInt16(0), buffer.Take(readUInt16(2)).ToArray());
                     break;
                 case 8:
                     if (!Flash.ContainsKey(readUInt16(0))) throw new HidppError(4, "HID++ error 0x04");
@@ -517,6 +527,14 @@ class FakeG915 : Hidpp
     // 0x8101's files on a keyboard that has them, by address, and the directory entry that runs (fn 6 `00`, fn 9); null without.
     public Dictionary<int, byte[]> Files;
     public int RunningEntry = 1;
+    // fn 6's first byte: 03 on the G515 RAPID TKL's report.
+    public byte State = 1;
+    // 0x1B08's live tags by number, as fn 9 `1B 08 <tag> 02 …` set them from the buffer or `1B 08 <tag> <directory> <entry> …` from a
+    // listed file, and its fn 2 (Rapid Trigger's switch); a profile run drops the tags, as RigDeck saw.
+    public readonly Dictionary<int, byte[]> LiveTags = new Dictionary<int, byte[]>();
+    public bool RapidTrigger;
+    // 0x1B08 fn 0: the G515 RAPID's report's (2.5 mm the top).
+    public byte[] AnalogInfo = FakeHidpp.Hex("01058019");
     List<byte> fileBuffer = new List<byte>();
 
     // The real keyboard's directory lists profiles 1 to 3 (docs/G815-G915.md). Profiles 2 and 3 are copies of 1 with static red and blue keys.
@@ -582,6 +600,35 @@ class FakeG915 : Hidpp
         return keyboard;
     }
 
+    // The G515 RAPID TKL of docs/reports/g515rapidtkl-c363-20261219-0930.txt (#48), every file byte for byte as its report read them
+    // (copied from the report, not retyped): P1 (G HUB's, per-key actuation file 0F), P2 and P3, the Rapid Trigger file 0B, the factory
+    // directory and files, its 0x1B10 control list and its state, P1 running. 0x1B08 takes live tags through 0x8101 fn 9 (LiveTags,
+    // RapidTrigger); for the demo and the Analog view's trace.
+    public static FakeG915 RapidTklReport()
+    {
+        var keyboard = G512X();
+        keyboard.Index[0x1B08] = 15;
+        keyboard.State = 3;
+        keyboard.Layout = 0x0F;
+        keyboard.Brightness = 20;
+        keyboard.ControlList = FakeHidpp.Hex("014C00F600EF00F000F100F200F300F400F5014D014E014F0150010B0143014401450146014701480149014A014B0142015801530156010C01320138012601330127012501340122010D010E013B013901240135013A0136012A0130012D012C012B0129012801370123012F012E01600131015A015B011E0155015D015C015F015E0115010F018C018B0161018D0034004F0114004C004E004D011A0118011601170119011B015100EB015200EC0185018400E400E500E600E70000000000000000000000000000017E0169016A017C0180017F017D000000000000018601870000000000000000000000000000000000000000000000000000000000000000");
+        keyboard.Files = new Dictionary<int, byte[]>
+        {
+            { 0x0000, FakeHidpp.Hex("5632ADA405018101406D02E9395908028101406DB45B723B09038101406D483140D20A041B0840BE89C47AA00B061B0800CED08373580FFF") },
+            { 0x0008, FakeHidpp.Hex("0001FFFFFFFF00500052004F00460049004C0045005F004E0041004D0000000000000000000000000001FFFFFF020000000000000000000000000000000000017F7F7F02000000000000000000000000000000080100000000000014000006FFFFFFFFFFFFFFFFFFFFFFFFFFFF") },
+            { 0x0009, FakeHidpp.Hex("0201FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF010000FF00000000000000010000FF000000000000000100008000000000000000010000800000000000000000000000000000000008010000000000000A00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF") },
+            { 0x000A, FakeHidpp.Hex("0301FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF01FF00D70000000000000001FF00D7000000000000000180006B000000000000000180006B0000000000000000000000000000000008010000000000000F01FFFF0004FFFFFFFFFFFFFFFFFFFFFFFF") },
+            { 0x000B, FakeHidpp.Hex("005E00040104020403040404050406040704080409040A040B040C040D040E040F0410041104120413041404150416041704180419041A041B041C041D041E041F0420042104220423042404250426042704280429042A042B042C042D042E042F0430043104320433043404350436043704380439043A043B043C043D043E043F0440044104420443044404450446044704480449044A044B044C044D044E044F0450045104520453045404550456046404650466046704680469046A04") },
+            { 0x000F, FakeHidpp.Hex("0066000D010D020D030D040D050D060D070D080D090D0A0D0B0D0C0D0D0D0E0D0F0D100D110D120D130D140D150D160D170D180D190D1A0D1B0D1C0D1D0D1E0D1F0D200D210D220D230D240D250D260D270D280D290D2A0D2B0D2C0D2D0D2E0D2F0D300D310D320D330D340D350D360D370D380D390D3A0D3B0F3C0D3D0D3E0D3F0D400D410D420D430D440D450D460D470D480D490D4A0D4B0D4C0D4D0D4E0D4F0D500D510D520D530D540D550D560D570F580F590F5A0F5B0F5C0F640F650D660D670F680F690F6A0F6E0F6F0F") },
+            { 0x0100, FakeHidpp.Hex("1BC0C0DB04018101406D3BD406DE01028101406D9C0CEC2502038101406D08A4AAF003041B0840BE808221EE04") },
+            { 0x0101, FakeHidpp.Hex("0101FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF01FF72030000000000000001FF7203000000000000000180390100000000000000018039010000000000000000000000000000000008010000000000000A01FFFF0104FFFFFFFFFFFFFFFFFFFFFFFF") },
+            { 0x0102, FakeHidpp.Hex("0201FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF010000FF00000000000000010000FF000000000000000100008000000000000000010000800000000000000000000000000000000008010000000000000A00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF") },
+            { 0x0103, FakeHidpp.Hex("0301FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF01FF00D70000000000000001FF00D7000000000000000180006B000000000000000180006B0000000000000000000000000000000008010000000000000F01FFFF0104FFFFFFFFFFFFFFFFFFFFFFFF") },
+            { 0x0104, FakeHidpp.Hex("005E00040104020403040404050406040704080409040A040B040C040D040E040F0410041104120413041404150416041704180419041A041B041C041D041E041F0420042104220423042404250426042704280429042A042B042C042D042E042F0430043104320433043404350436043704380439043A043B043C043D043E043F0440044104420443044404450446044704480449044A044B044C044D044E044F0450045104520453045404550456046404650466046704680469046A04") },
+        };
+        return keyboard;
+    }
+
     // A full-size G915 X with the onboard files of its report (docs/reports/g915x-40b5.txt): three profiles in the G515's layout,
     // their factory copies, and each directory, every CRC32 checking.
     public static FakeG915 G915X()
@@ -609,6 +656,16 @@ class FakeG915 : Hidpp
         return keyboard;
     }
 
+    // With 0x1B08 version 1 (4.0 mm the top, in two bytes: OpenLogi) and its report's directory, which reads no further.
+    public static FakeG915 G512XAnalog()
+    {
+        var keyboard = G512X();
+        keyboard.Index[0x1B08] = 15;
+        keyboard.AnalogInfo = FakeHidpp.Hex("0105800028");
+        keyboard.Files = new Dictionary<int, byte[]> { { 0x0000, FakeHidpp.Hex("B81BC3CF06018101406F15ED975F0802") } };
+        return keyboard;
+    }
+
     public static FakeG915 G512X()
     {
         return new FakeG915
@@ -623,11 +680,12 @@ class FakeG915 : Hidpp
 
     public override void Dispose() { }
 
-    // fn 6 the state (onboard, the running entry), fn 8 and 0xC a file's bytes (error 4 past its end), fn 2 and 3 stage bytes, fn 7
+    // fn 0 the G515 RAPID's (128-byte sectors up to 7F), fn 6 the state (onboard, the running entry), fn 8 and 0xC a file's bytes (error 4 past its end), fn 2 and 3 stage bytes, fn 7
     // writes them to a file (never one of the factory's), fn 9 runs an entry its directory lists.
     void OnboardFile(int fn, byte[] parameters, byte[] reply)
     {
-        if (fn == 6) { reply[0] = 1; reply[2] = (byte)RunningEntry; }
+        if (fn == 0) FakeHidpp.Hex("0102008005807F7F0714FFFFFF200307").CopyTo(reply, 0);
+        else if (fn == 6) { reply[0] = State; reply[2] = (byte)RunningEntry; }
         else if (fn == 8)
         {
             byte[] file;
@@ -644,15 +702,28 @@ class FakeG915 : Hidpp
             var written = fileBuffer.Take(parameters[2] << 8 | parameters[3]).ToArray();
             uint checksum = (uint)(parameters[4] << 24 | parameters[5] << 16 | parameters[6] << 8 | parameters[7]);
             if (checksum != G515Profile.Crc32(address == 0 ? written.Skip(4).ToArray() : written)) throw new HidppError(5, "HID++ error 0x05");
-            Files[address] = written;
+            FakeHidpp.WriteFile(Files, address, written);
         }
         else if (fn == 0xC) fileBuffer.Skip(parameters[0] << 8 | parameters[1]).Take(16).ToArray().CopyTo(reply, 0);
+        else if (fn == 9 && parameters[0] == 0x1B && parameters[1] == 0x08) LiveTag(parameters);
         else if (fn == 9)
         {
             if (!OnboardEntry.Read(Files[0x0000]).Any(entry => entry.Number == parameters[4] && entry.IsProfile))
                 throw new HidppError(2, "HID++ error 0x02");
             RunningEntry = parameters[4];
+            LiveTags.Clear();
         }
+    }
+
+    // Only the staged form, `1B 08 <tag> 02 00 <length BE16> <CRC32>`, the one G-Lite sends.
+    void LiveTag(byte[] parameters)
+    {
+        uint checksum = (uint)(parameters[7] << 24 | parameters[8] << 16 | parameters[9] << 8 | parameters[10]);
+        int length = parameters[5] << 8 | parameters[6];
+        var data = fileBuffer.Take(length).ToArray();
+        if (parameters[3] != 0x02 || parameters[4] != 0 || data.Length != length || G515Profile.Crc32(data) != checksum)
+            throw new HidppError(5, "HID++ error 0x05");
+        LiveTags[parameters[2]] = data;
     }
 
     protected override byte[] Send(byte featureIndex, int fn, byte[] parameters)
@@ -663,6 +734,13 @@ class FakeG915 : Hidpp
         else if (featureIndex == Index[0x4540]) reply[0] = Layout;
         else if (Files != null && featureIndex == Index[0x8101]) OnboardFile(fn, parameters, reply);
         else if (Index.ContainsKey(0x1B10) && featureIndex == Index[0x1B10]) FakeHidpp.Controls(ControlList, fn, parameters, reply);
+        else if (Index.ContainsKey(0x1B08) && featureIndex == Index[0x1B08])
+        {
+            // fn 1 all zeros, as the G515 RAPID's report reads it.
+            if (fn == 0) AnalogInfo.CopyTo(reply, 0);
+            else if (fn == 2) RapidTrigger = parameters[0] == 1;
+            else if (fn != 1) throw new HidppError(7, "invalid function");
+        }
         else if (Index.ContainsKey(0x4523) && featureIndex == Index[0x4523] && fn == 0) GameBitmap = parameters.Take(16).ToArray();
         else if (Index.ContainsKey(0x4522) && featureIndex == Index[0x4522])
         {
@@ -2471,7 +2549,10 @@ static class DemoDevices
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8081, 0x8100 } },
             new FoundDevice { Key = "demo|g512x", Name = "G512 X 75", Kind = "keyboard",
                 Link = "USB", Index = 0xFF, Firmware = "U1 81.05, build 0020",
-                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
+                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B08, 0x1B10, 0x1B20, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
+            new FoundDevice { Key = "demo|g515rapid", Name = "G515 RAPID TKL", Kind = "keyboard",
+                Link = "USB", Index = 0xFF, Firmware = "U1 78.00, build 0004",
+                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B05, 0x1B08, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
             new FoundDevice { Key = "demo|prox60", Name = "PRO X 60", Kind = "keyboard",
                 Link = "LIGHTSPEED", Index = 5, WirelessId = 0x40C1, Battery = 77, Firmware = "MPK 21.01, build 0012",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },

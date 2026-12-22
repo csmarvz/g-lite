@@ -150,6 +150,12 @@ class Script : IDisposable
         Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
     }
 
+    // The backups menu's first one, the newest, whose text holds its time.
+    public void RestoreNewest(string button)
+    {
+        Do("menu " + button + " > the newest backup", () => PickInMenu(button, null, () => Find<DrawnControl>(button).Press()));
+    }
+
     // A dropdown's item that opens a menu (Macros, picked as the traces pick, without its submenu), then an item of the menu.
     public void PickInMenu(string name, string item, string menuItem)
     {
@@ -212,8 +218,8 @@ class Script : IDisposable
         if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
         var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
         Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
-        var picked = items.FirstOrDefault(i => i.Text == item);
-        if (picked == null) throw new InvalidOperationException(button + " has no " + item);
+        var picked = items.FirstOrDefault(i => item == null ? i.Enabled : i.Text == item);
+        if (picked == null) throw new InvalidOperationException(button + " has no " + (item ?? "backup"));
         if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
         picked.PerformClick();
         menu.Dispose();
@@ -600,6 +606,73 @@ static class Traces
         }
     }
 
+    // The G512 X 75's Analog view (docs/G512X.md): live only, whatever 0x8101 says runs, kept by G-Lite and sent again after the
+    // keyboard's switch scan and by the next page, up to 4.0 mm.
+    static string G512XAnalog()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g512xanalog", Name = "G512 X 75", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B08, 0x1B10, 0x1B20, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 }
+        };
+        KeyboardPage page = null;
+        var keyboard = FakeG915.G512XAnalog();
+        Action<int, int> live = (actuation, distance) =>
+        {
+            byte[] actuationTag, distanceTag;
+            if (!keyboard.RapidTrigger || !keyboard.LiveTags.TryGetValue(0, out actuationTag) || !keyboard.LiveTags.TryGetValue(1, out distanceTag)
+                || !actuationTag.SequenceEqual(Analog.Tag(Analog.Keys(keyboard), actuation))
+                || !distanceTag.SequenceEqual(Analog.Tag(Analog.Keys(keyboard), distance)))
+                throw new InvalidOperationException("the keyboard holds other analog settings");
+        };
+        Action forget = () => { keyboard.LiveTags.Clear(); keyboard.RapidTrigger = false; };
+        string text;
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Pick("View", "Analog");
+            script.Do("check nothing sent", () => { if (keyboard.LiveTags.Count > 0) throw new InvalidOperationException("a tag was sent"); });
+            script.Slide("Actuation point", 35);
+            script.Press("Rapid Trigger");
+            script.Slide("Distance", 6);
+            script.Do("check them sent", () => live(35, 6));
+            script.Do("a switch scan ends", () =>
+            {
+                forget();
+                page.Heard(6, 3, FakeHidpp.Hex("11FF0630020080"));
+            });
+            script.Do("check them sent again", () => live(35, 6));
+            script.Do("another screen for the keyboard, not shown, reads it to send them again", () =>
+            {
+                forget();
+                var other = (DevicePage)DeviceTable.For(found).Make(found, keyboard);
+                other.LoadToSendAgain();
+                for (int i = 0; i < 2; i++)
+                {
+                    other.Queue.Wait(5000);
+                    for (int j = 0; j < 20; j++) { Application.DoEvents(); Thread.Sleep(5); }
+                }
+                other.Dispose();
+            });
+            script.Do("check the hidden screen sent them", () => live(35, 6));
+            script.Do("quit", () => page.Exiting());
+            text = script.Text;
+        }
+        forget();
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Do("check them sent on connecting", () => live(35, 6));
+            script.Pick("View", "Analog");
+            script.Press("Rapid Trigger");
+            script.Slide("Actuation point", 20);
+            script.Do("check nothing kept at the defaults", () =>
+            {
+                if (Settings.Get("analog." + found.SettingsKey) != "") throw new InvalidOperationException("the defaults are kept");
+            });
+            script.Do("quit", () => page.Exiting());
+            return text + script.Text;
+        }
+    }
+
     // The G515 RAPID TKL's onboard profiles, P1 to P3 in the footer (docs/G515-RAPID.md): a lighting saved to P1 (its records only,
     // its entry's CRC32 and the directory's, the other files untouched); P2 picked here (0x8101 fn 9, the live lighting set again over
     // it), FN+F2 on the keyboard (its 0x8101 event) and a switch found when the window is activated; a save refused when the keyboard
@@ -650,6 +723,93 @@ static class Traces
             {
                 if (keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key]))) return;
                 throw new InvalidOperationException("a file was written");
+            });
+            script.Do("quit", () => page.Exiting());
+            return script.Text;
+        }
+    }
+
+    // The G515 RAPID TKL's Analog view (docs/G515-RAPID.md, "The Analog view"), on the keyboard of its 09:30 report: the view shows the
+    // running profile's values and sends nothing until they change; changed, they're sent live (0x1B08 fn 2, tags 0 and 1 through
+    // 0x8101's buffer and fn 9); FN+F3 drops them and shows P2's; saved into P2, then into P1 (its per-key file no longer named); an
+    // unsaved change sent again after a lighting save (P2's distance in a new file); nothing sent on FN+F5, nor after FN+F2; P1's
+    // backup restored, which drops an unsaved change.
+    static string RapidAnalog()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|rapidanalog", Name = "G515 RAPID TKL", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B05, 0x1B08, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 }
+        };
+        KeyboardPage page = null;
+        var keyboard = FakeG915.RapidTklReport();
+        Func<int, byte[]> tagOf = value => Analog.Tag(Analog.Keys(keyboard), value);
+        Action<bool, int, int> live = (rapid, actuation, distance) =>
+        {
+            byte[] actuationTag, distanceTag;
+            if (keyboard.RapidTrigger != rapid || !keyboard.LiveTags.TryGetValue(0, out actuationTag) || !keyboard.LiveTags.TryGetValue(1, out distanceTag)
+                || !actuationTag.SequenceEqual(tagOf(actuation)) || !distanceTag.SequenceEqual(rapid ? tagOf(distance) : new byte[2]))
+                throw new InvalidOperationException("the keyboard holds other analog settings");
+        };
+        Action nothingSent = () => { if (keyboard.LiveTags.Count > 0) throw new InvalidOperationException("a tag was sent"); };
+        Func<int, byte[]> analogBytes = file => keyboard.Files[file].Skip(Analog.ActuationAt).Take(6).ToArray();
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Pick("View", "Analog");
+            script.Do("check nothing sent", nothingSent);
+            script.Slide("Actuation point", 13);
+            script.Do("check nothing sent for a slider let go where it was", nothingSent);
+            script.Slide("Actuation point", 10);
+            script.Press("Rapid Trigger");
+            script.Slide("Distance", 3);
+            script.Do("check them sent", () => live(true, 10, 3));
+            script.Do("FN+F3 pressed on the keyboard", () => { keyboard.LiveTags.Clear(); keyboard.RunningEntry = 2; page.Heard(9, 0); });
+            script.Do("check nothing sent again", nothingSent);
+            script.Slide("Actuation point", 8);
+            script.Press("Rapid Trigger");
+            script.Do("check P2's changed sent", () => live(true, 8, 4));
+            script.Press("Save to P2");
+            script.Do("check P2", () =>
+            {
+                if (!analogBytes(0x09).SequenceEqual(FakeHidpp.Hex("0801FFFF0104"))) throw new InvalidOperationException("P2 holds other bytes");
+            });
+            script.Slide("Distance", 3);
+            script.Press("Save to P2");
+            script.Do("check P2's distance in a new file", () =>
+            {
+                if (!analogBytes(0x09).SequenceEqual(FakeHidpp.Hex("0801FFFF0005")) || Analog.MostCommon(keyboard.Files[0x000D]) != 3)
+                    throw new InvalidOperationException("P2's distance isn't saved");
+            });
+            script.Do("forget what was sent", () => keyboard.LiveTags.Clear());
+            script.Pick("Onboard profile", "P1");
+            script.Do("check nothing sent over P1", nothingSent);
+            script.Slide("Actuation point", 10);
+            script.Do("check it sent", () => live(false, 10, 4));
+            script.Press("Save to P1");
+            script.Do("check P1", () =>
+            {
+                if (!analogBytes(0x08).SequenceEqual(FakeHidpp.Hex("0A00FFFFFFFF")) || !keyboard.Files.ContainsKey(0x000F))
+                    throw new InvalidOperationException("P1 holds other bytes");
+            });
+            script.Slide("Actuation point", 12);
+            script.Pick("View", "Settings");
+            script.Press("Color 30D050");
+            script.Do("forget what was sent", () => keyboard.LiveTags.Clear());
+            script.Press("Save to P1");
+            script.Do("check the unsaved change sent after the lighting save", () => live(false, 12, 4));
+            script.Pick("View", "Analog");
+            script.Do("FN+F5 pressed on the keyboard", () => { keyboard.LiveTags.Clear(); keyboard.RunningEntry = Analog.Customizable; page.Heard(9, 0); });
+            script.Do("check nothing sent", nothingSent);
+            script.Do("FN+F2 pressed on the keyboard", () => { keyboard.RunningEntry = 1; page.Heard(9, 0); });
+            script.Do("check nothing sent after the switch", nothingSent);
+            script.Slide("Actuation point", 12);
+            script.Do("check the value sent before the switch sent again", () => live(false, 12, 4));
+            script.Do("forget what was sent", () => keyboard.LiveTags.Clear());
+            script.RestoreNewest("Backups");
+            script.Do("check P1 restored and the unsaved change dropped", () =>
+            {
+                nothingSent();
+                if (!analogBytes(0x08).SequenceEqual(FakeHidpp.Hex("0A00FFFFFFFF"))) throw new InvalidOperationException("P1 holds other bytes");
             });
             script.Do("quit", () => page.Exiting());
             return script.Text;
@@ -2766,6 +2926,8 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g19", G19);
         yield return new KeyValuePair<string, Func<string>>("prox60", Generic);
         yield return new KeyValuePair<string, Func<string>>("rapid", RapidTkl);
+        yield return new KeyValuePair<string, Func<string>>("rapidanalog", RapidAnalog);
+        yield return new KeyValuePair<string, Func<string>>("g512xanalog", G512XAnalog);
         yield return new KeyValuePair<string, Func<string>>("litra", Litra);
         yield return new KeyValuePair<string, Func<string>>("superlight", Superlight);
         yield return new KeyValuePair<string, Func<string>>("g502xplus", G502XPlus);

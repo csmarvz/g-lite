@@ -111,7 +111,83 @@ This gives a concrete new device row, rather than just the earlier Solaar enumer
 - A single-key actuation write was experimentally observed live, but the stored directory/profile was unchanged and a profile switch reset the value. Therefore “commit” in this file API is not by itself proof of permanent saving.
 - Host per-key lighting needs an ownership handshake and frame commit. Media/brightness LED IDs differ from the original G915. Profile changes can wipe host settings; a background service reapplies them.
 
+[OpenMouse-Project/keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol/blob/main/docs/logitech-support.md), AGPL-3.0, facts only, read 2026-12-19: its author inspected G HUB 2026.10 and lists 0x1B08's functions as 0 capabilities (long), 1 get Rapid Trigger, 2 set Rapid Trigger, 3 set key-travel events, 4 get key priority, 5 set key priority; its driver calls them on a G915 X TKL (which, per its own notes, doesn't list 0x1B08). G HUB's per-key actuation rows (`F1b08AnalogKeysTag`) are `<control index> <value BE16>`, sent through 0x8102's tags on the keyboards that have it, and its legacy profile tags are 0x0123 (actuation point) and 0x0124 (Rapid Trigger). The G515 RAPID TKL (C363) and PRO X TKL RAPID (C35B) are listed by id only. The G515 RAPID's own files hold 2-byte `<key> <value>` pairs instead ([../G515-RAPID.md](../G515-RAPID.md), "Analog settings"). G-Lite's report calls fn 0, 1 and 4, the getters.
+
+### RigDeck's analog details, read 2026-12-20
+
+From the same RigDeck document (GPL-3.0, facts only; G HUB 2026 captures over usbmon, tried on a real PRO X TKL RAPID, C35B, U1 70.04). Its features are the G515 RAPID TKL's, the hidden ones included (0x18A1, 0x920B, 0xF008), and its storage matches the G515 RAPID's report (profiles of 0x6D bytes in files 08 to 0A, a 0x1B08 file of 0xBE bytes in 0B, one of 0xCE bytes, 102 keys, listed as entry 7 in file 10 there and entry 06 in file 0F on the G515 RAPID).
+
+- 0x8101 fn 0 answers `01 02 00 80 05 80 7F 7F 07 14 FF FF FF 20 03 07`; fn 1 `00 <offset> 00` (offsets 0x00, 0x10, 0x20) lists file slots: `01 02 12 13 03 0C 0D 0E 0F 07 30 40`, then 3-byte slots `E0 1B 08`, `E1 1B 08`… (0x1B08 E0 to E3, 0x1B05 E1 to E3), `FF` ends. Not known to only read, so not in `Report.Reads`.
+- 0x8101 fn 8 `<bank> <sector> <length BE16>` opens a file for reading (bank 1 the factory copies, 0 the writable flash), fn 12 `<offset BE16>` reads 16 bytes of it: the calls G-Lite's report and `G515Profile` already make. The directory is 0x400 bytes at most.
+- The 0x1B08 files are a count (BE16), then `<key id> <value>` pairs, values in 0.1 mm. Live file 0: the actuation point per key (102 ids; G HUB's default 0x14, 2.0 mm, on that keyboard; G HUB's "all keys" changes 0x00 to 0x56, the 87 keys, the other 15 ids being other layouts' keys). Live file 1: the Rapid Trigger keys and their distance, one value per key for press and release (empty is off; `00 01 1D 0A` is W at 1.0 mm). Live files 2 and 3: unknown, G HUB writes them empty (`00 00`), and 0x1B05's files 1 to 3 too at its start.
+- Key ids follow the switch matrix (ANSI, mapped with the depth stream): 0x00 to 0x0C Esc, F1 to F12; 0x0D to 0x1A `` ` `` 1 2 3 4 5 6 7 8 9 0 - = Backspace; 0x1B to 0x24 Tab Q W E R F D S A CapsLock; 0x25 to 0x36 LShift Z X C T Y U I O L K J H G V B N M; 0x37 to 0x41 , P [ ] \ Enter ' ; . / RShift; 0x42 to 0x49 LCtrl LWin LAlt Space RAlt Fn Menu RCtrl; 0x4A to 0x56 PrtSc ScrollLock Pause PgUp Home Insert Delete End PgDn Up Right Down Left. Not the lighting's ids (those are HID usage − 3, as on the G515).
+- Setting them live (G HUB's order: file 0, then 1, then 3): 0x8101 fn 2 `<length BE16> 00`, fn 3 with 16 bytes at a time (each answered `00 <chunk counter>`), then fn 9 `1B 08 <file> 02 <length, 3 bytes BE> <CRC32 BE>` (standard CRC32 of the data). Takes effect at once, in onboard mode (fn 6 state `03 00 01`), no host mode. Tried: W alone at 1.0 mm fired at 1.0 mm, E at 2.0 mm (CRC32 `F41D75CF`, G HUB's).
+- Live only: the directory and profiles are unchanged afterwards, and a profile switch (FN+F2 to F4) brings back the stored values; RigDeck watches fn 6's state and sends them again (within about a second). fn 9 `1B 08 <file> 00 <entry> <length BE16> <CRC32>` puts back the stored copy of a listed entry (G HUB's reset to default; G-Lite's profile pick is the same call with `81 01`).
+- Rapid Trigger also needs 0x1B08 fn 2 `01` (its master switch, `00` off), which G HUB sends before the files; with file 1 alone, keys still released at about 1.5 mm.
+- 0x1B08 fn 0 answers `01 05 80 28` there, `28` read as 4.0 mm of travel (the G515 RAPID answers `01 05 80 19`, 2.5 mm, its top actuation level); fn 1 `00…`; fn 3 `01` starts a key-depth stream (events fn 0 `<key id> <depth in 0.1 mm>`), lossy when typing fast, `00` stops it.
+- Storing: 0x8101 fn 7 `<bank 0> <sector> <length BE16> <CRC32>` writes the staged buffer to a sector. G HUB's onboard save it captured wrote an empty directory (`<CRC32> 00 FF`) first, then the profiles (08 to 0A) and the Rapid Trigger file (0B), then the new directory, and put all three profiles back to their factory copies. RigDeck doesn't store yet.
+- Not covered: the Customizable Analog Profile (the G515 RAPID's FN+F5, state entry FD), and the 0xBE file's meaning (94 keys, `05` there, `04` on the G515 RAPID; the G515 RAPID's profiles name it at 0x5F when Rapid Trigger is on, so probably the stored Rapid Trigger distances).
+
+### OpenLogi's G512 X 75 analog adapter, read 2026-12-20
+
+[AprilNEA/OpenLogi #2817](https://github.com/AprilNEA/OpenLogi/issues/2817) and its stacked pull requests by maxishk, open and unmerged then (Apache-2.0; [#2818](https://github.com/AprilNEA/OpenLogi/pull/2818) the HID++ features, [#2821](https://github.com/AprilNEA/OpenLogi/pull/2821) the analog adapter, files `crates/openlogi-hidpp/src/feature/{analog_keys,control_list,switch_swapability,profile_management}.rs` and `crates/openlogi-device/src/write/analog/{tags.rs,golden.json,keymap.json}`): from G HUB 39.1.2 USB captures, checked on a wired G512 X 75 (C35F, U1 81.05 build 0020) under Linux. Its features: 0x1B08 v1, 0x1B10, 0x1B20 v0, 0x8101, 0x8071 v6 (two clusters, keys and a 33-LED bar), 0x8061.
+
+- **Key ids are the keyboard's own 0x1B10 control list indexes** ("ControlList slot"), not a fixed map: 0x1B10 fn 1 `<index>` gives eight control ids (BE16). The G512 X 75's list starts Tab, `` ` ``, 0x014C, Caps Lock, LShift, F1… (W at 0x10, A at 0x19), not the RAPIDs' order, so each keyboard's ids come from its list. On the G515 RAPID's report this holds too: file 0F's 102 ids are exactly the 102 non-empty entries of its control list (index 0 0x014C Esc, 1 0x00F6 F1, 0x0D 0x010B `` ` ``, 0x3B 0x011E `\`), so G-Lite's `GameMode.Controls` and `ControlUsage` (control id to HID usage) name every analog key on any layout.
+- Four live tags of 0x1B08, written with 0x8101 fn 2 `<length BE16>`, fn 3 (16 bytes each; the reply's counter ignored, a failed block restarts from fn 2) and fn 9 `1B 08 <tag> 02 00 <length BE16> <CRC32 BE>` (golden: `1B 08 00 02 00 00 B8 BF 33 2F 86` for a 184-byte actuation tag):
+  - tag 0, actuation: count (BE16), then `<index> <0.1 mm>`; G HUB lists every analog key (91 on the G512 X 75; 2.0 mm `14` by default, one key at 1.2 mm in its sample).
+  - tag 1, Rapid Trigger distances: the same (`00 01 19 03`: A at 0.3 mm).
+  - tag 2, multi-action (at most 50): count, then per key `<index> <second point, 0.1 mm> <2 or 4 actions>` and 6-byte actions, `80 02 00 <usage> <event> <event>` or `90 00 00 00 00 00` for none (events `12 31` combined, `32 32` alternate, `20 03` the second point's); the second point at least 0.2 mm below the key's actuation.
+  - tag 3, key priority: count, then `<index a> <index b> <mode> <fully pressed>`, mode 0 distance, 1 last, 2 first, 3 second, 4 neutral (`00 01 19 1B 01 00`: A and D, last pressed wins).
+  - After the upload, 0x1B08 fn 2 (Rapid Trigger), fn 3 (travel events) and fn 5 (key priority) take `01` or `00` in their first byte.
+- Volatile: the G512 X 75 forgets them at every power cycle, and G HUB writes the four tags again; OpenLogi does too, after a reconnect and after the keyboard's switch scan. Nothing written to flash, the profile mode left alone.
+- 0x1B08 v1 fn 0: the travel limit is bytes 3 and 4 (BE16, 0.1 mm), the first three bytes unknown (the RAPIDs' v0 answers one byte there: `01 05 80 19`, `… 28`). Travel events (fn 0, after fn 3 `01`): `00`, then up to five `<index> <travel BE16>`, `FF` for an empty slot (the PRO X TKL RAPID's v0: `<key> <depth>`, per RigDeck).
+- 0x1B20 (the G512 X 75's swappable switches; the RAPIDs don't list it): fn `<selector>` reads a 16-byte mask, a bit per control list index (selector 0 the installed TMR switches), a scan can be started, its event fn 0 reports a change, and 0x8071's event fn 3 `02 00 80` the end of the scan's animation. Analog settings apply only to TMR keys.
+- 0x8101 fn 6 `0F` reads the active slot without changing mode (`03 00 01`; G-Lite sends `00`), `05` host mode, `00` onboard; profiles are 111 bytes (0x6F) in files 8 + slot, its stored Game mode mask at bytes 76 to 91. Host mode is needed for live lighting on that keyboard.
+
 Do not transfer G-Lite's mechanical G515 persistent-lighting encoder wholesale into this analog keyboard just because both have 8101. Preserve feature-tagged files and the separate matrix/key/LED identifier spaces.
+
+### 0x8101's storage: which files are free, read 2026-12-22
+
+From OpenMouse's onboard driver ([keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol) `src/logitech/onboard.ts`, AGPL-3.0, facts only; saves tried on a G915 X TKL LIGHTSPEED) and G HUB's USB captures on a G515 RAPID TKL (chrisheib in [mevdschee/logirgb#4](https://github.com/mevdschee/logirgb/issues/4), U1 78.00 build 0004), checked against our own reports:
+
+- A "file" number is a **128-byte sector**, and a longer file takes the sectors after it too. fn 0's bytes 2-3 are the sector size (`00 80`) and byte 7 the last user sector (`7F`): the same on the G515 TKL (C358, logirgb), G515 RAPID TKL, PRO X TKL RAPID and G915 X. The user directory has 0x400 bytes, sectors 00 to 07, so files start at 08.
+- It explains every directory seen: on the G515 RAPID, 0B (190 bytes) takes 0B and 0C, and the per-key file (206 bytes) is at 0D, or at 0F (0F and 10). No directory in `docs/reports` overlaps read this way.
+- A free place is a run of enough sectors from 08 to 7F that no listed file covers. OpenMouse writes there, reads it back, then moves the directory.
+- An entry's bytes 3-4: the top two bits a kind, the low 14 the length. The kind is fn 9's tag: 0x1B08 kind 0 the actuation points, 1 Rapid Trigger's distances; 0x1B05 kind 0 the macros, 1 the bindings; 0x8101 kind 1 a profile.
+- **G HUB stores Rapid Trigger's distance as such a file.** Copying a desktop profile to M1, it wrote the profile (109 bytes, 08), the actuation points (206 bytes, 09), the distances (178 bytes, 88 keys at `04`, 0B, entry 06) and a six-entry directory; all read back after unplugging. The actuation point then changed to 1.0 mm: a new file at 0D, entry 05 replaced by 07, the profile's byte 94 (0x5E) `07`; the distance's entry 06 and file as they were. How the keys behaved wasn't checked.
+- On FN+F5 there, a lighting save by logirgb ran profile 1 and FN+F5 stopped switching until the keyboard was unplugged.
+
+### The PRO X TKL RAPID's analog settings, saved on a real one, read 2026-12-22
+
+[HolyJoey/Lghub#3](https://github.com/HolyJoey/Lghub/pull/3) by RetroGamerGER (MIT, open then; `rapid_profile.py`), developed on a wired PRO X TKL RAPID (C35B, U1 70.04 build 0020) and read back there after a replug:
+
+- Its 109-byte profiles hold the G515 RAPID's analog bytes at the same places: 0x5B the actuation point, 0x5C Rapid Trigger, then four links of two bytes, 0x5D the actuation file, 0x5F the distances, 0x61 and 0x63 (probably 0x1B08's tags 2 and 3, multi-action and key priority). `FF` none, `00 <number>` a user directory entry.
+- It saves both files: the new file, the profile, then the directory, each read back; both kinds of file with an entry of kind 0 (G HUB gives the distances kind 1), 102 keys (0x00 to 0x5C, 0x64 to 0x6A, 0x6E, 0x6F), values 1 to 40. A file another profile names is copied, else written in place. That a key fires at the saved values isn't said.
+- Files take 128-byte sectors there too. **0x8101 fn 8 answers error 4 for a length that matches no file at that sector**, so it tries every length from 1 to 1024 to tell a free sector from one holding a file the directory doesn't list. The same try on a G515 RAPID could find where FN+F5's values are.
+- After a save it loads the file without running the profile, which would reset the lighting: fn 9 `1B 08 00 00 <entry> <length BE16> <CRC32>`.
+- 0x1B08 v0 there: fn 1 reads Rapid Trigger's switch; fn 4 to 6 answer invalid function (its [issue 2](https://github.com/HolyJoey/Lghub/issues/2)), as fn 4 does on the G515 RAPID. Live lighting with 0x8071 fn 5 and fn 1 alone, no host mode.
+
+### The PRO X TKL RAPID's lighting, read 2026-12-22
+
+Three projects drove the lights of a real one (C35B, U1 70.04 build 0020), all live:
+
+- [undownding/MyDeviceCenter#4](https://github.com/undownding/MyDeviceCenter/pull/4) (no licence, facts only; its `docs/hardware-controls.md`): 0x8071 v4 with one cluster of 6 effects, 0x8081 v0, 0x8040, US layout 1. 0x8071 fn 5 `01 03 00`, a Static with flag 01 (RAM), then 0x8081: the colours held over 3 minutes, **without host mode**, and fn 5 `01 00 00` gave the profile's own light back at once. The colours can't be read back.
+- RigDeck (GPL, facts only): fn 5 `01 03 07`, fn 8 `01 01 00`, fn 5 `01 03 05`, then the same; `01 00 00` to give them back. A profile switch brings the profile's light back.
+- Lghub#3 (above): fn 5 and fn 1 with flag 01, no host mode.
+
+G-Lite sends fn 5 `01 03 04` and fn 8 `01 01 00`, as on the G515 RAPID.
+
+- 92 keys light, each checked by eye: the 87 at the G515's ids (Fn 0x6F, Menu 0x62), and five round keys above the F row, Brightness 0x96, Previous 0x9B, Play 0x98, Next 0x9A, Mute 0x99. RigDeck and [Solaar#3276](https://github.com/pwr-Solaar/Solaar/pull/3276) found the same five. RigDeck says Fn has no LED; MyDeviceCenter lit it.
+- Not lit: the G logo, the Game mode key, the volume wheel. Caps Lock's light is a white one of its own. 0x8081 also lists 0x2F, 0x61, 0x63 to 0x67 and 0xFE, which light nothing.
+- 0x8081 answers error 8 (busy) when pushed. A full frame takes 21 messages, about 46 ms.
+
+**Its profile's light records are in no public project.** RigDeck read the 0x6D bytes and gives only the name; Lghub#3 reads and writes the analog bytes and its tests' profiles are made up; PeriHub reads nothing of the profile ([its #146](https://github.com/hex-dump/perihub/issues/146)). G HUB sends the onboard effect live as fn 1 `00 01 <colour> 02 00 00 00 00 00 00 01`, the G515 RAPID's record of a Static (`01 <colour> 02`), which fits the same records but doesn't say where they are.
+
+mevdschee/logirgb (its #4, on a G515 RAPID): a lighting saved into P1 while FN+F5's profile ran switched the keyboard to P1, and FN+F5 then did nothing until it was replugged. G-Lite refuses to save while FN+F5's runs.
+
+### PRO X2 RAPID (C364), read 2026-12-22
+
+From PashOK7/HallJoy's notes (`docs/current/LOGITECH_RAPID_2026-10-05.md`, AGPL-3.0, facts only; testers' logs): 0x8102 v2 and 0x8103 v1 in place of 0x8101, 0x1B08 v2, whose fn 0 answers `02 05 80 01 90`: the travel in 0.01 mm (BE16 at byte 3, 4.00 mm), with 0.05 mm steps. Travel events are `<more> 5 x <key> <depth BE16>`. How 0x8102 stores or sets analog settings isn't described, so G-Lite offers none there.
 
 ## Legacy USB identity cross-check
 

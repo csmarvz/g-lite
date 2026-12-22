@@ -41,6 +41,8 @@ class KeyPicture : DrawnControl
     public Func<int, bool> CanPick;
     public Func<int, string, string> Label;
     public string GameModeKey;
+    // In Picking, every key with an id filled with this colour (the Analog view's actuation point); null for none.
+    public Color? Tint;
     public event Action<int> IdPicked;
     int hovered = -1;
 
@@ -393,6 +395,7 @@ class KeyPicture : DrawnControl
                     marked = !picked && keyId >= 0 && MarkedIds.Contains(keyId);
                 var fill = picked ? Theme.Accent : marked ? Theme.AccentBackground : pickable || fixedOff || gameModeKey ? Theme.KeyOff
                     : Ui.Mix(Theme.PictureBackground, Theme.KeyOff, 0.4);
+                if (Tint != null && keyId >= 0) fill = Tint.Value;
                 if (key == hovered) fill = Ui.Mix(fill, Theme.Text, 0.2);
                 FillKey(graphics, key, fill);
                 if (marked) using (var pen = new Pen(Theme.Accent, DpiScale)) Outline(graphics, key, pen);
@@ -407,7 +410,7 @@ class KeyPicture : DrawnControl
                     using (var hatch = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(120, Theme.Dim), Color.Transparent))
                     using (var path = KeyPath(key, cap))
                         graphics.FillPath(hatch, path);
-                var color = picked ? Theme.OnAccent : marked ? Theme.Accent : pickable ? Theme.Text : Theme.Dim;
+                var color = picked ? Theme.OnAccent : marked ? Theme.Accent : pickable || Tint != null ? Theme.Text : Theme.Dim;
                 if (shaped.Contains(key) && (!Round(key) || DrawIcon(graphics, key, color))) continue;
                 var label = Label != null ? Label(keyId, names[key]) : names[key];
                 if (string.IsNullOrEmpty(label)) continue;

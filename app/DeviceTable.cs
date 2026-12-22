@@ -21,10 +21,11 @@ class DeviceTable
             Fake = found => new FakeG915 { ButtonSlots = found.Name.ToUpper().Contains("TKL") ? 15 : 8 } },
         new DeviceTable { Matches = found => found.IsG512X, Screen = typeof(KeyboardPage),
             Make = (found, fake) => new KeyboardPage(found, fake, KeyboardKinds.G512X),
-            Fake = found => FakeG915.G512X() },
+            Fake = found => FakeG915.G512XAnalog() },
         new DeviceTable { Matches = found => found.IsRgbKeyboard, Screen = typeof(KeyboardPage),
             Make = (found, fake) => new KeyboardPage(found, fake, KeyboardKinds.For(found)),
-            Fake = found => found.Name.ToUpper().Contains("G915 X") ? FakeG915.G915X() : FakeG915.G512X() },
+            Fake = found => found.Name.ToUpper().Contains("G915 X") ? FakeG915.G915X()
+                : found.Name.ToUpper().Contains("RAPID") ? FakeG915.RapidTklReport() : FakeG915.G512X() },
         new DeviceTable { Matches = found => found.IsLedKeyboard, Screen = typeof(ZonesPage),
             Make = (found, fake) => new ZonesPage(found, fake),
             Fake = found => found.ShortName.ToUpper().StartsWith("G413") ? FakeSpeaker.G413Silver()
