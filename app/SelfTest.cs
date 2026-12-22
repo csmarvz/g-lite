@@ -175,8 +175,25 @@ static class SelfTest
         unlinked = G515Profile.ReadRunning(dangling, 2, G515Profile.RapidLength);
         byte[] danglingDirectory;
         var relinked = Analog.Prepare(dangling, unlinked, new AnalogSettings { Actuation = 9, RapidTrigger = true, Distance = 4 }, out danglingDirectory);
-        Check(Analog.Read(dangling, unlinked).DistanceMissing && relinked.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0901FFFF0005"))
+        Check(Analog.Read(dangling, unlinked).Distance == 4 && relinked.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0901FFFF0005"))
             && OnboardEntry.Read(danglingDirectory).Count == 6, "a distance file the keyboard doesn't list is written again");
+
+        // A PRO X TKL RAPID, 4.0 mm the top, its factory distance 0.5 mm: Rapid Trigger turned on names the factory file only at 0.5 mm.
+        var proRapid = FakeG915.RapidTklReport();
+        proRapid.AnalogInfo = FakeHidpp.Hex("01058028");
+        var factoryDistances = proRapid.Files[0x0104];
+        for (int i = 3; i < factoryDistances.Length; i += 2) factoryDistances[i] = 5;
+        proRapid.RunningEntry = 2;
+        var proRunning = G515Profile.ReadRunning(proRapid, 2, G515Profile.RapidLength);
+        byte[] proDirectory;
+        Func<int, string> proLink = distance => BitConverter.ToString(Analog.Prepare(proRapid, proRunning,
+            new AnalogSettings { Actuation = 40, RapidTrigger = true, Distance = distance }, out proDirectory), 0x5B, 6);
+        Check(Analog.Top(proRapid) == 40 && Analog.Top(FakeG915.G512XAnalog()) == 40 && Analog.Read(proRapid, proRunning).Distance == 5
+            && proLink(5) == "28-01-FF-FF-01-04" && proLink(4) == "28-01-FF-FF-00-05" && Analog.MostCommon(proRapid.Files[0x000D]) == 4,
+            "the top is read from version 0 and 1 of 0x1B08, and a distance is saved apart when the factory file holds another");
+        var kept = AnalogSettings.FromText("35 1 6");
+        Check(kept.ToText() == "35 1 6" && kept.Entry == 0 && AnalogSettings.FromText(null) == null && AnalogSettings.FromText("35 1") == null,
+            "the analog settings G-Lite keeps read back as they were");
 
         // P1's backup names the per-key points of entry 06: with another file under that number, it's refused.
         var perKeyBackup = new Dictionary<string, byte[]> { { "0000", dangling.Files[0x0000] }, { "0008", dangling.Files[0x0008] } };
@@ -1429,14 +1446,15 @@ static class SelfTest
             && !KeyboardKinds.For(rapid).Guessed && !KeyboardKinds.For(rapid).Saves && KeyboardKinds.For(rapid).SavesRunningProfile
             && KeyboardKinds.For(rapid).NoHostMode && KeyboardKinds.For(rapid).NoIdleTimes
             && KeyboardKinds.For(rapid).Keys.Name == "G515 RAPID TKL"
-            && !KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL RAPID", Kind = "keyboard", Features = new[] { 0x8101 } }).SavesRunningProfile
+            && KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL RAPID", Kind = "keyboard", Features = new[] { 0x8101 } }).SavesRunningProfile
+            && !KeyboardKinds.For(new FoundDevice { Name = "PRO X2 RAPID", Kind = "keyboard", Features = new[] { 0x8102 } }).SavesRunningProfile
             && KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL RAPID", Kind = "keyboard" }).Guessed
             && KeyboardKinds.File("PRO X 60") == "g-60.json" && KeyboardKinds.File("G512 X 98") == "g-full.json"
             && KeyboardKinds.File("G915 X LIGHTSPEED TKL") == "g915-x-tkl.json" && KeyboardKinds.File("G915 X") == "g915-x.json"
             && KeyboardKinds.File("G715") == "g515-tkl.json"
             && bigBoard.Keys.Rows.Length == 7 && KeyboardKinds.For(new FoundDevice { Name = "G915 X LIGHTSPEED TKL" }).Keys.Rows.Length == 9
             && bigBoard.Bar == null && bigBoard.Prefix == "profile.g316x75.",
-            "other G keyboards with 0x8071 get live lighting with a picture picked by their name, and only the G515 RAPID TKL saves");
+            "other G keyboards with 0x8071 get live lighting with a picture picked by their name, and only the RAPID keyboards with 0x8101 save");
         Check(Devices.Unfound(@"HID\VID_046D&PID_0AD8&MI_03\8&1A2B3C&0&0000",
                 new string[] { null, @"\\?\hid#vid_046d&pid_c547&mi_02&col02#x" }) == "0AD8"
             && Devices.Unfound(@"HID\VID_046D&PID_0ABA&MI_03&COL02\8&1A2B3C&0&0001",

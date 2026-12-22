@@ -4,8 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 
-// The Analog view's values for the G515 RAPID TKL's analog switches, in 0.1 mm: the running profile's (Entry, its directory entry;
-// -1 before one is read) as read, then as changed in the view, which sends them live (Edited: they differ from the profile's).
+// The Analog view's values for the analog switches, in 0.1 mm: the running profile's (Entry, its directory entry; -1 before one is
+// read) as read, then as changed in the view, which sends them live (Edited: they differ from the profile's). On the G512 X, which
+// stores none, those G-Lite keeps (FromText) stand in for the profile's, as entry 0.
 // Replaced, never changed in place, since the page reads it on its queue.
 class AnalogSettings
 {
@@ -35,18 +36,33 @@ class AnalogSettings
     }
 
     public string ToText() { return Actuation + " " + (RapidTrigger ? "1" : "0") + " " + Distance; }
+
+    // Null for none.
+    public static AnalogSettings FromText(string text)
+    {
+        var parts = (text ?? "").Split(' ');
+        int actuation, distance;
+        if (parts.Length != 3 || !int.TryParse(parts[0], out actuation) || !int.TryParse(parts[2], out distance)) return null;
+        return new AnalogSettings { Entry = 0, Actuation = actuation, RapidTrigger = parts[1] == "1", Distance = distance };
+    }
+
+    public AnalogProfile AsProfile()
+    {
+        return new AnalogProfile { Entry = 0, Actuation = Actuation, RapidTrigger = RapidTrigger, Distance = Distance };
+    }
 }
 
 // What the running profile holds (docs/G515-RAPID.md, "Analog settings"): its actuation point (0x5B, or the most common value of the
 // per-key file 0x5D names, which the keys follow), Rapid Trigger (0x5C) and its distance (the most common value of the file 0x5F
-// names; DistanceMissing when that file isn't listed).
+// names, or of the factory's when it names none).
 class AnalogProfile
 {
     public int Entry, Actuation, Distance;
-    public bool RapidTrigger, PerKey, DistanceMissing;
+    public bool RapidTrigger, PerKey;
 }
 
-// The G515 RAPID TKL's analog switches (docs/G515-RAPID.md, "The Analog view"), from RigDeck's notes on the PRO X TKL RAPID and
+// The G515 RAPID TKL's analog switches (docs/G515-RAPID.md, "The Analog view"), the PRO X TKL RAPID's, whose profiles hold the same
+// bytes (Lghub's pull request 3, saved on a real one), and, live only, the G512 X's (docs/G512X.md); from RigDeck's notes on the PRO X TKL RAPID and
 // OpenLogi's G512 X 75 adapter (docs/research/keyboards.md): live through 0x1B08 fn 2 (Rapid Trigger's switch) and 0x8101's buffer
 // (tag 0 the actuation points, tag 1 Rapid Trigger's distances), saved into the running profile's bytes 0x5B to 0x60, the distance in
 // a 0x1B08 file they name, as G HUB does. Reported working on one (#48), the distance's save not tried yet.
@@ -67,7 +83,9 @@ static class Analog
     {
         try
         {
-            int top = hidpp.Call(hidpp.FeatureIndex(0x1B08), 0)[3];
+            // One byte on the RAPID keyboards (version 0), two on the G512 X 75 (version 1, OpenLogi).
+            var reply = hidpp.Call(hidpp.FeatureIndex(0x1B08), 0);
+            int top = reply[3] != 0 ? reply[3] : reply[4];
             return top > 0 ? top : DefaultTop;
         }
         catch (HidppError) { return DefaultTop; }
@@ -128,9 +146,8 @@ static class Analog
         };
         int value = MostCommon(ReadNamed(hidpp, running.Directory, perKey));
         if (value > 0) read.Actuation = value;
-        value = MostCommon(ReadNamed(hidpp, running.Directory, rapidFile));
+        value = MostCommon(ReadNamed(hidpp, running.Directory, rapidFile == None ? FactoryRapidFile : rapidFile));
         if (value > 0) read.Distance = value;
-        else read.DistanceMissing = rapidFile != None;
         return read;
     }
 
@@ -195,8 +212,8 @@ static class Analog
     {
         directory = running.Directory;
         var profile = Build(running.Profile, settings);
-        var read = Read(hidpp, running);
-        if (!settings.RapidTrigger || settings.Distance == read.Distance && !read.DistanceMissing) return profile;
+        if (!settings.RapidTrigger
+            || settings.Distance == MostCommon(ReadNamed(hidpp, running.Directory, Named(profile, RapidFileAt)))) return profile;
         var factory = ReadNamed(hidpp, running.Directory, FactoryRapidFile);
         if (MostCommon(factory) == 0) throw new RefusedException("The keyboard's own Rapid Trigger file didn't read, not saving the distance");
         var keys = Enumerable.Range(0, (factory.Length - 2) / 2).Select(i => (int)factory[2 + 2 * i]).ToList();
@@ -256,7 +273,7 @@ static class Analog
     public static string Millimetres(int tenths) { return (tenths / 10.0).ToString("0.0", CultureInfo.InvariantCulture) + " mm"; }
 }
 
-// The keyboard screen's Analog view (the G515 RAPID TKL): a picture of the keys tinted by their actuation point, and the rows, which
+// The keyboard screen's Analog view: a picture of the keys tinted by their actuation point, and the rows, which
 // start from the running profile's values. The page sends and saves; this says when they change.
 sealed class AnalogSection
 {

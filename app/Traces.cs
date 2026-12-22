@@ -600,6 +600,54 @@ static class Traces
         }
     }
 
+    // The G512 X 75's Analog view (docs/G512X.md): live only, whatever 0x8101 says runs, kept by G-Lite and sent again after the
+    // keyboard's switch scan and by the next page, up to 4.0 mm.
+    static string G512XAnalog()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g512xanalog", Name = "G512 X 75", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B08, 0x1B10, 0x1B20, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 }
+        };
+        KeyboardPage page = null;
+        var keyboard = FakeG915.G512XAnalog();
+        Action<int, int> live = (actuation, distance) =>
+        {
+            byte[] actuationTag, distanceTag;
+            if (!keyboard.RapidTrigger || !keyboard.LiveTags.TryGetValue(0, out actuationTag) || !keyboard.LiveTags.TryGetValue(1, out distanceTag)
+                || !actuationTag.SequenceEqual(Analog.Tag(Analog.Keys(keyboard), actuation))
+                || !distanceTag.SequenceEqual(Analog.Tag(Analog.Keys(keyboard), distance)))
+                throw new InvalidOperationException("the keyboard holds other analog settings");
+        };
+        Action forget = () => { keyboard.LiveTags.Clear(); keyboard.RapidTrigger = false; };
+        string text;
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Pick("View", "Analog");
+            script.Do("check nothing sent", () => { if (keyboard.LiveTags.Count > 0) throw new InvalidOperationException("a tag was sent"); });
+            script.Slide("Actuation point", 35);
+            script.Press("Rapid Trigger");
+            script.Slide("Distance", 6);
+            script.Do("check them sent", () => live(35, 6));
+            script.Do("a switch scan ends", () =>
+            {
+                forget();
+                page.Heard(6, 3, FakeHidpp.Hex("11FF0630020080"));
+            });
+            script.Do("check them sent again", () => live(35, 6));
+            script.Do("quit", () => page.Exiting());
+            text = script.Text;
+        }
+        forget();
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Do("check them sent on connecting", () => live(35, 6));
+            script.Pick("View", "Analog");
+            script.Do("quit", () => page.Exiting());
+            return text + script.Text;
+        }
+    }
+
     // The G515 RAPID TKL's onboard profiles, P1 to P3 in the footer (docs/G515-RAPID.md): a lighting saved to P1 (its records only,
     // its entry's CRC32 and the directory's, the other files untouched); P2 picked here (0x8101 fn 9, the live lighting set again over
     // it), FN+F2 on the keyboard (its 0x8101 event) and a switch found when the window is activated; a save refused when the keyboard
@@ -2846,6 +2894,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("prox60", Generic);
         yield return new KeyValuePair<string, Func<string>>("rapid", RapidTkl);
         yield return new KeyValuePair<string, Func<string>>("rapidanalog", RapidAnalog);
+        yield return new KeyValuePair<string, Func<string>>("g512xanalog", G512XAnalog);
         yield return new KeyValuePair<string, Func<string>>("litra", Litra);
         yield return new KeyValuePair<string, Func<string>>("superlight", Superlight);
         yield return new KeyValuePair<string, Func<string>>("g502xplus", G502XPlus);

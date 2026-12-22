@@ -496,7 +496,7 @@ class MainWindow : Form
                 if (sender != null && pages.TryGetValue(sender.Key, out page) && page is MousePage)
                     ((MousePage)page).Heard(report[2], report[3] >> 4);
                 if (sender != null && pages.TryGetValue(sender.Key, out page) && page is KeyboardPage)
-                    ((KeyboardPage)page).Heard(report[2], report[3] >> 4);
+                    ((KeyboardPage)page).Heard(report[2], report[3] >> 4, report);
                 if (sender != null && pages.TryGetValue(sender.Key, out page) && page is MicPage) ((MicPage)page).Heard(report);
                 return;
             }

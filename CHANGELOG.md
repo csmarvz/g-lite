@@ -2,8 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- PRO X TKL RAPID: the **Analog** view (actuation point up to 4.0 mm, Rapid Trigger and its distance), and Save into the running profile for it and for the lighting, with backups, as on the G515 RAPID TKL. Its analog settings' places in the profile are from [RetroGamerGER's work on Lghub](https://github.com/HolyJoey/Lghub/pull/3), saved on a real one. Experimental: not tried with G-Lite.
+- G512 X 75: the **Analog** view, live only: G-Lite keeps the values and sets them again when the keyboard connects. From [maxishk's work on OpenLogi](https://github.com/AprilNEA/OpenLogi/issues/2817), checked on a real one. Experimental: not tried with G-Lite.
+
 ### Changed
 
+- PRO X TKL RAPID: its lighting is taken without switching it out of its onboard profiles, so their actuation point and Rapid Trigger stay in force.
 - G515 RAPID TKL: the Analog view reported working on a real one, from @jmapagchema's test of 0.1.23-alpha.2 (#48). Simpler: it shows the running profile's actuation point and Rapid Trigger, sends a change live and Save writes it into that profile, without the Profile's or G-Lite's choice, the note, or a question before saving over per-key points. Rapid Trigger's distance is saved too, in a file of its own as G HUB does, not tried on a real one yet.
 
 ### Fixed

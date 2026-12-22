@@ -533,6 +533,8 @@ class FakeG915 : Hidpp
     // listed file, and its fn 2 (Rapid Trigger's switch); a profile run drops the tags, as RigDeck saw.
     public readonly Dictionary<int, byte[]> LiveTags = new Dictionary<int, byte[]>();
     public bool RapidTrigger;
+    // 0x1B08 fn 0: the G515 RAPID's report's (2.5 mm the top).
+    public byte[] AnalogInfo = FakeHidpp.Hex("01058019");
     List<byte> fileBuffer = new List<byte>();
 
     // The real keyboard's directory lists profiles 1 to 3 (docs/G815-G915.md). Profiles 2 and 3 are copies of 1 with static red and blue keys.
@@ -654,6 +656,16 @@ class FakeG915 : Hidpp
         return keyboard;
     }
 
+    // With 0x1B08 version 1 (4.0 mm the top, in two bytes: OpenLogi) and its report's directory, which reads no further.
+    public static FakeG915 G512XAnalog()
+    {
+        var keyboard = G512X();
+        keyboard.Index[0x1B08] = 15;
+        keyboard.AnalogInfo = FakeHidpp.Hex("0105800028");
+        keyboard.Files = new Dictionary<int, byte[]> { { 0x0000, FakeHidpp.Hex("B81BC3CF06018101406F15ED975F0802") } };
+        return keyboard;
+    }
+
     public static FakeG915 G512X()
     {
         return new FakeG915
@@ -724,8 +736,8 @@ class FakeG915 : Hidpp
         else if (Index.ContainsKey(0x1B10) && featureIndex == Index[0x1B10]) FakeHidpp.Controls(ControlList, fn, parameters, reply);
         else if (Index.ContainsKey(0x1B08) && featureIndex == Index[0x1B08])
         {
-            // fn 0 as the G515 RAPID's report reads it (2.5 mm the top), fn 1 all zeros.
-            if (fn == 0) FakeHidpp.Hex("01058019").CopyTo(reply, 0);
+            // fn 1 all zeros, as the G515 RAPID's report reads it.
+            if (fn == 0) AnalogInfo.CopyTo(reply, 0);
             else if (fn == 2) RapidTrigger = parameters[0] == 1;
             else if (fn != 1) throw new HidppError(7, "invalid function");
         }
@@ -2537,7 +2549,7 @@ static class DemoDevices
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8081, 0x8100 } },
             new FoundDevice { Key = "demo|g512x", Name = "G512 X 75", Kind = "keyboard",
                 Link = "USB", Index = 0xFF, Firmware = "U1 81.05, build 0020",
-                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
+                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B08, 0x1B10, 0x1B20, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
             new FoundDevice { Key = "demo|g515rapid", Name = "G515 RAPID TKL", Kind = "keyboard",
                 Link = "USB", Index = 0xFF, Firmware = "U1 78.00, build 0004",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B05, 0x1B08, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },

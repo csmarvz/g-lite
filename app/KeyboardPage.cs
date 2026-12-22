@@ -174,6 +174,11 @@ class KeyboardPage : DevicePage
     // actuation point.
     readonly AnalogSection analog;
     AnalogProfile analogProfile;
+    // On a keyboard that stores none (the G512 X): what was set here, kept in settings.txt and sent on each connection; null for none.
+    volatile AnalogSettings analogKept;
+    string AnalogKey { get { return "analog." + found.SettingsKey; } }
+    // 0x8071's index on a keyboard with 0x1B20: its event ends a switch scan, which drops the analog settings (OpenLogi).
+    byte scanFeature;
     int analogTop = Analog.DefaultTop;
     readonly List<int> views = new List<int> { SettingsView };
     int openView;
@@ -552,7 +557,8 @@ class KeyboardPage : DevicePage
         bool keysShown = kind.GKeys != null || kind.KeyFiles && found.Has(0x1B05) && found.Has(0x1B10) && found.Has(0x8101);
         if (keysShown) views.Add(KeysView);
         if (gameMode) views.Add(GameView);
-        if (kind.AnalogSwitches) views.Add(AnalogView);
+        bool analogSwitches = kind.AnalogSwitches && found.Has(0x1B08) && found.Has(0x8101);
+        if (analogSwitches) views.Add(AnalogView);
         if (views.Count > 1)
         {
             // Right of the preset row, which reaches 436 while a preset is named: three views get 64 px each, so Game mode is "Game".
@@ -581,8 +587,9 @@ class KeyboardPage : DevicePage
             };
             game.HeightChanged += () => { if (openView == GameView) FitBody(game.Height); };
         }
-        if (kind.AnalogSwitches)
+        if (analogSwitches)
         {
+            if (!kind.SavesRunningProfile) analogKept = AnalogSettings.FromText(Settings.Get(AnalogKey));
             analog = new AnalogSection(this, sheet, kind.Keys, BodyTop, PictureHeight);
             analog.HeightChanged += () => { if (openView == AnalogView) FitBody(analog.Height); };
             analogSent = analog.Settings.ToText();
@@ -1150,13 +1157,24 @@ class KeyboardPage : DevicePage
 
     protected override bool ReopensWhenFound
     {
-        get { return game != null && game.KeyCodes.Count > 0 || analog != null && analog.Settings.Edited; }
+        get { return game != null && game.KeyCodes.Count > 0 || AnalogAgain != null; }
     }
 
-    // Only to the profile the values are from, and not on FN+F5, which keeps its own.
-    static void SetAnalogLive(Hidpp hidpp, AnalogSettings settings, int top)
+    // What goes to the keyboard again when it lost it; null for nothing.
+    AnalogSettings AnalogAgain
     {
-        if (settings.Entry < 0 || KeyboardCalls.RunningFile(hidpp) != settings.Entry) return;
+        get
+        {
+            if (analog == null) return null;
+            var settings = analog.Settings;
+            return !kind.SavesRunningProfile ? analogKept : settings.Edited ? settings : null;
+        }
+    }
+
+    // On the RAPID keyboards only to the profile the values are from, and not on FN+F5, which keeps its own.
+    void SetAnalogLive(Hidpp hidpp, AnalogSettings settings, int top)
+    {
+        if (settings.Entry < 0 || kind.SavesRunningProfile && KeyboardCalls.RunningFile(hidpp) != settings.Entry) return;
         Analog.SetLive(hidpp, settings, top);
     }
 
@@ -1164,13 +1182,15 @@ class KeyboardPage : DevicePage
     // which drops what was set live. A failure only logs: what came before it worked.
     void SendAnalogAgain(Hidpp hidpp)
     {
-        if (analog == null || !analog.Settings.Edited) return;
-        try { SetAnalogLive(hidpp, analog.Settings, analogTop); }
+        var settings = AnalogAgain;
+        if (settings == null) return;
+        // Kept ones are sent before the first load has read the top.
+        try { SetAnalogLive(hidpp, settings, kind.SavesRunningProfile ? analogTop : Analog.Top(hidpp)); }
         catch (Exception ex) { Log.Add(DeviceLabel, "error", "Analog settings: " + ex.Message); }
     }
 
-    // Every profile run from this screen goes through these two, but a restored one's (its own values are wanted), so G-Lite's analog settings follow; the keyboard then shows the
-    // profile's lighting, which the next load claims again.
+    // Every profile run from this screen goes through these two, but a restored one's (its own values are wanted), so
+    // G-Lite's analog settings follow; the keyboard then shows the profile's lighting, which the next load claims again.
     void RunProfile(Hidpp hidpp, OnboardEntry entry)
     {
         KeyboardCalls.RunFile(hidpp, entry);
@@ -1191,6 +1211,14 @@ class KeyboardPage : DevicePage
         var settings = analog.Settings;
         analogSent = settings.ToText();
         LogUserAction("Analog settings " + analogSent);
+        if (!kind.SavesRunningProfile)
+        {
+            analogKept = settings;
+            Settings.Set(AnalogKey, analogSent);
+            analogProfile = settings.AsProfile();
+            RefreshControls();
+            ClearStatus();
+        }
         int top = analogTop;
         RunOnDevice(hidpp => SetAnalogLive(hidpp, settings, top), null,
             message => ShowStatus("The keyboard didn't take the analog settings: " + message, true));
@@ -1921,8 +1949,11 @@ class KeyboardPage : DevicePage
     // 0x8100 event fn 0 is a new running profile on the mice (MousePage.Heard); 0x8040 event fn 0 a new brightness, from the
     // keyboard's brightness key. The G815 sends both (2026-11-20); the window's activation checks too (MainWindow), for an event missed
     // while G-Lite was closed or a keyboard that sends none.
-    public void Heard(byte feature, int fn)
+    public void Heard(byte feature, int fn, byte[] report = null)
     {
+        // The end of a switch scan: 0x8071 event fn 3 `02 00 80` (docs/research/keyboards.md, OpenLogi's adapter).
+        if (fn == 3 && scanFeature != 0 && feature == scanFeature && report != null && report[4] == 2 && report[5] == 0 && report[6] == 0x80)
+            RunOnDevice(SendAnalogAgain);
         if (fn != 0) return;
         if (profilesFeature != 0 && feature == profilesFeature) CheckSlot();
         if (filesFeature != 0 && feature == filesFeature) CheckFile();
@@ -2447,7 +2478,7 @@ class KeyboardPage : DevicePage
     {
         get
         {
-            return analog != null && analog.Settings.Edited && analogProfile != null && runningFile == analogProfile.Entry
+            return analog != null && kind.SavesRunningProfile && analog.Settings.Edited && analogProfile != null && runningFile == analogProfile.Entry
                 && analog.Settings.Entry == analogProfile.Entry && !takenOver;
         }
     }
@@ -2457,6 +2488,7 @@ class KeyboardPage : DevicePage
         string name = profileFiles.Count > 1 && profileFiles.Any(entry => entry.Number == runningFile) ? FileName(runningFile) : "the keyboard";
         if (runningFile == Analog.Customizable) return "FN+F5 runs, with its own analog settings";
         if (analogProfile == null) return "";
+        if (!kind.SavesRunningProfile) return analogKept == null ? "" : "Set by G-Lite, not saved to the keyboard";
         return (AnalogSavable ? "Set live, not saved to " : "Saved in ") + name;
     }
 
@@ -2768,6 +2800,7 @@ class KeyboardPage : DevicePage
             // A keyboard whose idle times are saved (the G915 X) shows the profile's, even under an effect G-Lite can't read or a
             // remembered lighting, so a save doesn't write the defaults over them.
             if (analog != null) analogTopRead = Analog.Top(hidpp);
+            if (analog != null && found.Has(0x1B20)) scanFeature = hidpp.FeatureIndex(0x8071);
             if (kind.SavesRunningProfile && (lighting == null || !kind.NoIdleTimes || analog != null))
                 try
                 {
@@ -2814,7 +2847,7 @@ class KeyboardPage : DevicePage
             running = runningRead;
             profileFiles = filesRead;
             runningFile = runningFileRead;
-            analogProfile = analogRead;
+            analogProfile = analog == null || kind.SavesRunningProfile ? analogRead : (analogKept ?? new AnalogSettings()).AsProfile();
             analogTop = analogTopRead;
             takenOver = hostRead;
             takenBy = hostRead && takenByRead != null && takenByRead.Count > 0 ? takenByRead : null;

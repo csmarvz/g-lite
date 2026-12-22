@@ -157,6 +157,20 @@ From OpenMouse's onboard driver ([keyboard-protocol](https://github.com/OpenMous
 - **G HUB stores Rapid Trigger's distance as such a file.** Copying a desktop profile to M1, it wrote the profile (109 bytes, 08), the actuation points (206 bytes, 09), the distances (178 bytes, 88 keys at `04`, 0B, entry 06) and a six-entry directory; all read back after unplugging. The actuation point then changed to 1.0 mm: a new file at 0D, entry 05 replaced by 07, the profile's byte 94 (0x5E) `07`; the distance's entry 06 and file as they were. How the keys behaved wasn't checked.
 - On FN+F5 there, a lighting save by logirgb ran profile 1 and FN+F5 stopped switching until the keyboard was unplugged.
 
+### The PRO X TKL RAPID's analog settings, saved on a real one, read 2026-12-22
+
+[HolyJoey/Lghub#3](https://github.com/HolyJoey/Lghub/pull/3) by RetroGamerGER (MIT, open then; `rapid_profile.py`), developed on a wired PRO X TKL RAPID (C35B, U1 70.04 build 0020) and read back there after a replug:
+
+- Its 109-byte profiles hold the G515 RAPID's analog bytes at the same places: 0x5B the actuation point, 0x5C Rapid Trigger, then four links of two bytes, 0x5D the actuation file, 0x5F the distances, 0x61 and 0x63 (probably 0x1B08's tags 2 and 3, multi-action and key priority). `FF` none, `00 <number>` a user directory entry.
+- It saves both files: the new file, the profile, then the directory, each read back; both kinds of file with an entry of kind 0 (G HUB gives the distances kind 1), 102 keys (0x00 to 0x5C, 0x64 to 0x6A, 0x6E, 0x6F), values 1 to 40. A file another profile names is copied, else written in place. That a key fires at the saved values isn't said.
+- Files take 128-byte sectors there too. **0x8101 fn 8 answers error 4 for a length that matches no file at that sector**, so it tries every length from 1 to 1024 to tell a free sector from one holding a file the directory doesn't list. The same try on a G515 RAPID could find where FN+F5's values are.
+- After a save it loads the file without running the profile, which would reset the lighting: fn 9 `1B 08 00 00 <entry> <length BE16> <CRC32>`.
+- 0x1B08 v0 there: fn 1 reads Rapid Trigger's switch; fn 4 to 6 answer invalid function (its [issue 2](https://github.com/HolyJoey/Lghub/issues/2)), as fn 4 does on the G515 RAPID. Live lighting with 0x8071 fn 5 and fn 1 alone, no host mode.
+
+### PRO X2 RAPID (C364), read 2026-12-22
+
+From PashOK7/HallJoy's notes (`docs/current/LOGITECH_RAPID_2026-10-05.md`, AGPL-3.0, facts only; testers' logs): 0x8102 v2 and 0x8103 v1 in place of 0x8101, 0x1B08 v2, whose fn 0 answers `02 05 80 01 90`: the travel in 0.01 mm (BE16 at byte 3, 4.00 mm), with 0.05 mm steps. Travel events are `<more> 5 x <key> <depth BE16>`. How 0x8102 stores or sets analog settings isn't described, so G-Lite offers none there.
+
 ## Legacy USB identity cross-check
 
 The pinned [USB ID registry](usb-id-registry.md) adds component labels C221 (G11/G15 keyboard), C223 (hub), C226/C227 (G15 refresh), C228 (G19 keyboard), C229 (G19 macro component), C22A/C22B (G110 keyboard/G-keys), C231 (G13 virtual mouse) and C2AB (G13 joystick). These are useful discovery leads, not a replacement for a full descriptor capture.
