@@ -4,18 +4,18 @@
 
 ### Added
 
-- G515 RAPID TKL: the **Analog** view, experimental: the actuation point for all keys, Rapid Trigger and its distance, from the running profile, set live and saved into it with Save. From @jmapagchema's reports, who also confirmed the view working on a real one in 0.1.23-alpha.2 (#48). Simpler since that version: no Profile's or G-Lite's choice, no note, and no question before saving over per-key points. Rapid Trigger's distance is now saved too, in a file of its own as G HUB does, not tried on a real one yet.
-- PRO X TKL RAPID: the **Analog** view (actuation point up to 4.0 mm, Rapid Trigger and its distance), and Save into the running profile for it and for the lighting, with backups, as on the G515 RAPID TKL. Its analog settings' places in the profile are from [RetroGamerGER's work on Lghub](https://github.com/HolyJoey/Lghub/pull/3), saved on a real one. Experimental: not tried with G-Lite.
-- G512 X 75: the **Analog** view, live only: G-Lite keeps the values and sets them again when the keyboard connects. From [maxishk's work on OpenLogi](https://github.com/AprilNEA/OpenLogi/issues/2817), checked on a real one. Experimental: not tried with G-Lite.
+- G515 RAPID TKL: **Analog** view with actuation point, Rapid Trigger and distance, thanks to @jmapagchema's reports (#48) (confirmed working, Rapid Trigger distance save to be confirmed).
+- PRO X TKL RAPID: **Analog** view as well, thanks to [RetroGamerGER's work on Lghub](https://github.com/HolyJoey/Lghub/pull/3). Experimental: not tried with G-Lite.
+- G512 X 75: **Analog** view as well, live only, thanks to [maxishk's work on OpenLogi](https://github.com/AprilNEA/OpenLogi/issues/2817). Experimental: not tried with G-Lite.
 
 ### Changed
 
 - PRO X TKL RAPID: its lighting is taken without switching it out of its onboard profiles, so their actuation point and Rapid Trigger stay in force.
-- G502 HERO: now listed as working, confirmed on a real one (lighting, bindings, DPI stages saved and kept after a replug), from @wow-ai-awesome's report (#49). The G515 LIGHTSPEED TKL on its USB cable works too (lighting, saving to the keyboard, Game mode keys), from the same report.
+- G502 HERO: now listed as working, confirmed on a real one (lighting, bindings, DPI stages saved and kept after a replug), thanks to @wow-ai-awesome's report (#49). The G515 LIGHTSPEED TKL on its USB cable is confirmed working too (lighting, saving to the keyboard, Game mode keys).
 
 ### Fixed
 
-- G515: many key bindings (12 or more) or long macros could overwrite each other in the keyboard's memory when saved. Found by reading how G HUB places its files, not reported.
+- G515: many key bindings (12 or more) or long macros could overwrite each other in the keyboard's memory when saved.
 
 ## [0.1.23-alpha.2] - 2026-12-20
 
