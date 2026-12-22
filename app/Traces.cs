@@ -2631,6 +2631,70 @@ static class Traces
         }
     }
 
+    // The G-Shift layer (docs/g-shift.md) on a G502 X PLUS: P2, whose Sniper is G-Shift as it came, its wheel's rows too, then P3, whose
+    // layer was never written, saved once G9 is G-Shift; a preset with the layer; a macro picked for a row of it in Bind.
+    static string GShift()
+    {
+        var device = FakeMouse.G502XPlus();
+        var found = new FoundDevice
+        {
+            Key = "trace|gshift", Name = "G502 X PLUS", Kind = "mouse", Link = "LIGHTSPEED", Index = 1, WirelessId = 0x4099,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x2121, 0x2201, 0x8060, 0x8071, 0x8081, 0x8100, 0x8110 }
+        };
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        {
+            script.Pick("Onboard profile", "P2");
+            script.Pick("View", "Bindings");
+            script.Press("G-Shift layer");
+            script.Pick("G-Shift + Wheel up", "Next track");
+            script.Press("Save to P2");
+            script.Pick("Onboard profile", "P3");
+            script.Press("G-Shift layer");
+            script.Pick("G9", "G-Shift");
+            script.Menu("More preset actions", "Save as new preset…");
+            script.Type("Shift");
+            script.Press("Save");
+            script.Press("Save to P3");
+            // Clears "Saved to the mouse", which would go by itself 8 s later, partway through the macro.
+            script.Pick("G8", "Mute");
+            script.Press("Revert changes");
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "A", Keys.A);
+            script.Press("Stop");
+            script.Press("Bind");
+            script.Press("Bind in the G-Shift layer");
+            script.PressKeys("Bind list", "Down, Enter", Keys.Down, Keys.Enter);
+            script.Press("Onboard macros");
+            return script.Text;
+        }
+    }
+
+    static string G815GShift()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g815gshift", Name = "G815 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8100 }
+        };
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeG915())))
+        {
+            script.Pick("View", "Bindings");
+            script.Click("G2");
+            script.Press("G-Shift layer");
+            script.Press("G-Shift layer");
+            script.Pick("G1", "G-Shift");
+            script.Press("G-Shift layer");
+            script.Click("G3");
+            script.Pick("G-Shift + G3", "Mute");
+            script.Click("G1");
+            script.Press("Save to M1");
+            script.Menu("Backups", "Restore the factory profile");
+            return script.Text;
+        }
+    }
+
     static string G9x()
     {
         var found = new FoundDevice
@@ -2955,6 +3019,8 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("startup", Startup);
         yield return new KeyValuePair<string, Func<string>>("lightsync", Lightsync);
         yield return new KeyValuePair<string, Func<string>>("buttons", Buttons);
+        yield return new KeyValuePair<string, Func<string>>("gshift", GShift);
+        yield return new KeyValuePair<string, Func<string>>("g815gshift", G815GShift);
         yield return new KeyValuePair<string, Func<string>>("g9x", G9x);
         yield return new KeyValuePair<string, Func<string>>("g9", G9);
         yield return new KeyValuePair<string, Func<string>>("g700", G700);

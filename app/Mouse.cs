@@ -66,11 +66,23 @@ class MouseSettings
     public int ShiftStage = -1, ShiftDpi = -1;
     public MouseLight Light;
     public byte[][] Buttons;
+    // The G-Shift layer, as MouseProtocol.State.ShiftButtons; null on a mouse without one, and in a preset without a G-Shift button.
+    // ShiftWheelAt: Bindings.WheelAt, for a save; -1 otherwise.
+    public byte[][] ShiftButtons;
+    public int ShiftWheelAt = -1;
     // The SUPERSTRIKE's left and right click, as MouseProtocol.State.AnalogButtons; null on other mice. Not in presets.
     public byte[][] AnalogButtons;
     // A preset's macros by button slot: their steps, so applying it binds the same macro wherever the mouse holds it now; null in
     // a preset without them (docs/macros-plan.md, "In presets").
-    public Dictionary<int, byte[]> MacroSteps;
+    public Dictionary<int, byte[]> MacroSteps, ShiftMacroSteps;
+
+    // The buttons, then their G-Shift layer when there's one, by one slot number: what a macro can be bound to.
+    public byte[][] AllButtons { get { return Bindings.Both(Buttons, ShiftButtons); } }
+
+    public void SetButton(int slot, byte[] binding)
+    {
+        if (slot < Buttons.Length) Buttons[slot] = binding; else ShiftButtons[slot - Buttons.Length] = binding;
+    }
 
     public MouseSettings Clone()
     {
@@ -79,7 +91,8 @@ class MouseSettings
             Dpi = Dpi, Rate = Rate, Stage = Stage, Sleep = Sleep, PowerOff = PowerOff, ShiftStage = ShiftStage, ShiftDpi = ShiftDpi,
             StageDpis = StageDpis == null ? null : (int[])StageDpis.Clone(),
             Light = Light == null ? null : Light.Clone(),
-            Buttons = Bindings.Copy(Buttons), AnalogButtons = Bindings.Copy(AnalogButtons)
+            Buttons = Bindings.Copy(Buttons), ShiftButtons = Bindings.Copy(ShiftButtons), ShiftWheelAt = ShiftWheelAt,
+            AnalogButtons = Bindings.Copy(AnalogButtons)
         };
     }
 
@@ -94,6 +107,7 @@ class MouseSettings
     // Then each macro button's slot and steps (macroSteps gives them, null for another binding), as <slot>:<steps> apart by
     // spaces. A new macro's slot holds the saved binding in the buttons (00000000 without one): an older G-Lite reads only the
     // buttons, and 00000000 would point it to sector 0.
+    // Last, with a button set to G-Shift: its layer and that layer's macros, the same way (a new macro's slot unset).
     public string ToText() { return ToText(null, null); }
 
     public string ToText(Func<byte[], byte[]> macroSteps, byte[][] saved)
@@ -109,12 +123,35 @@ class MouseSettings
         fields.Add(StageDpis == null ? "" : Stage.ToString());
         fields.Add(ShiftStage < 0 ? "" : ShiftStage.ToString());
         fields.Add(ShiftDpi < 0 ? "" : ShiftDpi.ToString());
-        var steps = Buttons == null || macroSteps == null ? new string[0]
-            : Enumerable.Range(0, Buttons.Length).Where(i => macroSteps(Buttons[i]) != null)
-                .Select(i => i + ":" + Macros.Key(macroSteps(Buttons[i]))).ToArray();
-        fields.Add(string.Join(" ", steps));
+        fields.Add(StepsText(Buttons, macroSteps));
+        // As shown, so a layer never written matches its preset once saved, and without the slots G-Lite doesn't list.
+        var layer = Bindings.HasGShift(Buttons) && ShiftButtons != null
+            ? Bindings.ShownLayer(Buttons, ShiftButtons, ShiftWheelAt).Take(ShiftWheelAt >= 0 ? ShiftWheelAt + 2 : Buttons.Length).ToArray() : null;
+        fields.Add(layer == null ? "" : string.Concat(layer.Select(binding => Macros.Key(Macros.IsNew(binding) ? Bindings.Unset : binding))));
+        fields.Add(StepsText(layer, macroSteps));
         while (fields.Count > 1 && fields[fields.Count - 1] == "") fields.RemoveAt(fields.Count - 1);
         return string.Join(",", fields);
+    }
+
+    static string StepsText(byte[][] bindings, Func<byte[], byte[]> macroSteps)
+    {
+        if (bindings == null || macroSteps == null) return "";
+        return string.Join(" ", Enumerable.Range(0, bindings.Length).Where(i => macroSteps(bindings[i]) != null)
+            .Select(i => i + ":" + Macros.Key(macroSteps(bindings[i]))));
+    }
+
+    static byte[][] BindingsFrom(string[] parts, int field)
+    {
+        if (parts.Length <= field || parts[field].Length == 0 || parts[field].Length % 8 != 0) return null;
+        return Enumerable.Range(0, parts[field].Length / 8)
+            .Select(i => Enumerable.Range(0, 4).Select(byteIndex => Convert.ToByte(parts[field].Substring(i * 8 + byteIndex * 2, 2), 16)).ToArray())
+            .ToArray();
+    }
+
+    static Dictionary<int, byte[]> StepsFrom(string[] parts, int field)
+    {
+        if (parts.Length <= field || parts[field].Length == 0) return null;
+        return parts[field].Split(' ').Select(entry => entry.Split(':')).ToDictionary(entry => int.Parse(entry[0]), entry => Backups.Bytes(entry[1]));
     }
 
     public static MouseSettings FromText(string text)
@@ -129,20 +166,12 @@ class MouseSettings
                 Period = int.Parse(parts[3]), Bright = int.Parse(parts[4]), Leds = parts.Length > 7 ? MouseLight.LedsFrom(parts[7]) : null
             },
             Rate = parts.Length > 5 ? int.Parse(parts[5]) : 0,
-            Buttons = parts.Length > 6 && parts[6].Length % 8 == 0 && parts[6].Length > 0
-                ? Enumerable.Range(0, parts[6].Length / 8)
-                    .Select(i => Enumerable.Range(0, 4)
-                        .Select(byteIndex => Convert.ToByte(parts[6].Substring(i * 8 + byteIndex * 2, 2), 16))
-                        .ToArray())
-                    .ToArray()
-                : null,
+            Buttons = BindingsFrom(parts, 6), ShiftButtons = BindingsFrom(parts, 13),
             StageDpis = parts.Length > 8 && parts[8].Length > 0 ? parts[8].Split(' ').Select(int.Parse).ToArray() : null,
             Stage = parts.Length > 9 && parts[9].Length > 0 ? int.Parse(parts[9]) : -1,
             ShiftStage = parts.Length > 10 && parts[10].Length > 0 ? int.Parse(parts[10]) : -1,
             ShiftDpi = parts.Length > 11 && parts[11].Length > 0 ? int.Parse(parts[11]) : -1,
-            MacroSteps = parts.Length > 12 && parts[12].Length > 0
-                ? parts[12].Split(' ').Select(entry => entry.Split(':')).ToDictionary(entry => int.Parse(entry[0]), entry => Backups.Bytes(entry[1]))
-                : null,
+            MacroSteps = StepsFrom(parts, 12), ShiftMacroSteps = StepsFrom(parts, 14),
         };
     }
 }
@@ -180,7 +209,7 @@ interface IMouse
     // backup) and pointed to; backupSector gives the backup's sectors or pages.
     byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
         Action<Dictionary<string, byte[]>> backup);
-    // Another profile's buttons (sector: its sector or page), read without running it, and the macros they point to by Macros.Key;
+    // Another profile's buttons, its G-Shift layer after them where State.ShiftButtons is one (sector: its sector or page), read without running it, and the macros they point to by Macros.Key;
     // null on a mouse whose other profiles aren't read, or one that doesn't check.
     byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros);
     // Writes another profile than the one running, read again: each button that changed from before to after, and still holds
@@ -327,7 +356,7 @@ class HidppMouse : IMouse
         if (!state.SavesMacros) return null;
         var profile = MouseProtocol.ReadSector(hidpp, sector, state.SectorSize);
         if (!MouseProtocol.Valid(profile)) return null;
-        var buttons = MouseProtocol.ProfileButtons(profile, state.ButtonCount, Wide);
+        var buttons = MouseProtocol.ProfileButtons(profile, state, Wide);
         macros = Macros.Read(hidpp, buttons, state.SectorSize);
         return buttons;
     }
@@ -335,7 +364,7 @@ class HidppMouse : IMouse
         Action<Dictionary<string, byte[]>> backup)
     {
         var profile = MouseProtocol.ReadSector(hidpp, sector, state.SectorSize);
-        var buttons = MouseProtocol.ProfileButtons(profile, state.ButtonCount, Wide);
+        var buttons = MouseProtocol.ProfileButtons(profile, state, Wide);
         bool changed = false;
         for (int i = 0; i < buttons.Length && i < before.Length && i < after.Length; i++)
             if (!before[i].SequenceEqual(after[i]) && buttons[i].SequenceEqual(before[i])) { buttons[i] = after[i]; changed = true; }

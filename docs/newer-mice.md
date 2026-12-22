@@ -39,7 +39,7 @@ The PRO X SUPERLIGHT 2 (Featherweight's fn 0 reply: `01 07 01 05 01 05 10 00 FF 
 - **DPI:** these mice refuse 0x2202 fn 6 while they run their profile (error 5, seen by logi-cli and OpenGMice), so `HidppMouse.SendDpi` only picks the stage, and an edited stage's DPI waits for the save ("DPI changes when saved to the mouse"). The report rate waits for the save too.
 - **Formats 6 and 8** are saved the same way. OMM's builders ([research/omm/](research/omm/README.md)) put every byte `BuildWide` writes in the same place: format 6 lacks bunny hopping at 0x25, format 8 (a SUPERSTRIKE, per superstrike-studio, which calls it a PRO X3) adds analog buttons (HITS) at 0x26–0x2B. Both have 12 button slots (48 bytes from 0x30), as format 7 does, so G-Lite reads at most 12. Neither has been saved on a real mouse in G-Lite. For format 6 there is only OMM's code, lomm (which writes formats 6 and up but was tried on format 7) and lomm-web's offsets.
 - **Profiles in the footer** (P1, P2…), picked and turned on as on the G Pro Wireless: formats 6 to 8 read the same directory (`MouseProtocol.DirectoryProfiles`). Untried on any of them. Where the running profile reads as off, the enabled byte means something else (OMM writes 00 for on on the original SUPERLIGHT), so G-Lite shows no profiles there and never turns one on.
-- **Not done:** lift-off, bunny-hop prevention, timeouts, the G-shift layer, the lighting flags at 0xFC.
+- **Not done:** lift-off, bunny-hop prevention, timeouts, the lighting flags at 0xFC.
 
 ## Format 4: the original PRO X SUPERLIGHT
 

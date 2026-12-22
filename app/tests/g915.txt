@@ -35,6 +35,18 @@ open
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8040 fn1
   8071 fn0  FF FF
   8071 fn0
@@ -73,6 +85,18 @@ open
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8040 fn1
   8071 fn0  FF FF
   = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=80 Speed=53 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=M1 [Revert (off)] [Save to M1 (off)] Pause on low battery=off (off) Dim after=1 min Dim to=50% Turn off after=5 min
@@ -151,6 +175,18 @@ pick G-Lite preset –
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8040 fn1
   8071 fn0  FF FF
   = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=50 Speed=53 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=M1 [Revert (off)] [Save to M1 (off)] Pause on low battery=off (off) Dim after=1 min Dim to=50% Turn off after=5 min
@@ -306,16 +342,16 @@ menu Backups > Restore the factory profile
   8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
   8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80 02 00 45
   8100 fn7  90 0D FF 01 90 0D FF 02 90 0D FF 03 FF FF FF FF
-  8100 fn7  00 04 00 00 00 04 00 02 00 04 00 04 00 04 00 06
-  8100 fn7  00 04 00 08 00 04 00 0A 00 04 00 0C 00 04 00 0E
-  8100 fn7  00 04 00 10 00 04 00 12 00 04 00 14 00 04 00 16
-  8100 fn7  90 0D FF 01 90 0D FF 02 90 0D FF 03 FF FF FF FF
+  8100 fn7  90 0D 00 03 FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
   8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
   8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
   8100 fn7  41 00 55 00 4C 00 54
   8100 fn7  03 00 00 00 00 00 13 88 64 00 00 03
   8100 fn7  00 13 88 64 00 00 03 00 00 00 00 00 13 88 32
-  8100 fn7  00 03 00 00 00 00 00 13 88 32 00 00 00 73 CB
+  8100 fn7  00 03 00 00 00 00 00 13 88 32 00 00 00 85 DF
   8100 fn8
   8100 fn5  00 01
   8100 fn5  00 01 00 10
@@ -420,6 +456,18 @@ pick Onboard profile M2
   8100 fn5  00 02 00 D0
   8100 fn5  00 02 00 E0
   8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8040 fn1
   8071 fn0  FF FF
   = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Your color> Solid color=off (off) Direction=- (off) Brightness=50 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=M2 [Revert (off)] [Save to M2 (off)] Pause on low battery=off (off) Dim after=1 min Dim to=50% Turn off after=5 min
@@ -469,6 +517,18 @@ M3 pressed on the keyboard
   8100 fn5  00 03 00 D0
   8100 fn5  00 03 00 E0
   8100 fn5  00 03 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8040 fn1
   8071 fn0  FF FF
   = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Your color> Solid color=off (off) Direction=- (off) Brightness=50 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=M3 [Revert (off)] [Save to M3 (off)] Pause on low battery=off (off) Dim after=1 min Dim to=50% Turn off after=5 min

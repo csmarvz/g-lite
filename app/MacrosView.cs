@@ -47,7 +47,11 @@ class MacrosView : Control
     // Bind's list: the mouse's buttons, each with what it does now; a row picked is only marked, and the list's Save (its label from
     // SaveText, on when CanSave) gives that button the macro and saves the profile (BindSaved). The onboard profiles with the one
     // running (none with fewer than two): picking one runs it (BindProfilePicked), and the list shows its buttons.
-    public Func<byte[], List<BindPanel.Row>> BindRows;
+    public Func<byte[], bool, List<BindPanel.Row>> BindRows;
+    // The device has a G-Shift layer: a toggle by the list's title shows that layer (BindRows' second argument).
+    public Func<bool> BindShift;
+    readonly Toggle bindShiftToggle;
+    readonly Label bindShiftLabel;
     // The button's slot, the macro's number and its body.
     public event Action<int, int, byte[]> BindSaved;
     // Set on a keyboard whose keys are picked on its picture: Bind hands it the macro's number, body and name in place of the list.
@@ -216,6 +220,16 @@ class MacrosView : Control
         bindPanel.Anchor = steps.Anchor;
         bindPanel.Visible = false;
         bindPanel.Picked += slot => { bindSlot = slot; ShowBind(false); };
+        bindShiftToggle = Ui.Add(this, new Toggle { AccessibleName = "Bind in the G-Shift layer", Visible = false }, 636 - Rows.ToggleWidth, 262, Rows.ToggleWidth,
+            Rows.ToggleHeight);
+        bindShiftLabel = Ui.Text(this, "G-Shift", bindShiftToggle.Left - 68, 265, () => Theme.Text, 9f);
+        bindShiftLabel.AutoSize = false;
+        bindShiftLabel.Size = new Size(60, 18);
+        bindShiftLabel.TextAlign = ContentAlignment.TopRight;
+        bindShiftLabel.Visible = false;
+        bindShiftToggle.Anchor = bindShiftLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        bindShiftToggle.Follow(bindShiftLabel);
+        bindShiftToggle.Changed += () => { bindSlot = -1; ShowBind(false); };
         bindCancelButton = Ui.Add(this, new FlatButton { Text = "Cancel", AccessibleName = "Cancel binding" }, 488, 613, 72, 32);
         bindCancelButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         bindCancelButton.Visible = false;
@@ -632,12 +646,18 @@ class MacrosView : Control
             StopCapture();
             steps.EndEdit();
             bindSlot = -1;
+            bindShiftToggle.Checked = false;
         }
-        var rows = BindRows(Body());
+        bool hasShift = BindShift != null && BindShift();
+        var rows = BindRows(Body(), hasShift && bindShiftToggle.Checked);
         if (rows == null || rows.Count == 0) { EndBind(); return; }
         string name = nameField.Box.Text.Trim();
         int slot = rows.Any(row => row.Slot == bindSlot) ? bindSlot : -1;
         bindPanel.Show(rows, slot);
+        bindShiftToggle.Visible = bindShiftLabel.Visible = hasShift;
+        // A long name ends before the toggle.
+        stepsTitle.AutoEllipsis = true;
+        stepsTitle.MaximumSize = hasShift ? new Size(bindShiftLabel.Left - stepsTitle.Left, stepsTitle.Height) : Size.Empty;
         stepsTitle.Text = "BIND " + (name == "" ? "THE MACRO" : name.ToUpperInvariant()) + " TO";
         // Save at the footer's right end, then Cancel and the profiles, as the screen's footer has them.
         string saveText = SaveText == null ? "Save" : SaveText();
@@ -671,8 +691,9 @@ class MacrosView : Control
     {
         if (!binding) return;
         binding = false;
-        bool focused = bindPanel.ContainsFocus || bindCancelButton.Focused || bindSaveButton.Focused || bindProfiles.ContainsFocus;
-        bindPanel.Visible = bindCancelButton.Visible = bindSaveButton.Visible = bindProfiles.Visible = false;
+        bool focused = bindPanel.ContainsFocus || bindCancelButton.Focused || bindSaveButton.Focused || bindProfiles.ContainsFocus
+            || bindShiftToggle.Focused;
+        bindShiftToggle.Visible = bindShiftLabel.Visible = bindPanel.Visible = bindCancelButton.Visible = bindSaveButton.Visible = bindProfiles.Visible = false;
         stepsTitle.Text = "STEPS";
         bool editing = number > 0;
         steps.Visible = sizeLabel.Visible = editing;
@@ -922,7 +943,7 @@ class MacroListBox : DrawnControl
             {
                 nameBounds.Height = row.Height / 2 + 2 * DpiScale;
                 Ui.Draw(graphics, bound, Ui.Get(8.25f, Ui.Regular),
-                    new RectangleF(nameBounds.X, row.Top + row.Height / 2, row.Width - 24 * DpiScale, row.Height / 2 - 2 * DpiScale), Theme.Dim,
+                    new RectangleF(nameBounds.X, row.Top + row.Height / 2, nameBounds.Width, row.Height / 2 - 2 * DpiScale), Theme.Dim,
                     TextFormatFlags.Top | TextFormatFlags.EndEllipsis);
             }
             Ui.Draw(graphics, shown[i].Name == "" ? "(no name)" : shown[i].Name, font, nameBounds, Theme.Text,

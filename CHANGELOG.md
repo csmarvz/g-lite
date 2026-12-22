@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.24-beta] - 2026-12-22
+
+### Added
+
+- **G-Shift**: G Pro Wireless (tested), G203, G303, G305, G305 X SUPERLIGHT, G502 (Proteus Core, Proteus Spectrum, HERO, LIGHTSPEED), G502 X, G502 X PLUS, G600, G604, G705, G903, PRO X SUPERLIGHT, PRO X SUPERLIGHT 2, PRO X 2, PRO X 2 DEX, PRO X2 SUPERSTRIKE, PRO X3 SUPERSTRIKE, G815, G915, G915 TKL.
+- Mice: Scroll up and Scroll down can be bound to a button (not on the G300, G600 and the G9x family).
+
+### Changed
+
+- G815, G915 and G915 TKL: Restore the factory profile restores the G-Shift bindings too.
+
 ## [0.1.23-beta] - 2026-12-22
 
 ### Added

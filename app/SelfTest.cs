@@ -277,6 +277,87 @@ static class SelfTest
             "the G915 X saves into its running profile, keeps host mode for live lighting and has idle times");
     }
 
+    // The G-Shift layer (docs/g-shift.md).
+    static void CheckGShift()
+    {
+        Func<string, byte[][]> bindings = hex => Enumerable.Range(0, hex.Length / 8).Select(i => FakeHidpp.Hex(hex.Substring(i * 8, 8))).ToArray();
+        Func<byte[], int, int, string> bytes = (data, at, count) => BitConverter.ToString(data, at, count).Replace("-", "");
+        var buttons = bindings("80010001" + "80010002" + "900B0000");
+        Check(Bindings.CompleteLayer(buttons, bindings("FFFFFFFF" + "800300E9" + "FFFFFFFF" + "FFFFFFFF")).SelectMany(binding => binding)
+                .SequenceEqual(FakeHidpp.Hex("80010001" + "800300E9" + "FFFFFFFF" + "FFFFFFFF"))
+            && Bindings.CompleteLayer(buttons, bindings("900B0000" + "800300E9" + "80010004"))
+                .SelectMany(binding => binding).SequenceEqual(FakeHidpp.Hex("80010001" + "800300E9" + "900B0000"))
+            && Bindings.CompleteLayer(bindings("80010001" + "80010002"), bindings("FFFFFFFF" + "900B0000"))
+                .SelectMany(binding => binding).SequenceEqual(FakeHidpp.Hex("FFFFFFFF" + "900B0000")),
+            "a G-Shift slot never set takes the button's binding, the G-Shift button's own is G-Shift or unset, and nothing changes while no "
+                + "button is G-Shift");
+
+        var device = FakeMouse.G502XPlus();
+        var state = MouseProtocol.Read(device);
+        var before = device.Sectors[1];
+        Func<MouseSettings> read = () => new MouseSettings
+        {
+            Dpi = state.Dpi, Stage = state.Stage, Rate = state.Rate, Buttons = Bindings.Copy(state.Buttons),
+            ShiftButtons = Bindings.Copy(state.ShiftButtons), ShiftWheelAt = 11
+        };
+        var kept = MouseProtocol.Build(before, read(), 0);
+        var want = read();
+        want.Buttons[4] = (byte[])Bindings.GShift.Clone();
+        want.ShiftButtons = want.ShiftButtons.Select(binding => (byte[])Bindings.Unset.Clone()).ToArray();
+        want.ShiftButtons[12] = FakeHidpp.Hex("800300E9");
+        var unwheeled = (byte[])before.Clone();
+        for (int i = 0x4C; i < 0x54; i++) unwheeled[i] = 0xFF;
+        var built = MouseProtocol.Build(unwheeled, want, 0);
+        Check(state.ShiftButtons.Length == 16 && kept.Skip(0x20).Take(0x80).SequenceEqual(before.Skip(0x20).Take(0x80))
+            && bytes(built, 0x30, 4) == "900B0000" && bytes(built, 0x4C, 8) == "9010000090110000"
+            && bytes(built, 0x60, 12) == bytes(built, 0x20, 12) && bytes(built, 0x70, 4) == "FFFFFFFF"
+            && bytes(built, 0x8C, 12) == "90100000800300E9FFFFFFFF" && MouseProtocol.Valid(built),
+            "a save leaves the G-Shift layer as read while no button is G-Shift, and fills it, a G502 X's wheel too, once one is");
+
+        var text = want.ToText();
+        var preset = MouseSettings.FromText(text);
+        want.ShiftButtons = Bindings.CompleteLayer(want.Buttons, want.ShiftButtons);
+        want.ShiftButtons[11] = Bindings.Wheel(0);
+        Check(preset.ShiftButtons.Length == 13 && preset.ShiftButtons[12].SequenceEqual(FakeHidpp.Hex("800300E9")) && want.ToText() == text
+            && read().ToText().Split(',').Length <= 12,
+            "a preset holds the G-Shift layer only with a G-Shift button, and reads the same once the layer is saved");
+
+        var report = new FakeG600().Modes[0];
+        var g600 = G600Mouse.Decode(report);
+        var g600Want = new MouseSettings
+        {
+            Dpi = g600.Dpi, Stage = g600.Stage, Rate = g600.Rate, Light = g600.Light, ShiftDpi = g600.ShiftDpi,
+            Buttons = Bindings.Copy(g600.Buttons), ShiftButtons = Bindings.Copy(g600.ShiftButtons)
+        };
+        g600Want.ShiftButtons[8] = FakeHidpp.Hex("80020106");
+        var g600Built = G600Mouse.Build(report, g600Want);
+        Check(g600Built.Take(94).SequenceEqual(report.Take(94)) && bytes(g600Built, 94 + 5 * 3, 3) == "170000"
+            && bytes(g600Built, 94 + 8 * 3, 3) == "000106",
+            "the G600's G-Shift layer is written from byte 94, its G-Shift button's own slot G-Shift");
+        var g600Unset = (byte[])report.Clone();
+        Array.Clear(g600Unset, 94, 60);
+        var g600Fill = g600Want.Clone();
+        g600Fill.ShiftButtons = G600Mouse.Decode(g600Unset).ShiftButtons;
+        var g600Filled = G600Mouse.Build(g600Unset, g600Fill);
+        Check(bytes(g600Filled, 94, 15) == bytes(report, 31, 15) && bytes(g600Filled, 94 + 5 * 3, 3) == "000000"
+            && bytes(g600Filled, 94 + 6 * 3, 42) == bytes(report, 31 + 6 * 3, 42), "a G600 layer of zeros is filled with the buttons");
+        Check(Bindings.SlotNames(bindings("900B0000" + "80010001" + "00060000" + "FFFFFFFF" + "00060000" + "00060000"), 3, new List<int> { 2, 4, 5 },
+                new[] { "A", "B", "C" }, new[] { "A", "B", "C" }) == "C, G-Shift + B"
+            && Bindings.SlotNames(bindings("80010002" + "80010001" + "FFFFFFFF" + "00060000"), 2, new List<int> { 3 }, new[] { "A", "B" },
+                new[] { "A", "B" }) == "",
+            "a macro's buttons are named, the G-Shift layer's only while a button is G-Shift and doesn't have it itself");
+
+        var profile = (byte[])new FakeG915().Sectors[1].Clone();
+        var keys = G915Lighting.ReadLayers(profile, 5);
+        var keysWere = Bindings.Copy(keys);
+        keys[0] = (byte[])Bindings.GShift.Clone();
+        keys[7] = FakeHidpp.Hex("800300E2");
+        var keysBuilt = G915Lighting.WithLayers(profile, keys, keysWere);
+        Check(bytes(keysBuilt, 0x20, 4) == "900B0000" && bytes(keysBuilt, 0x60, 4) == "900B0000" && bytes(keysBuilt, 0x68, 4) == "800300E2"
+            && bytes(keysBuilt, 0x24, 60) == bytes(profile, 0x24, 60) && MouseProtocol.Valid(keysBuilt),
+            "a keyboard's G-Shift layer is written at 0x60, the other keys kept");
+    }
+
     // The G600's save (docs/G600.md): the mode's report built from the screen, unchanged fields as read, written and read back.
     static void CheckG600Saves(byte[] report, MouseProtocol.State state)
     {
@@ -1740,6 +1821,7 @@ static class SelfTest
             "a G600 mode report reads as DPI levels (the default one shown, counted from 1), rate, lighting (solid black is off) and its "
                 + "20 buttons as HID++ bindings");
         CheckG600Saves(g600Report, g600);
+        CheckGShift();
         Check(MouseProtocol.WideStages(FakeHidpp.Hex("03030100" + "9001900102" + "FFFF") .Concat(new byte[40]).ToArray(),
                 new[] { 100, 32000 }).SequenceEqual(new[] { 400 })
             && MouseProtocol.WideStages(FakeHidpp.Hex("03030100" + "0A00000002").Concat(new byte[40]).ToArray(),
@@ -2054,7 +2136,7 @@ static class SelfTest
         var g9xOffered = new G9xMouse(G9xModel.G9x).Actions.Select(action => action.Name).ToArray();
         var g300Offered = new G300Mouse().Actions.Select(action => action.Name).ToArray();
         Check(g9xOffered.Contains("DPI cycle") && g9xOffered.Contains("Cycle profile") && g9xOffered.Contains("Task Manager")
-            && !g9xOffered.Contains("DPI Shift") && !g9xOffered.Contains("G-shift") && !g9xOffered.Contains("Battery level")
+            && !g9xOffered.Contains("DPI Shift") && !g9xOffered.Contains("G-Shift") && !g9xOffered.Contains("Battery level")
             && !g9xOffered.Contains("Play or pause")
             && g300Offered.Contains("DPI Shift") && !g300Offered.Contains("Scroll left") && !g300Offered.Contains("Mute")
             && new HidppMouse().Actions.Length == Bindings.MouseActions.Length,

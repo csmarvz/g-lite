@@ -27,10 +27,11 @@ static class Bindings
         new ButtonAction("DPI up", "90030000"), new ButtonAction("DPI down", "90040000"),
         new ButtonAction("DPI cycle", "90050000"), new ButtonAction("DPI Shift", "90070000"),
         new ButtonAction("Scroll left", "90010000"), new ButtonAction("Scroll right", "90020000"),
+        new ButtonAction("Scroll up", "90110000"), new ButtonAction("Scroll down", "90100000"),
         new ButtonAction("Next profile", "90080000"), new ButtonAction("Previous profile", "90090000"),
         // Next profile stops at the last profile on a G Pro Wireless (tried 2026-11-28); this one goes round, as the G502's profile button does.
         new ButtonAction("Cycle profile", "900A0000"),
-        new ButtonAction("G-shift", "900B0000"), new ButtonAction("Battery level", "900C0000"),
+        new ButtonAction("G-Shift", "900B0000"), new ButtonAction("Battery level", "900C0000"),
         new ButtonAction("Play or pause", "800300CD"), new ButtonAction("Next track", "800300B5"),
         new ButtonAction("Previous track", "800300B6"),
         new ButtonAction("Volume up", "800300E9"), new ButtonAction("Volume down", "800300EA"), new ButtonAction("Mute", "800300E2"),
@@ -39,9 +40,87 @@ static class Bindings
         new ButtonAction("Disabled", "80000000"),
     };
 
-    // What a keyboard's G keys offer: the mouse's clicks, media keys, Task Manager and Disabled, without DPI, scrolling, profiles, G-shift
-    // and battery.
+    // What a keyboard's G keys offer: the mouse's clicks, media keys, Task Manager and Disabled, without DPI, scrolling, profiles, G-Shift
+    // and battery; and the same with G-Shift, on the keyboards whose profile holds the G keys and a G-Shift layer (G815, G915).
     public static readonly ButtonAction[] KeyboardActions = MouseActions.Where(action => action.Bytes[0] == 0x80).ToArray();
+    public static readonly ButtonAction[] GKeyActions = MouseActions.Where(action => action.Bytes[0] == 0x80 || IsGShift(action.Bytes)).ToArray();
+
+    // The G-Shift layer (docs/g-shift.md): what each button does while the one set to G-Shift is held.
+    public static readonly byte[] GShift = { 0x90, 0x0B, 0x00, 0x00 }, Unset = { 0xFF, 0xFF, 0xFF, 0xFF };
+
+    public static bool IsGShift(byte[] binding) { return binding != null && binding.Length == 4 && binding[0] == 0x90 && binding[1] == 0x0B; }
+
+    public static bool HasGShift(IEnumerable<byte[]> buttons) { return buttons != null && buttons.Any(IsGShift); }
+
+    public static byte[][] Both(byte[][] buttons, byte[][] layer) { return buttons == null || layer == null ? buttons : buttons.Concat(layer).ToArray(); }
+
+    static bool IsUnset(byte[] binding) { return binding == null || binding[0] == 0xFF; }
+
+    // The layer as a save writes it: a slot never set, or left at G-Shift by a button that no longer is, takes the button's own binding
+    // (G HUB and LGS fill it so; what the firmware does with an unset one isn't known). The G-Shift button's own slot is G-Shift, or
+    // unset as the factory profiles have it. As read while no button is G-Shift.
+    public static byte[][] CompleteLayer(byte[][] buttons, byte[][] layer)
+    {
+        if (!HasGShift(buttons)) return Copy(layer);
+        return layer.Select((binding, slot) =>
+        {
+            var button = slot < buttons.Length ? buttons[slot] : null;
+            if (IsGShift(button)) return (byte[])(IsUnset(binding) ? binding : GShift).Clone();
+            return (byte[])((IsUnset(binding) || IsGShift(binding)) && !IsUnset(button) ? button : binding).Clone();
+        }).ToArray();
+    }
+
+    // The layer as the Bindings view shows it, whether a button is G-Shift or not. The slots past the buttons that aren't set are the
+    // G502 X's wheel (WheelAt).
+    public static byte[][] ShownLayer(byte[][] buttons, byte[][] layer, int wheelAt)
+    {
+        return layer.Select((binding, slot) =>
+        {
+            var button = slot < buttons.Length ? buttons[slot] : wheelAt >= 0 && slot >= wheelAt && slot < wheelAt + 2 ? Wheel(slot - wheelAt) : null;
+            return IsGShift(button) ? GShift : (IsUnset(binding) || IsGShift(binding)) && button != null ? button : binding;
+        }).ToArray();
+    }
+
+    // The wheel's down (0) and up (1).
+    public static byte[] Wheel(int up) { return new byte[] { 0x90, (byte)(0x10 + up), 0x00, 0x00 }; }
+
+    // The G502 X LIGHTSPEED and X PLUS, through the receiver or on the cable.
+    static bool IsG502X(FoundDevice found)
+    {
+        return found.WirelessId == 0x409F || found.WirelessId == 0x4099 || found.Models.Contains("C098") || found.Models.Contains("C095");
+    }
+
+    // The first of the two slots a G502 X keeps for its wheel, past its 11 buttons: down, then up (docs/G502X.md); -1 on other mice.
+    public static int WheelAt(FoundDevice found) { return IsG502X(found) ? 11 : -1; }
+
+    // The bindings a button reaches: the layer's only while one of the buttons is G-Shift (G HUB copies each macro to a layer nothing
+    // reaches).
+    public static byte[][] Reached(byte[][] all, int count) { return HasGShift(all.Take(count)) ? all : all.Take(count).ToArray(); }
+
+    // The slots of all (the buttons, count of them, then their layer) by name, a layer's only where it's reached and its button isn't
+    // one of them itself.
+    public static string SlotNames(byte[][] all, int count, List<int> slots, string[] names, string[] layerNames)
+    {
+        int reached = Reached(all, count).Length;
+        return string.Join(", ", slots
+            .Where(slot => slot < count ? slot < names.Length : slot < reached && slot - count < layerNames.Length && !slots.Contains(slot - count))
+            .Select(slot => slot < count ? names[slot] : LayerRow(layerNames[slot - count])));
+    }
+
+    public static string LayerRow(string name) { return "G-Shift + " + name; }
+
+    // The names and the order of the rows in the G-Shift layer: the buttons', then the G502 X's wheel.
+    public static string[] LayerNames(FoundDevice found, int count)
+    {
+        var names = Names(found, count);
+        return WheelAt(found) == count ? names.Concat(new[] { "Wheel down", "Wheel up" }).ToArray() : names;
+    }
+
+    public static int[] LayerOrder(FoundDevice found, int count)
+    {
+        var order = Order(found, count);
+        return WheelAt(found) == count ? order.Concat(new[] { count + 1, count }).ToArray() : order;
+    }
 
     static readonly string[] Modifiers = { "Ctrl", "Shift", "Alt", "Win" };
 
@@ -67,7 +146,6 @@ static class Bindings
     static readonly Dictionary<int, string> Specials = new Dictionary<int, string>
     {
         { 0x06, "Default DPI" }, { 0x0E, "Mode switch" }, { 0x0F, "Host button" },
-        { 0x10, "Scroll down" }, { 0x11, "Scroll up" },
     };
 
     public static byte[] Key(int modifiers, int usage) { return new byte[] { 0x80, 0x02, (byte)modifiers, (byte)usage }; }
@@ -203,7 +281,7 @@ static class Bindings
             // The G502 X LIGHTSPEED's slots, from its factory bindings (docs/reports/g502x-409f.txt): Back, DPI shift, Forward, Scroll left
             // and right, Cycle profile, DPI up and down. The G502 X PLUS's factory bindings are the same
             // (docs/reports/g502xplus-4099-20261205-1415.txt).
-            : wpid == 0x409F || wpid == 0x4099
+            : IsG502X(found)
                 ? new[]
                 {
                     "Left button", "Right button", "Wheel click", "Thumb, back (G4)", "Sniper (G6)", "Thumb, front (G5)",
@@ -299,10 +377,18 @@ class ButtonRows
     // The macros the bindings point to, named (Macros.Read); null when none were read.
     Dictionary<string, string> macros;
     bool editable;
+    // The bindings are the G-Shift layer's: the G-Shift button's own row is locked, and no other can be G-Shift.
+    bool shiftLayer;
     // Macros is offered (the mouse screen) and can be saved on this device.
     readonly bool offersMacros;
     bool canMacro;
     string idleHint = "";
+    // The toggle at the right of the heading, on a device with a G-Shift layer: on, the rows are that layer's.
+    Toggle shiftToggle;
+    Label shiftLabel;
+    bool shiftOffered, hintBeside;
+    public event Action ShiftChanged;
+    public bool ShiftShown { get { return shiftOffered && shiftToggle.Checked; } }
     // Recording is a row, Pressed a slot (the button spy's bit).
     public int Pressed = -1;
     int recordingRow = -1;
@@ -361,6 +447,45 @@ class ButtonRows
         keyField.Box.LostFocus += (s, e) => Catch(false);
     }
 
+    // The heading, and the hint when it's beside the toggle, move down to the toggle's middle.
+    public void AddShift(Label heading, bool withHintBeside)
+    {
+        hintBeside = withHintBeside;
+        shiftToggle = Ui.Add(Hint.Parent, new Toggle { AccessibleName = "G-Shift layer", Visible = false }, 20 + Rows.Width - Rows.ToggleWidth, 0,
+            Rows.ToggleWidth, Rows.ToggleHeight);
+        shiftLabel = Ui.Text(Hint.Parent, "G-Shift", shiftToggle.Left - 68, 3, () => Theme.Text, 9f);
+        shiftLabel.AutoSize = false;
+        shiftLabel.Size = new Size(60, 18);
+        shiftLabel.TextAlign = ContentAlignment.TopRight;
+        shiftLabel.Visible = false;
+        shiftToggle.Follow(shiftLabel);
+        // Before the rows, which it's above.
+        shiftToggle.TabIndex = heading.TabIndex;
+        heading.Top = 3;
+        if (hintBeside) Hint.Top = 3;
+        shiftToggle.Changed += () =>
+        {
+            Recording = -1;
+            if (ShiftChanged != null) ShiftChanged();
+        };
+    }
+
+    // The view opens on the buttons' own bindings each time: called when it's left.
+    public void ShiftOff()
+    {
+        if (!ShiftShown) return;
+        Recording = -1;
+        shiftToggle.Checked = false;
+        if (ShiftChanged != null) ShiftChanged();
+    }
+
+    public void OfferShift(bool offered, bool visible)
+    {
+        shiftOffered = offered;
+        shiftToggle.Visible = shiftLabel.Visible = offered && visible;
+        if (hintBeside) Hint.Width = (offered ? shiftLabel.Left : shiftToggle.Right) - Hint.Left;
+    }
+
     // While Keystroke waits for keys, a low-level hook takes them before Windows acts on them, as the macro editor's recording does,
     // so Alt + Tab, Win and Windows' other shortcuts are recorded. Only while the field has the focus; the field's own key events
     // when the hook couldn't be set.
@@ -416,8 +541,9 @@ class ButtonRows
 
     // Null bindings show no rows. hintText is the hint while nothing is being recorded. Names and bindings are by slot.
     public void Show(string[] buttonNames, byte[][] buttonBindings, bool canEdit, string hintText, int[] slotOrder = null,
-        Dictionary<string, string> macroNames = null, bool savesMacros = false)
+        Dictionary<string, string> macroNames = null, bool savesMacros = false, bool isShiftLayer = false)
     {
+        shiftLayer = isShiftLayer;
         canMacro = savesMacros;
         names = buttonNames;
         bindings = buttonBindings;
@@ -442,12 +568,15 @@ class ButtonRows
             rowDropdowns[i].Visible = on && i != Recording;
             if (!on) continue;
             rowNames[i].Text = names[slot];
-            rowDropdowns[i].AccessibleName = names[slot];
+            rowDropdowns[i].AccessibleName = shiftLayer ? Bindings.LayerRow(names[slot]) : names[slot];
             int actionIndex = Bindings.Find(actions, bindings[slot]);
             rowDropdowns[i].Index = actionIndex;
             if (actionIndex < 0) rowDropdowns[i].Text = Macros.Describe(bindings[slot], macros);
-            rowDropdowns[i].Enabled = editable && Recording < 0;
-            rowDropdowns[i].Off = offersMacros && !canMacro ? new[] { actions.Length + 1 } : new int[0];
+            rowDropdowns[i].Enabled = editable && Recording < 0 && !(shiftLayer && Bindings.IsGShift(bindings[slot]));
+            var off = new List<int>();
+            if (offersMacros && !canMacro) off.Add(actions.Length + 1);
+            if (shiftLayer) off.Add(Bindings.Find(actions, Bindings.GShift));
+            rowDropdowns[i].Off = off.ToArray();
         }
         parent.Invalidate(true);
         bool recording = Recording >= 0 && Recording < count;

@@ -1,0 +1,608 @@
+open
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  01
+  8081 fn0
+  8081 fn0  00 01
+  8081 fn0  00 02
+  2121 fn0
+  2121 fn1
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fn5  01 01 00 D0
+  8100 fn5  01 01 00 E0
+  8100 fn5  01 01 00 EF
+  8100 fnB
+  8071 fn0  FF FF
+  8071 fn3  00 00 01
+  8071 fn5  01
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Report rate=1k Invert scrolling=off Effect=Off Brightness=100 (off) Speed=0 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Startup effect=off Dim lights after=Mouse's default Lights off after=Mouse's default
+pick Onboard profile P2
+  8100 fn2
+  8100 fn3  00 02
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  01
+  8081 fn0
+  8081 fn0  00 01
+  8081 fn0  00 02
+  2121 fn0
+  2121 fn1
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 02 00 10
+  8100 fn5  01 02 00 D0
+  8100 fn5  01 02 00 E0
+  8100 fn5  01 02 00 EF
+  8100 fnB
+  8071 fn0  FF FF
+  8071 fn3  00 00 01
+  8071 fn5  01
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 800) Report rate=500 Invert scrolling=off Effect=Pulsar Point Brightness=100 (off) Speed=0 (off) Onboard profile=P2 [Revert (off)] [Save to P2 (off)] Startup effect=off Dim lights after=1 min Lights off after=5 min
+pick View Bindings
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=G-Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P2 [Revert (off)] [Save to P2 (off)] G9=Cycle profile G8=DPI up G7=DPI down
+press G-Shift layer
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=on G-Shift + Left button=Left click (no G-Shift) G-Shift + Right button=Right click (no G-Shift) G-Shift + Wheel click=Ctrl + T (no G-Shift) G-Shift + Thumb, front (G5)=Forward (no G-Shift) G-Shift + Thumb, back (G4)=Back (no G-Shift) G-Shift + Sniper (G6)=G-Shift (off) (no G-Shift) G-Shift + Wheel tilt left=Ctrl + Shift + Tab (no G-Shift) G-Shift + Wheel tilt right=Ctrl + Tab (no G-Shift) Onboard profile=P2 [Revert (off)] [Save to P2 (off)] G-Shift + G9=Ctrl + 0 (no G-Shift) G-Shift + G8=Ctrl + Z (no G-Shift) G-Shift + G7=Ctrl + X (no G-Shift) G-Shift + Wheel up=Volume up (no G-Shift) G-Shift + Wheel down=Volume down (no G-Shift)
+pick G-Shift + Wheel up Next track
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=on G-Shift + Left button=Left click (no G-Shift) G-Shift + Right button=Right click (no G-Shift) G-Shift + Wheel click=Ctrl + T (no G-Shift) G-Shift + Thumb, front (G5)=Forward (no G-Shift) G-Shift + Thumb, back (G4)=Back (no G-Shift) G-Shift + Sniper (G6)=G-Shift (off) (no G-Shift) G-Shift + Wheel tilt left=Ctrl + Shift + Tab (no G-Shift) G-Shift + Wheel tilt right=Ctrl + Tab (no G-Shift) Onboard profile=P2 [Revert] [Save to P2] G-Shift + G9=Ctrl + 0 (no G-Shift) G-Shift + G8=Ctrl + Z (no G-Shift) G-Shift + G7=Ctrl + X (no G-Shift) G-Shift + Wheel up=Next track (no G-Shift) G-Shift + Wheel down=Volume down (no G-Shift)
+press Save to P2
+  8100 fn2
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn6  00 02 00 00 00 FF
+  8100 fn7  02 02 00 20 03 B0 04 40 06 60 09 80 0C FF FF FF
+  8100 fn7  FF 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 01 00 01 80 01 00 02 80 01 00 04 80 01 00 08
+  8100 fn7  90 0B 00 00 80 01 00 10 90 01 00 00 90 02
+  8100 fn7  90 0A 00 00 90 03 00 00 90 04 00 00 90 10
+  8100 fn7  90 11 00 00 FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  80 01 00 01 80 01 00 02 80 02 01 17 80 01 00 08
+  8100 fn7  FF FF FF FF 80 01 00 10 80 02 03 2B 80 02 01 2B
+  8100 fn7  80 02 01 27 80 02 01 1D 80 02 01 1B 80 03 00 EA
+  8100 fn7  80 03 00 B5 FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  0F 00 00 00 00 00 00 00 64 00 00 0F
+  8100 fn7  00 00 00 64 00 00 10 00 00 00 00 00 00 00 64
+  8100 fn7  00 10 00 00 00 00 00 00 00 64 00 00 03 80 3E
+  8100 fn8
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn3  00 02
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  01
+  8081 fn0
+  8081 fn0  00 01
+  8081 fn0  00 02
+  2121 fn0
+  2121 fn1
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 02 00 10
+  8100 fn5  01 02 00 D0
+  8100 fn5  01 02 00 E0
+  8100 fn5  01 02 00 EF
+  8100 fnB
+  8071 fn0  FF FF
+  8071 fn3  00 00 01
+  8071 fn5  01
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=on G-Shift + Left button=Left click (no G-Shift) G-Shift + Right button=Right click (no G-Shift) G-Shift + Wheel click=Ctrl + T (no G-Shift) G-Shift + Thumb, front (G5)=Forward (no G-Shift) G-Shift + Thumb, back (G4)=Back (no G-Shift) G-Shift + Sniper (G6)=G-Shift (off) (no G-Shift) G-Shift + Wheel tilt left=Ctrl + Shift + Tab (no G-Shift) G-Shift + Wheel tilt right=Ctrl + Tab (no G-Shift) Onboard profile=P2 [Revert (off)] [Save to P2 (off)] G-Shift + G9=Ctrl + 0 (no G-Shift) G-Shift + G8=Ctrl + Z (no G-Shift) G-Shift + G7=Ctrl + X (no G-Shift) G-Shift + Wheel up=Next track (no G-Shift) G-Shift + Wheel down=Volume down (no G-Shift)
+pick Onboard profile P3
+  8100 fn2
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 00 00 20
+  8100 fn5  00 00 00 30
+  8100 fn5  00 00 00 40
+  8100 fn5  00 00 00 50
+  8100 fn5  00 00 00 60
+  8100 fn5  00 00 00 70
+  8100 fn5  00 00 00 80
+  8100 fn5  00 00 00 90
+  8100 fn5  00 00 00 A0
+  8100 fn5  00 00 00 B0
+  8100 fn5  00 00 00 C0
+  8100 fn5  00 00 00 D0
+  8100 fn5  00 00 00 E0
+  8100 fn5  00 00 00 EF
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn6  00 00 00 00 00 FF
+  8100 fn7  00 01 01 FF 00 02 01 FF 00 03 01 FF 00 04 00 FF
+  8100 fn7  00 05 00 FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF 7B 69
+  8100 fn8
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 00 00 20
+  8100 fn5  00 00 00 30
+  8100 fn5  00 00 00 40
+  8100 fn5  00 00 00 50
+  8100 fn5  00 00 00 60
+  8100 fn5  00 00 00 70
+  8100 fn5  00 00 00 80
+  8100 fn5  00 00 00 90
+  8100 fn5  00 00 00 A0
+  8100 fn5  00 00 00 B0
+  8100 fn5  00 00 00 C0
+  8100 fn5  00 00 00 D0
+  8100 fn5  00 00 00 E0
+  8100 fn5  00 00 00 EF
+  8100 fn3  00 03
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  01
+  8081 fn0
+  8081 fn0  00 01
+  8081 fn0  00 02
+  2121 fn0
+  2121 fn1
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fn5  01 01 00 D0
+  8100 fn5  01 01 00 E0
+  8100 fn5  01 01 00 EF
+  8100 fnB
+  8071 fn0  FF FF
+  8071 fn3  00 00 01
+  8071 fn5  01
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=on G-Shift + Left button=Left click (no G-Shift) G-Shift + Right button=Right click (no G-Shift) G-Shift + Wheel click=Middle click (no G-Shift) G-Shift + Thumb, front (G5)=Forward (no G-Shift) G-Shift + Thumb, back (G4)=Back (no G-Shift) G-Shift + Sniper (G6)=DPI Shift (no G-Shift) G-Shift + Wheel tilt left=Scroll left (no G-Shift) G-Shift + Wheel tilt right=Scroll right (no G-Shift) Onboard profile=P3 [Revert (off)] [Save to P3 (off)] G-Shift + G9=Cycle profile (no G-Shift) G-Shift + G8=DPI up (no G-Shift) G-Shift + G7=DPI down (no G-Shift) G-Shift + Wheel up=Scroll up (no G-Shift) G-Shift + Wheel down=Scroll down (no G-Shift)
+press G-Shift layer
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert (off)] [Save to P3 (off)] G9=Cycle profile G8=DPI up G7=DPI down
+pick G9 G-Shift
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down
+menu More preset actions > Save as new preset…
+  menu: Save as new preset… | Rename… (off) | Delete (off)
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down
+type Shift
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down
+press Save
+  = status "Saved the preset Shift" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert (off)] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down
+press Save to P3
+  8100 fn2
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn6  00 03 00 00 00 FF
+  8100 fn7  01 02 00 20 03 B0 04 40 06 60 09 80 0C FF FF FF
+  8100 fn7  FF 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 01 00 01 80 01 00 02 80 01 00 04 80 01 00 08
+  8100 fn7  90 07 00 00 80 01 00 10 90 01 00 00 90 02
+  8100 fn7  90 0B 00 00 90 03 00 00 90 04 00 00 90 10
+  8100 fn7  90 11 00 00 FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  80 01 00 01 80 01 00 02 80 01 00 04 80 01 00 08
+  8100 fn7  90 07 00 00 80 01 00 10 90 01 00 00 90 02
+  8100 fn7  FF FF FF FF 90 03 00 00 90 04 00 00 90 10
+  8100 fn7  90 11 00 00 FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  0F 00 00 00 00 00 00 00 64 00 00 0F
+  8100 fn7  00 00 00 64 00 00 10 00 00 00 00 00 00 00 64
+  8100 fn7  00 10 00 00 00 00 00 00 00 64 00 00 03 7B 5F
+  8100 fn8
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn3  00 03
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  01
+  8081 fn0
+  8081 fn0  00 01
+  8081 fn0  00 02
+  2121 fn0
+  2121 fn1
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fn5  01 01 00 D0
+  8100 fn5  01 01 00 E0
+  8100 fn5  01 01 00 EF
+  8100 fnB
+  8071 fn0  FF FF
+  8071 fn3  00 00 01
+  8071 fn5  01
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert (off)] [Save to P3 (off)] G9=G-Shift G8=DPI up G7=DPI down
+pick G8 Mute
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=Shift • [Update] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert] [Save to P3] G9=G-Shift G8=Mute G7=DPI down
+press Revert changes
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert (off)] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down
+press Onboard macros
+  8100 fn5  00 03
+  8100 fn5  00 03 00 10
+  8100 fn5  00 03 00 20
+  8100 fn5  00 03 00 30
+  8100 fn5  00 03 00 40
+  8100 fn5  00 03 00 50
+  8100 fn5  00 03 00 60
+  8100 fn5  00 03 00 70
+  8100 fn5  00 03 00 80
+  8100 fn5  00 03 00 90
+  8100 fn5  00 03 00 A0
+  8100 fn5  00 03 00 B0
+  8100 fn5  00 03 00 C0
+  8100 fn5  00 03 00 D0
+  8100 fn5  00 03 00 E0
+  8100 fn5  00 03 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 00 00 20
+  8100 fn5  00 00 00 30
+  8100 fn5  00 00 00 40
+  8100 fn5  00 00 00 50
+  8100 fn5  00 00 00 60
+  8100 fn5  00 00 00 70
+  8100 fn5  00 00 00 80
+  8100 fn5  00 00 00 90
+  8100 fn5  00 00 00 A0
+  8100 fn5  00 00 00 B0
+  8100 fn5  00 00 00 C0
+  8100 fn5  00 00 00 D0
+  8100 fn5  00 00 00 E0
+  8100 fn5  00 00 00 EF
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04 00 10
+  8100 fn5  00 04 00 20
+  8100 fn5  00 04 00 30
+  8100 fn5  00 04 00 40
+  8100 fn5  00 04 00 50
+  8100 fn5  00 04 00 60
+  8100 fn5  00 04 00 70
+  8100 fn5  00 04 00 80
+  8100 fn5  00 04 00 90
+  8100 fn5  00 04 00 A0
+  8100 fn5  00 04 00 B0
+  8100 fn5  00 04 00 C0
+  8100 fn5  00 04 00 D0
+  8100 fn5  00 04 00 E0
+  8100 fn5  00 04 00 EF
+  8100 fn5  00 05
+  8100 fn5  00 05 00 10
+  8100 fn5  00 05 00 20
+  8100 fn5  00 05 00 30
+  8100 fn5  00 05 00 40
+  8100 fn5  00 05 00 50
+  8100 fn5  00 05 00 60
+  8100 fn5  00 05 00 70
+  8100 fn5  00 05 00 80
+  8100 fn5  00 05 00 90
+  8100 fn5  00 05 00 A0
+  8100 fn5  00 05 00 B0
+  8100 fn5  00 05 00 C0
+  8100 fn5  00 05 00 D0
+  8100 fn5  00 05 00 E0
+  8100 fn5  00 05 00 EF
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04 00 10
+  8100 fn5  00 04 00 20
+  8100 fn5  00 04 00 30
+  8100 fn5  00 04 00 40
+  8100 fn5  00 04 00 50
+  8100 fn5  00 04 00 60
+  8100 fn5  00 04 00 70
+  8100 fn5  00 04 00 80
+  8100 fn5  00 04 00 90
+  8100 fn5  00 04 00 A0
+  8100 fn5  00 04 00 B0
+  8100 fn5  00 04 00 C0
+  8100 fn5  00 04 00 D0
+  8100 fn5  00 04 00 E0
+  8100 fn5  00 04 00 EF
+  8100 fn5  00 05
+  8100 fn5  00 05 00 10
+  8100 fn5  00 05 00 20
+  8100 fn5  00 05 00 30
+  8100 fn5  00 05 00 40
+  8100 fn5  00 05 00 50
+  8100 fn5  00 05 00 60
+  8100 fn5  00 05 00 70
+  8100 fn5  00 05 00 80
+  8100 fn5  00 05 00 90
+  8100 fn5  00 05 00 A0
+  8100 fn5  00 05 00 B0
+  8100 fn5  00 05 00 C0
+  8100 fn5  00 05 00 D0
+  8100 fn5  00 05 00 E0
+  8100 fn5  00 05 00 EF
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings [New] G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert (off)] [Save to P3] [Back] G9=G-Shift G8=DPI up G7=DPI down
+press New macro
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings [New] Type=Once Use standard delays=on Show key down and up=off [Record] [+ Delay] G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Back] [Delete] [Revert (off)] [Revert (off)] [Save to P3] [Bind (off)] G9=G-Shift G8=DPI up G7=DPI down
+press Record
+  = status "Applied to the mouse, not saved on it yet" [Report (off)] [Backups (off)] [Onboard macros (off)] G-Lite preset=Shift (off) [Update (off)] [… (off)] View=Bindings (off) [New (off)] Type=Once (off) Use standard delays=on (off) Show key down and up=off (off) [Stop] [+ Delay (off)] G-Shift layer=off (off) Left button=Left click (off) Right button=Right click (off) Wheel click=Middle click (off) Thumb, front (G5)=Forward (off) Thumb, back (G4)=Back (off) Sniper (G6)=DPI Shift (off) Wheel tilt left=Scroll left (off) Wheel tilt right=Scroll right (off) Onboard profile=P3 (off) [Back (off)] [Delete (off)] [Revert (off)] [Revert (off)] [Save to P3 (off)] [Bind (off)] G9=G-Shift (off) G8=DPI up (off) G7=DPI down (off)
+type keys A
+  = status "Applied to the mouse, not saved on it yet" [Report (off)] [Backups (off)] [Onboard macros (off)] G-Lite preset=Shift (off) [Update (off)] [… (off)] View=Bindings (off) [New (off)] Type=Once (off) Use standard delays=on (off) Show key down and up=off (off) [Stop] [+ Delay (off)] G-Shift layer=off (off) Left button=Left click (off) Right button=Right click (off) Wheel click=Middle click (off) Thumb, front (G5)=Forward (off) Thumb, back (G4)=Back (off) Sniper (G6)=DPI Shift (off) Wheel tilt left=Scroll left (off) Wheel tilt right=Scroll right (off) Onboard profile=P3 (off) [Back (off)] [Delete (off)] [Revert (off)] [Revert (off)] [Save to P3 (off)] [Bind (off)] G9=G-Shift (off) G8=DPI up (off) G7=DPI down (off)
+press Stop
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings [New] Type=Once (off) Use standard delays=on Show key down and up=off [Record] [+ Delay] G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Back] [Delete] [Revert (off)] [Revert] [Save to P3] [Bind] G9=G-Shift G8=DPI up G7=DPI down
+press Bind
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings [New] Type=Once (off) Use standard delays=on Show key down and up=off [Record] [+ Delay] G-Shift layer=off Bind in the G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 Onboard profile=P3 [Revert (off)] [Cancel] [Save to P3] [Save to P3 (off)] G9=G-Shift G8=DPI up G7=DPI down
+press Bind in the G-Shift layer
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings [New] Type=Once (off) Use standard delays=on Show key down and up=off [Record] [+ Delay] G-Shift layer=off Bind in the G-Shift layer=on Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 Onboard profile=P3 [Revert (off)] [Cancel] [Save to P3] [Save to P3 (off)] G9=G-Shift G8=DPI up G7=DPI down
+keys Down, Enter
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings [New] Type=Once (off) Use standard delays=on Show key down and up=off [Record] [+ Delay] G-Shift layer=off Bind in the G-Shift layer=on Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 Onboard profile=P3 [Revert (off)] [Cancel] [Save to P3] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down
+press Onboard macros
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=Shift [Update (off)] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Thumb, front (G5)=Forward Thumb, back (G4)=Back Sniper (G6)=DPI Shift Wheel tilt left=Scroll left Wheel tilt right=Scroll right Onboard profile=P3 [Revert (off)] [Save to P3] G9=G-Shift G8=DPI up G7=DPI down

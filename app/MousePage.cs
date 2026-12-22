@@ -382,21 +382,24 @@ class MousePage : DevicePage
         viewPick.Picked += index => ShowView(index == 1);
         int buttonsTop = 0;
         buttonsBox = Rows.Section(sheet, "Buttons", ref buttonsTop, new RoundedBox(), 0, out buttonsHeading);
-        // The hint (the button to press while finding one) on the title's line, at its right.
+        // The hint (how to cancel a keystroke's recording) on the title's line, at its right.
         buttonRows = new ButtonRows(buttonsBox, mouse.Actions, Value(sheet, 220, 0, Rows.Width - 200), true);
+        buttonRows.AddShift(buttonsHeading, true);
+        buttonRows.ShiftChanged += RefreshControls;
         macroList = new MacroList(found.SettingsKey, found.UnitId);
         macrosView = Ui.Add(this, new MacrosView(macroList), 0, 72, 656, Ui.PageSize.Height - 72);
         macrosView.Anchor = Ui.Tall;
         macrosView.Closed += () => { SubtitleNote(null, ""); macrosButton.On = false; macrosButton.Invalidate(); macrosButton.Focus(); };
         macrosView.Edited += MacroEdited;
         macrosView.BindRows = BindRows;
+        macrosView.BindShift = () => state != null && state.ShiftButtons != null;
         macrosView.SaveText = () => saveButton.Text;
         // Not while a save runs (the screen's Save off with changes left): a second one would place the new macros again.
         macrosView.CanSave = () => state != null && state.Savable && !unbinding && !(dirty && !saveButton.Enabled);
         // Save in Bind's list: the button takes the macro, then the profile is saved, with the screen's other changes.
         macrosView.BindSaved += (slot, number, body) =>
         {
-            if (state == null || current.Buttons == null || slot >= current.Buttons.Length || !macrosView.CanSave()) return;
+            if (state == null || current.Buttons == null || slot >= current.AllButtons.Length || !macrosView.CanSave()) return;
             Assign(slot, MacroBinding(body, slot, number));
             Save();
         };
@@ -405,7 +408,8 @@ class MousePage : DevicePage
             if (state == null || current.Buttons == null || !macrosView.CanSave()) return;
             int count = ButtonCount;
             var entries = macroList.Entries();
-            var slots = Enumerable.Range(0, count).Where(slot => Uses(current.Buttons[slot], macro, entries)).ToList();
+            var all = current.AllButtons;
+            var slots = Enumerable.Range(0, all.Length).Where(slot => Uses(all[slot], macro, entries)).ToList();
             // The other profiles using it are written in place, without running them (the buttons as read, then as unbound); not on the
             // G9x family, whose other pages aren't written (G9xMouse.SaveProfileButtons).
             var others = otherProfiles.Where(pair => !state.PageMacros).Select(pair => new { Sector = pair.Key, Buttons = pair.Value.Buttons, Slots = OtherSlots(pair.Value, macro, entries) })
@@ -439,7 +443,7 @@ class MousePage : DevicePage
                 {
                     var unbound = Bindings.Copy(other.Buttons);
                     var otherFactory = mouse.FactoryButtons(hidpp, deviceState, count, other.Sector);
-                    foreach (int slot in other.Slots) unbound[slot] = Unbound(otherFactory, slot);
+                    foreach (int slot in other.Slots) unbound[slot] = Unbound(otherFactory, slot, count);
                     mouse.SaveProfileButtons(hidpp, deviceState, other.Sector, other.Buttons, unbound, data => Backups.Save(BackupId, data, DeviceLabel));
                 }
             }, () =>
@@ -454,14 +458,19 @@ class MousePage : DevicePage
                 }
                 if (state != deviceState || !macrosView.CanSave()) { readOthers(); ShowStatus("The mouse changed meanwhile: not unbound here", true); return; }
                 // A slot changed meanwhile keeps its new binding.
-                foreach (int slot in slots.Where(slot => Uses(current.Buttons[slot], macro))) current.Buttons[slot] = Unbound(factory, slot);
+                foreach (int slot in slots.Where(slot => Uses(current.AllButtons[slot], macro)))
+                    current.SetButton(slot, Unbound(factory, slot, count));
                 ButtonsEdited();
                 Save();
             }, message => { finished(); readOthers(); ShowStatus(message, true); });
         };
-        macrosView.Unsaved = macro => state != null && state.Buttons != null
-            && Enumerable.Range(0, Math.Min(ButtonCount, state.Buttons.Length))
-                .Any(slot => Uses(current.Buttons[slot], macro) && !current.Buttons[slot].SequenceEqual(state.Buttons[slot]));
+        macrosView.Unsaved = macro =>
+        {
+            if (state == null || state.Buttons == null) return false;
+            byte[][] shown = current.AllButtons, saved = state.AllButtons;
+            return Enumerable.Range(0, Math.Min(shown.Length, saved.Length))
+                .Any(slot => Uses(shown[slot], macro) && !shown[slot].SequenceEqual(saved[slot]));
+        };
         macrosView.SaveAsked += () => { if (macrosView.CanSave()) Save(); };
         macrosView.BindProfiles = () => profilePicker.Visible ? profilePicker.Items : new string[0];
         macrosView.BindProfile = () => profilePicker.Index;
@@ -475,7 +484,7 @@ class MousePage : DevicePage
         macrosButton.Click += (s, e) => { if (macrosView.Visible) macrosView.Close(); else OpenMacros(); };
         buttonRows.MacroAsked += PickMacro;
         buttonRows.MacroItems = MacroItems;
-        buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(slot, binding); };
+        buttonRows.Assigned += (slot, binding) => { if (!loading && state != null && current.Buttons != null) Assign(RowSlot(slot), binding); };
         pressedTimer.Tick += (s, e) => { pressedTimer.Stop(); buttonRows.Pressed = -1; SyncButtons(); };
 
         saveButton = Ui.Add(this, new FlatButton { Style = ButtonStyle.Primary, Text = "Save to mouse" }, 496, 685, 140, 32);
@@ -521,6 +530,9 @@ class MousePage : DevicePage
 
     protected override string Current() { return current.ToText(MacroBody, state != null ? state.Buttons : null); }
 
+    // Stands for a macro compared by its steps, in both texts.
+    static readonly byte[] MacroMark = { 0x00, 0x00, 0x00, 0x00 };
+
     // A preset saved before stages or the DPI shift were kept, or with an empty buttons field, matches without them.
     protected override bool Matches(string text)
     {
@@ -537,8 +549,24 @@ class MousePage : DevicePage
                     || !SameMacro(shown.Buttons[macro.Key], macro.Value)) return false;
                 shown.Buttons[macro.Key] = preset.Buttons[macro.Key];
             }
-        var parts = text.Split(',');
-        return shown.ToText().TrimEnd(',') == string.Join(",", parts.Take(12)).TrimEnd(',');
+        if (preset.ShiftButtons == null) shown.ShiftButtons = null;
+        else if (preset.ShiftMacroSteps != null)
+        {
+            if (current.Buttons == null || current.ShiftButtons == null) return false;
+            // A slot never set does what the button does, its macro too.
+            var layer = ShownLayer;
+            foreach (var macro in preset.ShiftMacroSteps)
+            {
+                if (macro.Key >= layer.Length || macro.Key >= preset.ShiftButtons.Length) return false;
+                if (!SameMacro(layer[macro.Key], macro.Value)) return false;
+                shown.ShiftButtons[macro.Key] = MacroMark;
+                preset.ShiftButtons[macro.Key] = MacroMark;
+            }
+        }
+        // The macros' steps (fields 12 and 14) were compared above, and their pointers in the layer are where each save put them.
+        var parts = text.Split(',').Select((part, field) => field == 12 || field == 14 ? "" : part).ToList();
+        if (preset.ShiftButtons != null) parts[13] = string.Concat(preset.ShiftButtons.Select(Macros.Key));
+        return shown.ToText().TrimEnd(',') == string.Join(",", parts).TrimEnd(',');
     }
 
     protected override void ApplyPreset(string text)
@@ -558,6 +586,24 @@ class MousePage : DevicePage
             {
                 var binding = MacroBinding(macro.Value, macro.Key, 0);
                 settings.Buttons[macro.Key] = Macros.IsNew(binding) && !state.SavesMacros ? (byte[])current.Buttons[macro.Key].Clone() : binding;
+            }
+        // The G-Shift layer the same way; a preset without one leaves it as saved, and so does a slot the preset has as the rows show the
+        // saved one (a preset holds what's shown, so a slot never set would read as a change).
+        var savedLayer = stored != null && stored.ShiftButtons != null ? stored.ShiftButtons : current.ShiftButtons;
+        var presetLayer = settings.ShiftButtons;
+        settings.ShiftWheelAt = current.ShiftWheelAt;
+        settings.ShiftButtons = null;
+        if (current.ShiftButtons != null && settings.Buttons != null)
+        {
+            var savedShown = Bindings.ShownLayer(settings.Buttons, savedLayer, settings.ShiftWheelAt);
+            settings.ShiftButtons = savedLayer.Select((binding, i) => (byte[])(presetLayer != null && i < presetLayer.Length
+                && !presetLayer[i].SequenceEqual(savedShown[i]) ? presetLayer[i] : binding).Clone()).ToArray();
+        }
+        if (settings.ShiftButtons != null && settings.ShiftMacroSteps != null && state != null)
+            foreach (var macro in settings.ShiftMacroSteps.Where(macro => macro.Key < settings.ShiftButtons.Length))
+            {
+                var binding = MacroBinding(macro.Value, settings.Buttons.Length + macro.Key, 0);
+                settings.ShiftButtons[macro.Key] = Macros.IsNew(binding) && !state.SavesMacros ? (byte[])current.ShiftButtons[macro.Key].Clone() : binding;
             }
         if (settings.Buttons != null && !Bindings.HasLeft(settings.Buttons, ButtonCount))
             settings.Buttons[0] = (byte[])Bindings.MouseActions[0].Bytes.Clone();
@@ -605,6 +651,20 @@ class MousePage : DevicePage
         current = stored.Clone();
         Changed(true);
         dirty = lightSet && stored.Light == null;
+        RefreshControls();
+        ClearStatus();
+    }
+
+    // A preset holds the G-Shift layer only while a button is G-Shift.
+    protected override bool UnsavedBesidesPreset
+    {
+        get { return stored != null && !Bindings.HasGShift(current.Buttons) && !Bindings.Same(current.ShiftButtons, stored.ShiftButtons); }
+    }
+
+    protected override void RevertBesidesPreset()
+    {
+        current.ShiftButtons = Bindings.Copy(stored.ShiftButtons);
+        if (SavedButLight && (current.Light == null || stored.Light != null && current.Light.Same(stored.Light))) dirty = false;
         RefreshControls();
         ClearStatus();
     }
@@ -990,7 +1050,7 @@ class MousePage : DevicePage
         if (!state.ProfileOk) { ShowBroken(); return; }
         if (state.ReadOnly) { ShowStatus("Read only: G-Lite shows this mouse's settings but can't change them yet"); return; }
         if (!Keepable) { ShowStatus("No button is set to Left click. Set one to save.", true); return; }
-        bool buttons = stored != null && !Bindings.Same(current.Buttons, stored.Buttons);
+        bool buttons = stored != null && !Bindings.Same(current.AllButtons, stored.AllButtons);
         bool rate = stored != null && state.Onboard && current.Rate > 0 && current.Rate != stored.Rate;
         // A format 6 to 8 mouse only takes its stages' DPI, so an edited stage waits for the save (HidppMouse.SendDpi). On a mouse
         // with nothing live (the G300 and G600, SaveOnly) everything does, the picked stage and the lighting too.
@@ -1095,8 +1155,11 @@ class MousePage : DevicePage
         ShowStatus("Saving to the mouse…");
         LogUserAction("Save to mouse");
         bool taken = false;
+        // A save that changes no button leaves the G-Shift layer as it is, not completed (Bindings.CompleteLayer).
+        if (Bindings.Same(want.AllButtons, deviceState.AllButtons)) want.ShiftButtons = null;
+        var wanted = want.AllButtons;
         // Each new macro's entry in the list, which remembers where the save puts it.
-        var newOwners = macroList.NewOwners(want.Buttons);
+        var newOwners = macroList.NewOwners(wanted);
         RunOnDevice(hidpp =>
         {
             taken = TakenSinceRead(hidpp, deviceState);
@@ -1107,13 +1170,17 @@ class MousePage : DevicePage
             // New macros go to their sectors before the profile that points to them.
             bool backedUp = false;
             var backup = Backup(hidpp, deviceState, now);
-            if (want.Buttons != null) mouse.PlaceMacros(hidpp, deviceState, now, want.Buttons, sectors => { backup(sectors); backedUp = true; });
+            if (wanted != null)
+            {
+                mouse.PlaceMacros(hidpp, deviceState, now, wanted, sectors => { backup(sectors); backedUp = true; });
+                for (int slot = 0; slot < wanted.Length; slot++) want.SetButton(slot, wanted[slot]);
+            }
             if (!backedUp) backup(new Dictionary<string, byte[]>());
             mouse.Save(hidpp, deviceState, now, want);
         }, () =>
         {
             if (taken) { editsSector = deviceState.Sector; Note = NotWritten; Load(); return; }
-            macroList.RememberPlaced(newOwners, want.Buttons);
+            macroList.RememberPlaced(newOwners, wanted);
             // Each LED stays on the mouse, unsaved, and on the screen.
             if (!eachLed) lightSet = false;
             Note = eachLed ? "Saved to the mouse, but for Each LED" : "Saved to the mouse";
@@ -1263,6 +1330,7 @@ class MousePage : DevicePage
     {
         showingButtons = buttons;
         buttonRows.Recording = -1;
+        buttonRows.ShiftOff();
         if (buttons) StartSpy(); else StopSpy();
         viewPick.Index = buttons ? 1 : 0;
         SyncButtons();
@@ -1276,7 +1344,7 @@ class MousePage : DevicePage
         int height = layout.Place(Scaled, !showingButtons);
         if (showingButtons)
         {
-            int rows = Bindings.Order(found, ButtonCount).Length;
+            int rows = SlotOrder(buttonRows.ShiftShown).Length;
             buttonsBox.Height = Scaled(rows * Ui.RowHeight);
             height = Rows.TitleGap + rows * Ui.RowHeight + Rows.SectionGap;
         }
@@ -1288,9 +1356,23 @@ class MousePage : DevicePage
         int count = state == null || state.Buttons == null || current.Buttons == null
             ? 0
             : Math.Min(state.ButtonCount, current.Buttons.Length);
-        buttonRows.Show(Bindings.Names(found, count), current.Buttons, state != null && state.Savable,
-            spying ? "Press a button on the mouse to find it." : "", Bindings.Order(found, count), MacroNames(),
-            state != null && state.SavesMacros);
+        buttonRows.OfferShift(count > 0 && state.ShiftButtons != null && current.ShiftButtons != null, showingButtons);
+        bool shift = buttonRows.ShiftShown;
+        buttonRows.Show(shift ? Bindings.LayerNames(found, count) : Bindings.Names(found, count), shift ? ShownLayer : current.Buttons,
+            state != null && state.Savable,
+            "", SlotOrder(shift), MacroNames(), state != null && state.SavesMacros, shift);
+    }
+
+    byte[][] ShownLayer { get { return Bindings.ShownLayer(current.Buttons, current.ShiftButtons, current.ShiftWheelAt); } }
+
+    int[] SlotOrder(bool shift) { return shift ? Bindings.LayerOrder(found, ButtonCount) : Bindings.Order(found, ButtonCount); }
+
+    // A row's slot among MouseSettings.AllButtons.
+    int RowSlot(int slot) { return buttonRows.ShiftShown ? ButtonCount + slot : slot; }
+
+    string SlotNames(byte[][] all, List<int> slots)
+    {
+        return Bindings.SlotNames(all, ButtonCount, slots, Bindings.Names(found, ButtonCount), Bindings.LayerNames(found, ButtonCount));
     }
 
     protected override bool Keepable
@@ -1307,7 +1389,7 @@ class MousePage : DevicePage
 
     void Assign(int slot, byte[] binding)
     {
-        current.Buttons[slot] = binding;
+        current.SetButton(slot, binding);
         ButtonsEdited();
     }
 
@@ -1319,7 +1401,7 @@ class MousePage : DevicePage
         if (state == null) return null;
         var bodies = new Dictionary<string, byte[]>(state.Macros);
         if (current.Buttons != null)
-            foreach (var binding in current.Buttons.Where(Macros.IsNew)) bodies[Macros.Key(binding)] = Macros.NewBody(binding);
+            foreach (var binding in current.AllButtons.Where(Macros.IsNew)) bodies[Macros.Key(binding)] = Macros.NewBody(binding);
         return bodies.Count == 0 ? null : Macros.Names(bodies, state.SavesMacros ? macroList : null);
     }
 
@@ -1351,7 +1433,7 @@ class MousePage : DevicePage
     // pointer first), else the steps with the number, placed at the save.
     byte[] MacroBinding(byte[] body, int slot, int number)
     {
-        var saved = state.Buttons;
+        var saved = state.AllButtons;
         var entries = macroList.Entries();
         Func<byte[], bool> holds = binding => Macros.IsMacro(binding) && SameMacro(binding, body)
             && (number <= 0 || Uses(binding, new MacroList.Entry { Number = number }, entries));
@@ -1371,10 +1453,11 @@ class MousePage : DevicePage
         if (edited != null && !before.SequenceEqual(after))
         {
             edited.Body = before;
-            for (int slot = 0; slot < current.Buttons.Length; slot++)
+            var all = current.AllButtons;
+            for (int slot = 0; slot < all.Length; slot++)
             {
-                if (!Uses(current.Buttons[slot], edited, entries)) continue;
-                current.Buttons[slot] = MacroBinding(after, slot, number);
+                if (!Uses(all[slot], edited, entries)) continue;
+                current.SetButton(slot, MacroBinding(after, slot, number));
                 changed = true;
             }
         }
@@ -1382,23 +1465,23 @@ class MousePage : DevicePage
     }
 
     // Bind in the Onboard macros view: the buttons as the Bindings view shows them. The left button is off while it's the only Left
-    // click, which a save refuses to lose.
-    List<BindPanel.Row> BindRows(byte[] body)
+    // click, which a save refuses to lose; in the G-Shift layer, the G-Shift button's own row is.
+    List<BindPanel.Row> BindRows(byte[] body, bool shift)
     {
         int count = ButtonCount;
         if (count == 0 || !state.Savable) return null;
-        var names = Bindings.Names(found, count);
+        var names = shift ? Bindings.LayerNames(found, count) : Bindings.Names(found, count);
+        var bindings = shift ? ShownLayer : current.Buttons;
         var macroNames = MacroNames();
-        var order = Bindings.Order(found, count) ?? Enumerable.Range(0, count).ToArray();
         var leftClicks = current.Buttons.Take(count).Count(binding => binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes));
-        return order.Where(slot => slot < count && slot < names.Length).Select(slot =>
+        return SlotOrder(shift).Select(slot =>
         {
-            var binding = current.Buttons[slot];
+            var binding = bindings[slot];
             int actionIndex = Bindings.Find(mouse.Actions, binding);
-            bool onlyLeft = leftClicks == 1 && binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes);
+            bool onlyLeft = !shift && leftClicks == 1 && binding != null && binding.SequenceEqual(Bindings.MouseActions[0].Bytes);
             return new BindPanel.Row
             {
-                Slot = slot, Name = names[slot], Off = onlyLeft,
+                Slot = shift ? count + slot : slot, Name = names[slot], Off = onlyLeft || shift && Bindings.IsGShift(binding),
                 Now = actionIndex >= 0 ? mouse.Actions[actionIndex].Name : Macros.Describe(binding, macroNames)
             };
         }).ToList();
@@ -1410,16 +1493,15 @@ class MousePage : DevicePage
     {
         int count = ButtonCount;
         if (count == 0) return "";
-        var names = Bindings.Names(found, count);
         var entries = macroList.Entries();
         var places = new List<string>();
-        var buttons = Enumerable.Range(0, Math.Min(count, names.Length)).Where(slot => Uses(current.Buttons[slot], macro, entries))
-            .Select(slot => names[slot]).ToList();
-        if (buttons.Count > 0) places.Add(string.Join(", ", buttons) + (state.Profiles.Length > 1 ? " (" + state.ProfileName(state.Sector) + ")" : ""));
+        var all = current.AllButtons;
+        string buttons = SlotNames(all, Enumerable.Range(0, all.Length).Where(slot => Uses(all[slot], macro, entries)).ToList());
+        if (buttons != "") places.Add(buttons + (state.Profiles.Length > 1 ? " (" + state.ProfileName(state.Sector) + ")" : ""));
         foreach (var pair in otherProfiles.OrderBy(pair => pair.Key))
         {
-            var slots = OtherSlots(pair.Value, macro, entries).Where(slot => slot < names.Length).ToList();
-            if (slots.Count > 0) places.Add(string.Join(", ", slots.Select(slot => names[slot])) + " (" + state.ProfileName(pair.Key) + ")");
+            string slots = SlotNames(pair.Value.Buttons, OtherSlots(pair.Value, macro, entries));
+            if (slots != "") places.Add(slots + " (" + state.ProfileName(pair.Key) + ")");
         }
         return string.Join("; ", places);
     }
@@ -1438,6 +1520,7 @@ class MousePage : DevicePage
             return stored != null ? stored.Length : macroBody.Length;
         };
         macrosView.ShowStatus(statusText, statusWarn);
+        buttonRows.ShiftOff();
         macrosView.Open(showBody);
         CountFree();
         ReadOtherProfiles();
@@ -1487,7 +1570,7 @@ class MousePage : DevicePage
                 ended();
                 if (state != deviceState || buttons == null) return;
                 otherProfiles[profileSector] = new OtherProfile { Buttons = buttons, Macros = macros };
-                macroList.AddFound(macros);
+                macroList.AddFound(macros, Bindings.Reached(buttons, deviceState.ButtonCount));
                 macrosView.RefreshBind();
             }, message => ended());
         }
@@ -1496,7 +1579,7 @@ class MousePage : DevicePage
     // The slots of another profile whose buttons are the macro.
     List<int> OtherSlots(OtherProfile profile, MacroList.Entry macro, List<MacroList.Entry> entries)
     {
-        return Enumerable.Range(0, Math.Min(ButtonCount, profile.Buttons.Length)).Where(slot =>
+        return Enumerable.Range(0, profile.Buttons.Length).Where(slot =>
         {
             var binding = profile.Buttons[slot];
             byte[] steps;
@@ -1505,10 +1588,12 @@ class MousePage : DevicePage
         }).ToList();
     }
 
-    // A button Unbind clears: its factory binding, or disabled for a mouse with no default to go back to (no factory profile, nor one
-    // its software makes) and a factory binding that isn't a button's (80) or a special function's (90).
-    static byte[] Unbound(byte[][] factory, int slot)
+    // A button Unbind clears: past count, in the G-Shift layer, unset, so it does what the button does (Bindings.CompleteLayer); else its
+    // factory binding, or disabled for a mouse with no default to go back to (no factory profile, nor one its software makes) and a
+    // factory binding that isn't a button's (80) or a special function's (90).
+    static byte[] Unbound(byte[][] factory, int slot, int count)
     {
+        if (slot >= count) return (byte[])Bindings.Unset.Clone();
         return factory != null && slot < factory.Length && (factory[slot][0] == 0x80 || factory[slot][0] == 0x90)
             ? factory[slot] : new byte[] { 0x80, 0x00, 0x00, 0x00 };
     }
@@ -1531,8 +1616,9 @@ class MousePage : DevicePage
 
     // Macros on a button's dropdown: the model's macros, each with its type, as its submenu (or this menu when picked another way, as
     // the traces do); with none yet, the Onboard macros view opens to make one.
-    ToolStripItem[] MacroItems(int slot)
+    ToolStripItem[] MacroItems(int row)
     {
+        int slot = RowSlot(row);
         if (state == null || !state.SavesMacros || current.Buttons == null) return null;
         var items = new List<ToolStripItem>();
         foreach (var entry in macroList.Entries())
@@ -1580,7 +1666,6 @@ class MousePage : DevicePage
                 });
             }
             catch (IOException) { }
-            SyncButtons();
         });
     }
 
@@ -1634,6 +1719,7 @@ class MousePage : DevicePage
         ReleaseLogo();
         StopSpy();
         macrosView.Close();
+        buttonRows.ShiftOff();
         base.Hidden();
     }
 
@@ -1838,7 +1924,7 @@ class MousePage : DevicePage
                     ? stored.StageDpis == null
                     : stored.StageDpis != null && current.StageDpis.SequenceEqual(stored.StageDpis))
                 && current.Sleep == stored.Sleep && current.PowerOff == stored.PowerOff
-                && current.ShiftStage == stored.ShiftStage && current.ShiftDpi == stored.ShiftDpi && Bindings.Same(current.Buttons, stored.Buttons)
+                && current.ShiftStage == stored.ShiftStage && current.ShiftDpi == stored.ShiftDpi && Bindings.Same(current.AllButtons, stored.AllButtons)
                 && Bindings.Same(current.AnalogButtons, stored.AnalogButtons);
         }
     }
@@ -1891,7 +1977,7 @@ class MousePage : DevicePage
         {
             var previous = state;
             state = read;
-            if (read.SavesMacros) macroList.AddFound(read.Macros);
+            if (read.SavesMacros && read.Buttons != null) macroList.AddFound(read.Macros, Bindings.Reached(read.AllButtons, read.ButtonCount));
             // A read after a save, a profile run or a restore: the room left, and the other profiles' buttons, may have changed.
             otherProfiles.Clear();
             if (read.SavesMacros && macrosView.Visible) { CountFree(); ReadOtherProfiles(); }
@@ -1911,7 +1997,10 @@ class MousePage : DevicePage
                 Dpi = read.Dpi, Rate = read.Rate, Light = read.Light, Stage = start, Sleep = read.Sleep, PowerOff = read.PowerOff,
                 ShiftStage = read.ShiftStage, ShiftDpi = read.ShiftDpi,
                 StageDpis = read.Stages.Length > 0 ? (int[])read.Stages.Clone() : null,
-                Buttons = Bindings.Copy(read.Buttons), AnalogButtons = MouseProtocol.SavedAnalogButtons(read)
+                Buttons = Bindings.Copy(read.Buttons), ShiftButtons = Bindings.Copy(read.ShiftButtons),
+                ShiftWheelAt = read.ShiftButtons != null && Bindings.WheelAt(found) == read.ButtonCount && read.ShiftButtons.Length >= read.ButtonCount + 2
+                    ? read.ButtonCount : -1,
+                AnalogButtons = MouseProtocol.SavedAnalogButtons(read)
             };
             // Stage edits made while another profile's read was on its way were for that profile's stages.
             if (!keepEdits && previous != null && (previous.Sector != read.Sector || previous.Stages.Length != read.Stages.Length))
@@ -1931,6 +2020,8 @@ class MousePage : DevicePage
                 current.ShiftStage = read.ShiftStage;
                 current.ShiftDpi = read.ShiftDpi;
                 current.Buttons = Bindings.Copy(read.Buttons);
+                current.ShiftButtons = Bindings.Copy(read.ShiftButtons);
+                current.ShiftWheelAt = stored.ShiftWheelAt;
                 current.AnalogButtons = Bindings.Copy(read.AnalogButtons);
                 buttonRows.Recording = -1;
                 if (!lightSet || current.Light == null) current.Light = read.Light == null ? null : read.Light.Clone();

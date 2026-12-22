@@ -412,6 +412,13 @@ class MacroList
         });
     }
 
+    // The macros read (Macros.Read) that bindings point to.
+    public void AddFound(Dictionary<string, byte[]> held, byte[][] bindings)
+    {
+        var keys = new HashSet<string>(bindings.Where(Macros.IsMacro).Select(Macros.Key));
+        AddFound(held.Where(pair => keys.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value));
+    }
+
     // Each macro read from the device, by pointer (Macros.Key): its entry (Owner) remembers the spot; one the list doesn't have is
     // added, named by what it presses, as G HUB's are.
     public void AddFound(Dictionary<string, byte[]> held)
