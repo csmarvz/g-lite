@@ -2,11 +2,11 @@
 
 The larger pieces have their own plans:
 
-- [G502-plan.md](G502-plan.md): what each G502 still lacks (button names, the G-shift layer, the G502 X PLUS's lighting, format 10, macros).
+- [G502-plan.md](G502-plan.md): what each G502 still lacks (button names, the G502 X PLUS's lighting, format 10, macros).
 - [G815-plan.md](G815-plan.md): the G815's onboard profiles, following M1 to M3, G1 to G5 bindings and macros (most of it for the G915 too).
 - [dpi-shift.md](dpi-shift.md): the stage a DPI shift button switches to, in the profile. Built and tried on a G Pro Wireless; a trace and formats 6 to 8 left.
 - [devices-to-enable.md](devices-to-enable.md): devices shown but not changed or saved yet (G700, G9, profile formats 9 and 10, the G560's audio visualizer), and what each waits for.
-- [g-shift.md](g-shift.md): the G-shift layer on mice, the G815 and G915, and in software on the G510 and G19.
+- [g-shift.md](g-shift.md): the G-Shift layer on mice, the G815 and G915 (built), and in software on the G510 and G19 (not built).
 - [macros-plan.md](macros-plan.md): making, recording and saving macros on mice, the G815 and G915.
 - [readability-plan.md](readability-plan.md): the code's readability.
 - [webcams-plan.md](webcams-plan.md): the C920 and other webcams, out of scope for now.

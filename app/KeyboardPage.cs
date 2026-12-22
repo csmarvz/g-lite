@@ -1492,6 +1492,13 @@ class KeyboardPage : DevicePage
     // What the Bindings view's row offers: the G515's (Default first) or the G keys'.
     ButtonAction[] KeyActionList { get { return kind.KeyFiles ? KeyBindings.Actions : Bindings.GKeyActions; } }
 
+    // After a move to a screen with another scale, the hint placed while Body was scaled is scaled again itself.
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        if (buttonRows != null && !Ui.Rescaling) PlaceKeysHint();
+    }
+
     // In the gap under the row at the least, where it scrolls with it.
     void PlaceKeysHint()
     {

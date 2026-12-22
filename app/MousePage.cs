@@ -655,6 +655,20 @@ class MousePage : DevicePage
         ClearStatus();
     }
 
+    // A preset holds the G-Shift layer only while a button is G-Shift.
+    protected override bool UnsavedBesidesPreset
+    {
+        get { return stored != null && !Bindings.HasGShift(current.Buttons) && !Bindings.Same(current.ShiftButtons, stored.ShiftButtons); }
+    }
+
+    protected override void RevertBesidesPreset()
+    {
+        current.ShiftButtons = Bindings.Copy(stored.ShiftButtons);
+        if (SavedButLight && (current.Light == null || stored.Light != null && current.Light.Same(stored.Light))) dirty = false;
+        RefreshControls();
+        ClearStatus();
+    }
+
     static int Nearest(int[] values, int value)
     {
         int best = 0;
@@ -1141,10 +1155,10 @@ class MousePage : DevicePage
         ShowStatus("Saving to the mouse…");
         LogUserAction("Save to mouse");
         bool taken = false;
-        // Each new macro's entry in the list, which remembers where the save puts it.
         // A save that changes no button leaves the G-Shift layer as it is, not completed (Bindings.CompleteLayer).
         if (Bindings.Same(want.AllButtons, deviceState.AllButtons)) want.ShiftButtons = null;
         var wanted = want.AllButtons;
+        // Each new macro's entry in the list, which remembers where the save puts it.
         var newOwners = macroList.NewOwners(wanted);
         RunOnDevice(hidpp =>
         {
@@ -1652,7 +1666,6 @@ class MousePage : DevicePage
                 });
             }
             catch (IOException) { }
-            SyncButtons();
         });
     }
 
