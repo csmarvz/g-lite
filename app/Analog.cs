@@ -74,7 +74,7 @@ static class Analog
     // 2.5 mm, the G515 RAPID's 0x1B08 fn 0 byte 3, for a keyboard that doesn't answer.
     public const int DefaultTop = 25;
     // Where a profile that names no file finds Rapid Trigger's distance once saved on: the factory directory's entry 04 (0.4 mm on
-    // every key), as the factory profiles name it.
+    // every key of the G515 RAPID, 0.5 mm on the PRO X TKL RAPID), as the factory profiles name it.
     const int FactoryRapidFile = 0x0104;
     const int None = 0xFFFF;
 
@@ -146,7 +146,13 @@ static class Analog
         };
         int value = MostCommon(ReadNamed(hidpp, running.Directory, perKey));
         if (value > 0) read.Actuation = value;
-        value = MostCommon(ReadNamed(hidpp, running.Directory, rapidFile == None ? FactoryRapidFile : rapidFile));
+        value = 0;
+        try { value = MostCommon(ReadNamed(hidpp, running.Directory, rapidFile == None ? FactoryRapidFile : rapidFile)); }
+        catch (HidppError)
+        {
+            // The factory's only says where the distance starts.
+            if (rapidFile != None) throw;
+        }
         if (value > 0) read.Distance = value;
         return read;
     }
@@ -360,11 +366,13 @@ sealed class AnalogSection
     }
 
     // read: the running profile's (null when not read, or on FN+F5), whose values the view takes unless it has changed ones for that
-    // profile; deepest: the deepest point; onCustomizable: FN+F5 runs. True when it took them.
+    // profile; deepest: the deepest point; onCustomizable: FN+F5 runs. True when it took other ones than it had: a value just moved
+    // back to the profile's is still to be sent.
     public bool Show(AnalogProfile read, int deepest, bool onCustomizable)
     {
         profile = read;
         customizable = onCustomizable;
+        var before = settings;
         if (deepest != top) SetTop(deepest);
         bool taken = read != null && (read.Entry != settings.Entry || !settings.Edited);
         if (taken) settings = AnalogSettings.Of(read).Within(top);
@@ -375,7 +383,7 @@ sealed class AnalogSection
             settings = current;
         }
         Show();
-        return taken;
+        return taken && (settings.Entry != before.Entry || settings.ToText() != before.ToText());
     }
 
     void Show()

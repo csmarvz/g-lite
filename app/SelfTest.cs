@@ -62,6 +62,13 @@ static class SelfTest
         G515Profile.StoreRunning(halfway, G515Profile.ReadRunning(halfway, 1, rapidLength, older), older);
         Check(G515Profile.ReadRunning(halfway, 1, rapidLength).Profile.SequenceEqual(older),
             "a restore that stopped before the directory is mended by the same restore again");
+        halfway.Files.Remove(0x0008);
+        Check(Refused(() => G515Profile.ReadRunning(halfway, 1, rapidLength)), "a save refuses a profile that doesn't read");
+        G515Profile.StoreRunning(halfway, G515Profile.ReadRunning(halfway, 1, rapidLength, older), older);
+        Check(G515Profile.ReadRunning(halfway, 1, rapidLength).Profile.SequenceEqual(older), "a backup mends a profile that doesn't read");
+        var elsewhere = (byte[])backup.Clone();
+        elsewhere[G515Profile.RecordsAt] = 0xFF;
+        Check(Refused(() => G515Profile.BuildRapid(elsewhere, lighting)), "a lighting save refuses a profile with no light records where they go");
 
         var saved = G515Profile.BuildRapid(running.Profile, lighting);
         G515Profile.StoreRunning(keyboard, running, saved);

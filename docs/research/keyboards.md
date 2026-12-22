@@ -167,6 +167,24 @@ From OpenMouse's onboard driver ([keyboard-protocol](https://github.com/OpenMous
 - After a save it loads the file without running the profile, which would reset the lighting: fn 9 `1B 08 00 00 <entry> <length BE16> <CRC32>`.
 - 0x1B08 v0 there: fn 1 reads Rapid Trigger's switch; fn 4 to 6 answer invalid function (its [issue 2](https://github.com/HolyJoey/Lghub/issues/2)), as fn 4 does on the G515 RAPID. Live lighting with 0x8071 fn 5 and fn 1 alone, no host mode.
 
+### The PRO X TKL RAPID's lighting, read 2026-12-22
+
+Three projects drove the lights of a real one (C35B, U1 70.04 build 0020), all live:
+
+- [undownding/MyDeviceCenter#4](https://github.com/undownding/MyDeviceCenter/pull/4) (no licence, facts only; its `docs/hardware-controls.md`): 0x8071 v4 with one cluster of 6 effects, 0x8081 v0, 0x8040, US layout 1. 0x8071 fn 5 `01 03 00`, a Static with flag 01 (RAM), then 0x8081: the colours held over 3 minutes, **without host mode**, and fn 5 `01 00 00` gave the profile's own light back at once. The colours can't be read back.
+- RigDeck (GPL, facts only): fn 5 `01 03 07`, fn 8 `01 01 00`, fn 5 `01 03 05`, then the same; `01 00 00` to give them back. A profile switch brings the profile's light back.
+- Lghub#3 (above): fn 5 and fn 1 with flag 01, no host mode.
+
+G-Lite sends fn 5 `01 03 04` and fn 8 `01 01 00`, as on the G515 RAPID.
+
+- 92 keys light, each checked by eye: the 87 at the G515's ids (Fn 0x6F, Menu 0x62), and five round keys above the F row, Brightness 0x96, Previous 0x9B, Play 0x98, Next 0x9A, Mute 0x99. RigDeck and [Solaar#3276](https://github.com/pwr-Solaar/Solaar/pull/3276) found the same five. RigDeck says Fn has no LED; MyDeviceCenter lit it.
+- Not lit: the G logo, the Game mode key, the volume wheel. Caps Lock's light is a white one of its own. 0x8081 also lists 0x2F, 0x61, 0x63 to 0x67 and 0xFE, which light nothing.
+- 0x8081 answers error 8 (busy) when pushed. A full frame takes 21 messages, about 46 ms.
+
+**Its profile's light records are in no public project.** RigDeck read the 0x6D bytes and gives only the name; Lghub#3 reads and writes the analog bytes and its tests' profiles are made up; PeriHub reads nothing of the profile ([its #146](https://github.com/hex-dump/perihub/issues/146)). G HUB sends the onboard effect live as fn 1 `00 01 <colour> 02 00 00 00 00 00 00 01`, the G515 RAPID's record of a Static (`01 <colour> 02`), which fits the same records but doesn't say where they are.
+
+mevdschee/logirgb (its #4, on a G515 RAPID): a lighting saved into P1 while FN+F5's profile ran switched the keyboard to P1, and FN+F5 then did nothing until it was replugged. G-Lite refuses to save while FN+F5's runs.
+
 ### PRO X2 RAPID (C364), read 2026-12-22
 
 From PashOK7/HallJoy's notes (`docs/current/LOGITECH_RAPID_2026-10-05.md`, AGPL-3.0, facts only; testers' logs): 0x8102 v2 and 0x8103 v1 in place of 0x8101, 0x1B08 v2, whose fn 0 answers `02 05 80 01 90`: the travel in 0.01 mm (BE16 at byte 3, 4.00 mm), with 0.05 mm steps. Travel events are `<more> 5 x <key> <depth BE16>`. How 0x8102 stores or sets analog settings isn't described, so G-Lite offers none there.

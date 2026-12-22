@@ -90,8 +90,8 @@ Save (Save to P1 when the footer shows the profiles) writes into the profile the
 
 The other files (the other profiles, the analog settings) are never written by a lighting save, nor anything from 0x0100 by any. mevdschee/logirgb (MIT) changes only the active profile's entry the same way on a G515 Rapid TKL ([G915X.md](G915X.md)). No factory restore: the factory files don't carry a plain CRC32.
 
-A save that stops between the profile and the directory (the cable pulled) leaves a profile that doesn't match its entry: Save then refuses and says to restore the last backup, and Backups writes one back whole, whatever the profile now holds (`ReadRunning`'s `repairWith`); a restore that stops there is mended the same way.
+A save that stops between the profile and the directory (the cable pulled) leaves a profile that doesn't match its entry: Save then refuses and says to restore the last backup, and Backups writes one back whole, whatever the profile now holds, even when it no longer reads (`ReadRunning`'s `repairWith`); a restore that stops there is mended the same way.
 
-Only the G515 RAPID TKL saves (a name with G515 and RAPID, and 0x8101): the PRO X TKL RAPID's profiles have the same length, but no report shows their layout. Its key picture isn't marked as a guess, since the plugin above maps its 87 keys to the G515's ids.
+The PRO X TKL RAPID saves the same way (a name with RAPID, and 0x8101), untried: its profiles have the same length and its analog bytes the same places, but no report shows its light records ([research/keyboards.md](research/keyboards.md), "The PRO X TKL RAPID's lighting"). `BuildRapid` refuses a profile whose record choice is above 3 or whose records start with an effect id above 0x19, the last one seen, before anything is written. The key pictures aren't marked as a guess: the plugin above maps the G515 RAPID's 87 keys to the G515's ids, and the PRO X TKL RAPID's were lit one by one.
 
 Its reporter confirmed on 0.1.8-beta that it works and that a save stays in the keyboard's memory (#27, 2026-12-05). A report from 0.1.8-beta would still show the whole directory and the other files.

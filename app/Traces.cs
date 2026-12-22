@@ -150,6 +150,12 @@ class Script : IDisposable
         Do("menu " + button + " > " + item, () => PickInMenu(button, item, () => Find<DrawnControl>(button).Press()));
     }
 
+    // The backups menu's first one, the newest, whose text holds its time.
+    public void RestoreNewest(string button)
+    {
+        Do("menu " + button + " > the newest backup", () => PickInMenu(button, null, () => Find<DrawnControl>(button).Press()));
+    }
+
     // A dropdown's item that opens a menu (Macros, picked as the traces pick, without its submenu), then an item of the menu.
     public void PickInMenu(string name, string item, string menuItem)
     {
@@ -212,8 +218,8 @@ class Script : IDisposable
         if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
         var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
         Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
-        var picked = items.FirstOrDefault(i => i.Text == item);
-        if (picked == null) throw new InvalidOperationException(button + " has no " + item);
+        var picked = items.FirstOrDefault(i => item == null ? i.Enabled : i.Text == item);
+        if (picked == null) throw new InvalidOperationException(button + " has no " + (item ?? "backup"));
         if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
         picked.PerformClick();
         menu.Dispose();
@@ -635,6 +641,19 @@ static class Traces
                 page.Heard(6, 3, FakeHidpp.Hex("11FF0630020080"));
             });
             script.Do("check them sent again", () => live(35, 6));
+            script.Do("another screen for the keyboard, not shown, reads it to send them again", () =>
+            {
+                forget();
+                var other = (DevicePage)DeviceTable.For(found).Make(found, keyboard);
+                other.LoadToSendAgain();
+                for (int i = 0; i < 2; i++)
+                {
+                    other.Queue.Wait(5000);
+                    for (int j = 0; j < 20; j++) { Application.DoEvents(); Thread.Sleep(5); }
+                }
+                other.Dispose();
+            });
+            script.Do("check the hidden screen sent them", () => live(35, 6));
             script.Do("quit", () => page.Exiting());
             text = script.Text;
         }
@@ -643,6 +662,12 @@ static class Traces
         {
             script.Do("check them sent on connecting", () => live(35, 6));
             script.Pick("View", "Analog");
+            script.Press("Rapid Trigger");
+            script.Slide("Actuation point", 20);
+            script.Do("check nothing kept at the defaults", () =>
+            {
+                if (Settings.Get("analog." + found.SettingsKey) != "") throw new InvalidOperationException("the defaults are kept");
+            });
             script.Do("quit", () => page.Exiting());
             return text + script.Text;
         }
@@ -707,7 +732,8 @@ static class Traces
     // The G515 RAPID TKL's Analog view (docs/G515-RAPID.md, "The Analog view"), on the keyboard of its 09:30 report: the view shows the
     // running profile's values and sends nothing until they change; changed, they're sent live (0x1B08 fn 2, tags 0 and 1 through
     // 0x8101's buffer and fn 9); FN+F3 drops them and shows P2's; saved into P2, then into P1 (its per-key file no longer named); an
-    // unsaved change sent again after a lighting save (P2's distance in a new file); nothing sent on FN+F5, nor after FN+F2.
+    // unsaved change sent again after a lighting save (P2's distance in a new file); nothing sent on FN+F5, nor after FN+F2; P1's
+    // backup restored, which drops an unsaved change.
     static string RapidAnalog()
     {
         var found = new FoundDevice
@@ -778,6 +804,13 @@ static class Traces
             script.Do("check nothing sent after the switch", nothingSent);
             script.Slide("Actuation point", 12);
             script.Do("check the value sent before the switch sent again", () => live(false, 12, 4));
+            script.Do("forget what was sent", () => keyboard.LiveTags.Clear());
+            script.RestoreNewest("Backups");
+            script.Do("check P1 restored and the unsaved change dropped", () =>
+            {
+                nothingSent();
+                if (!analogBytes(0x08).SequenceEqual(FakeHidpp.Hex("0A00FFFFFFFF"))) throw new InvalidOperationException("P1 holds other bytes");
+            });
             script.Do("quit", () => page.Exiting());
             return script.Text;
         }

@@ -647,8 +647,8 @@ static class G515Profile
     // The profile the keyboard runs, read and checked before anything is written: the directory's CRC32, the entry (a profile of
     // length bytes, in user storage, its file listed once), the profile's CRC32 against the entry's. expected is the entry the
     // screen shows (0 when none): a keyboard that switched since is refused, and one whose state names none only with one profile.
-    // repairWith: a backup's profile about to replace this one whole, which then needn't match its entry (a save or a restore that
-    // stopped after writing the profile, before the directory).
+    // repairWith: a backup's profile about to replace this one whole, which then needn't match its entry, nor read (a save or a
+    // restore that stopped while writing the profile, or before the directory).
     public static RunningProfile ReadRunning(Hidpp hidpp, int expected, int length, byte[] repairWith = null)
     {
         int now = KeyboardCalls.RunningFile(hidpp);
@@ -666,15 +666,19 @@ static class G515Profile
             || entries.Count(entry => entry.File == running.File) != 1)
             throw new RefusedException("The keyboard's profile isn't laid out the way G-Lite expects, not touching it");
         var profile = ReadFile(hidpp, running.File, running.Length);
-        if (profile == null || Crc32(profile) != running.Checksum && repairWith == null)
+        if (repairWith == null && (profile == null || Crc32(profile) != running.Checksum))
             throw new RefusedException("The keyboard's profile doesn't match its list, so a save may have stopped halfway."
                 + " Restore the last backup from Backups.");
-        return new RunningProfile { Entry = running, Directory = directory, Profile = profile };
+        return new RunningProfile { Entry = running, Directory = directory, Profile = profile ?? new byte[length] };
     }
 
-    // The idle and sleep times stay as read: the keyboard has none to set.
+    // The idle and sleep times stay as read: the keyboard has none to set. The PRO X TKL RAPID's light records are taken to be where
+    // the G515 RAPID's are, which no report shows yet, so a profile that can't hold them there is refused (the effect ids seen end
+    // at 0x19).
     public static byte[] BuildRapid(byte[] profile, Lighting lighting)
     {
+        if (profile[RecordChoiceAt] > 3 || Enumerable.Range(0, 4).Any(i => profile[RecordsAt + i * RecordLength] > 0x19))
+            throw new RefusedException("The keyboard's profile doesn't hold its lighting where G-Lite expects it, not touching it");
         var built = BuildProfile(profile, lighting);
         Array.Copy(profile, IdleAt, built, IdleAt, 4);
         return built;

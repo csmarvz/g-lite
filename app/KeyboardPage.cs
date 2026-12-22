@@ -178,7 +178,7 @@ class KeyboardPage : DevicePage
     volatile AnalogSettings analogKept;
     string AnalogKey { get { return "analog." + found.SettingsKey; } }
     // 0x8071's index on a keyboard with 0x1B20: its event ends a switch scan, which drops the analog settings (OpenLogi).
-    byte scanFeature;
+    volatile byte scanFeature;
     int analogTop = Analog.DefaultTop;
     readonly List<int> views = new List<int> { SettingsView };
     int openView;
@@ -1160,6 +1160,8 @@ class KeyboardPage : DevicePage
         get { return game != null && game.KeyCodes.Count > 0 || AnalogAgain != null; }
     }
 
+    protected override bool SendsAgain { get { return base.SendsAgain || analogKept != null; } }
+
     // What goes to the keyboard again when it lost it; null for nothing.
     AnalogSettings AnalogAgain
     {
@@ -1213,8 +1215,9 @@ class KeyboardPage : DevicePage
         LogUserAction("Analog settings " + analogSent);
         if (!kind.SavesRunningProfile)
         {
-            analogKept = settings;
-            Settings.Set(AnalogKey, analogSent);
+            // Back at the defaults, nothing is kept: sent again, they would replace what G HUB set.
+            analogKept = settings.SameAs(new AnalogSettings().AsProfile()) ? null : settings;
+            if (analogKept == null) Settings.Remove(AnalogKey); else Settings.Set(AnalogKey, analogSent);
             analogProfile = settings.AsProfile();
             RefreshControls();
             ClearStatus();
@@ -2056,10 +2059,12 @@ class KeyboardPage : DevicePage
         }, message => { checkingFile = false; });
     }
 
-    // Another profile runs, or a restored one, which drops what was set live: the Analog view is off until the load reads it.
+    // Another profile runs, or a restored one, which drops what was set live: the Analog view is off until the load reads it. The
+    // values G-Lite keeps (the G512 X) belong to no profile, and stay.
     void ForgetAnalog()
     {
-        if (analog == null) return;
+        if (analog == null || !kind.SavesRunningProfile) return;
+        analogTimer.Stop();
         analog.Forget();
         analogProfile = null;
     }
@@ -2075,6 +2080,7 @@ class KeyboardPage : DevicePage
         ForgetAnalog();
         RefreshControls();
         if (picked) RunOnDevice(hidpp => RunProfile(hidpp, entry));
+        else if (analogKept != null) RunOnDevice(SendAnalogAgain);
         Load();
     }
 
@@ -2552,12 +2558,14 @@ class KeyboardPage : DevicePage
         Backups.Save(ProfileBackups, data, DeviceLabel);
     }
 
-    // The profile file a backup of BackUpRunning holds: the one its directory lists as a profile; -1 when damaged.
-    int BackupFile(Backups.Entry entry)
+    // The profile a backup of BackUpRunning holds: the one its directory lists, with its CRC32; null when damaged.
+    OnboardEntry BackupProfile(Backups.Entry entry)
     {
         var profiles = OnboardEntry.Read(entry.Get("0000")).Where(listed => listed.IsProfile && listed.File > 0
             && entry.Get(listed.File.ToString("X4")) != null).ToList();
-        return profiles.Count == 1 && entry.Get(profiles[0].File.ToString("X4")).Length == kind.RunningLength ? profiles[0].File : -1;
+        if (profiles.Count != 1) return null;
+        var profile = entry.Get(profiles[0].File.ToString("X4"));
+        return profile.Length == kind.RunningLength && G515Profile.Crc32(profile) == profiles[0].Checksum ? profiles[0] : null;
     }
 
     void ShowRunningBackups()
@@ -2565,12 +2573,13 @@ class KeyboardPage : DevicePage
         BackupMenu(backupsButton, ProfileBackups, null, null,
             entry =>
             {
-                if (BackupFile(entry) < 0) return "damaged, can't be restored";
-                var lighting = G515Profile.Decode(entry.Data[BackupFile(entry).ToString("X4")]);
-                return (profileFiles.Count > 1 ? FileNameOfFile(BackupFile(entry)) + ", " : "")
+                var held = BackupProfile(entry);
+                if (held == null) return "damaged, can't be restored";
+                var lighting = G515Profile.Decode(entry.Data[held.File.ToString("X4")]);
+                return (profileFiles.Count > 1 ? FileNameOfFile(held.File) + ", " : "")
                     + (lighting == null ? "an effect G-Lite doesn't know" : G515Profile.EffectById(lighting.Effect).Name);
             },
-            entry => BackupFile(entry) > 0, RestoreRunning);
+            entry => BackupProfile(entry) != null, RestoreRunning);
     }
 
     string FileNameOfFile(int file)
@@ -2583,8 +2592,9 @@ class KeyboardPage : DevicePage
     // or a restore that stopped between the profile and the directory.
     void RestoreRunning(Backups.Entry entry)
     {
-        int file = BackupFile(entry), expected = runningFile;
-        var backup = entry.Data[file.ToString("X4")];
+        var held = BackupProfile(entry);
+        int expected = runningFile;
+        var backup = entry.Data[held.File.ToString("X4")];
         string what = "the backup from " + When(entry);
         debounce.Stop();
         previewSequence++;
@@ -2595,7 +2605,7 @@ class KeyboardPage : DevicePage
         {
             LeaveHostModeToSave(hidpp);
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength, backup);
-            if (runningProfile.Entry.File != file)
+            if (runningProfile.Entry.File != held.File || runningProfile.Entry.Number != held.Number)
                 throw new RefusedException("The keyboard runs another profile than the one in this backup");
             // Restoring a backup takes none: each restore would add one, and push older ones out.
             byte[] directory = null;
@@ -2752,7 +2762,7 @@ class KeyboardPage : DevicePage
             }
             catch (Exception) { lighting = null; barLighting = null; }
         bool dropped = false;
-        bool screening = Screening, readLayout = layoutCode < 0 && found.Has(0x4540);
+        bool screening = Screening;
         Lighting saved = null, savedTimes = null;
         var slotsRead = new List<int>();
         var filesRead = new List<OnboardEntry>();
@@ -2768,7 +2778,8 @@ class KeyboardPage : DevicePage
         int analogTopRead = analogTop;
         RunOnDevice(hidpp =>
         {
-            if (readLayout) layoutCode = KeyboardCalls.LayoutCode(hidpp);
+            // Asked here, not before: the screen loads when made and again when shown, before the first read is back.
+            if (layoutCode < 0 && found.Has(0x4540)) layoutCode = KeyboardCalls.LayoutCode(hidpp);
             bool vertical;
             clusters = G915Lighting.Clusters(hidpp, out vertical);
             verticalWave = vertical ? 1 : 0;
