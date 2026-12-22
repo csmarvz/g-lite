@@ -36,6 +36,11 @@ open
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
@@ -75,18 +80,23 @@ open
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
   = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings Effect=Cycle Direction=- (off) Brightness=80 Speed=53 Intensity=50 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick View Bindings
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=- Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=- G-Shift layer=off Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick G1 Mute
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G1 G1=Mute Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G1 G-Shift layer=off G1=Mute Onboard profile=M1 [Revert] [Save to M1]
 pick G2 Keystroke…
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G-Shift layer=off Onboard profile=M1 [Revert] [Save to M1]
 keys Ctrl + C
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G2=Ctrl + C Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G-Shift layer=off G2=Ctrl + C Onboard profile=M1 [Revert] [Save to M1]
 press Save to M1
   8100 fn2
   8100 fn0
@@ -157,20 +167,20 @@ press Save to M1
   8071 fn5  01
   8100 fn1  02
   8100 fn1  01
-  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G2=Ctrl + C Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G-Shift layer=off G2=Ctrl + C Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 check G1 and G2 in profile 1
-  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G2=Ctrl + C Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G2 G-Shift layer=off G2=Ctrl + C Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick G3 Left click
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G3=Left click Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=Left click Onboard profile=M1 [Revert] [Save to M1]
 menu More preset actions > Save as new preset…
   menu: Save as new preset… | Rename… (off) | Delete (off)
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Bindings Key bindings=G3 G3=Left click Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Bindings Key bindings=G3 G-Shift layer=off G3=Left click Onboard profile=M1 [Revert] [Save to M1]
 type Click
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Bindings Key bindings=G3 G3=Left click Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] [Save] [Cancel] View=Bindings Key bindings=G3 G-Shift layer=off G3=Left click Onboard profile=M1 [Revert] [Save to M1]
 press Save
-  = status "Saved the preset Click" [Report] [Backups] [Onboard macros] G-Lite preset=Click [Update (off)] […] View=Bindings Key bindings=G3 G3=Left click Onboard profile=M1 [Revert] [Save to M1]
+  = status "Saved the preset Click" [Report] [Backups] [Onboard macros] G-Lite preset=Click [Update (off)] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=Left click Onboard profile=M1 [Revert] [Save to M1]
 press Revert
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=Click [Update (off)] […] View=Bindings Key bindings=G3 G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=Click [Update (off)] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick G-Lite preset –
   8071 fn5  01
   8040 fn1
@@ -210,12 +220,17 @@ pick G-Lite preset –
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick G-Lite preset Click
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=Click [Update (off)] […] View=Bindings Key bindings=G3 G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=Click [Update (off)] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick G-Lite preset –
   8071 fn5  01
   8040 fn1
@@ -255,10 +270,15 @@ pick G-Lite preset –
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 menu Backups > Restore the factory profile
   menu: Restore the factory profile | Restore a backup (off) | <when>, Cycle, first backup | Open the backups folder
   8100 fn2
@@ -331,16 +351,16 @@ menu Backups > Restore the factory profile
   8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
   8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80 02 00 45
   8100 fn7  90 0D FF 01 90 0D FF 02 90 0D FF 03 FF FF FF FF
-  8100 fn7  00 04 00 00 00 04 00 02 00 04 00 04 00 04 00 06
-  8100 fn7  00 04 00 08 00 04 00 0A 00 04 00 0C 00 04 00 0E
-  8100 fn7  00 04 00 10 00 04 00 12 00 04 00 14 00 04 00 16
-  8100 fn7  90 0D FF 01 90 0D FF 02 90 0D FF 03 FF FF FF FF
+  8100 fn7  90 0D 00 03 FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
   8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
   8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
   8100 fn7  41 00 55 00 4C 00 54
   8100 fn7  03 00 00 00 00 00 13 88 64 00 00 03
   8100 fn7  00 13 88 64 00 00 03 00 00 00 00 00 13 88 32
-  8100 fn7  00 03 00 00 00 00 00 13 88 32 00 00 00 73 CB
+  8100 fn7  00 03 00 00 00 00 00 13 88 32 00 00 00 85 DF
   8100 fn8
   8100 fn5  00 01
   8100 fn5  00 01 00 10
@@ -401,9 +421,9 @@ menu Backups > Restore the factory profile
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
-  = status "Restored the factory profile" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+  = status "Restored the factory profile" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G3 G-Shift layer=off G3=F3 Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
 pick G1 Disabled
-  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G1 G1=Disabled Onboard profile=M1 [Revert] [Save to M1]
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G1 G-Shift layer=off G1=Disabled Onboard profile=M1 [Revert] [Save to M1]
 M2 pressed on the keyboard
   8100 fn4
   8071 fn5  01
@@ -443,10 +463,15 @@ M2 pressed on the keyboard
   8100 fn5  00 02 00 D0
   8100 fn5  00 02 00 E0
   8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
-  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G1 G1=F1 Onboard profile=M2 [Revert (off)] [Save to M2 (off)]
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G1 G-Shift layer=off G1=F1 Onboard profile=M2 [Revert (off)] [Save to M2 (off)]
 pick View Game
   = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Game Game mode keys=- [Add] [Clear all (off)] Onboard profile=M2 [Revert (off)] [Save to M2 (off)]
 click K
@@ -514,6 +539,11 @@ pick G-Lite preset –
   8100 fn5  00 02 00 D0
   8100 fn5  00 02 00 E0
   8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn0  FF FF
@@ -586,6 +616,11 @@ G HUB closes
   8100 fn5  00 02 00 D0
   8100 fn5  00 02 00 E0
   8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn5  01 03 04
@@ -639,6 +674,11 @@ press Stop G HUB
   8100 fn5  00 02 00 D0
   8100 fn5  00 02 00 E0
   8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn5  01 03 04
@@ -704,6 +744,11 @@ open
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn5  01 03 04
@@ -748,6 +793,11 @@ open
   8100 fn5  00 01 00 D0
   8100 fn5  00 01 00 E0
   8100 fn5  00 01 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
   8100 fn0
   8040 fn1
   8071 fn5  01 03 04

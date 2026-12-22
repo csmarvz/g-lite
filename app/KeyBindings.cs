@@ -84,7 +84,7 @@ static class KeyBindings
 sealed class KeyBindingsSection
 {
     readonly KeyPicture picture;
-    readonly Label heading;
+    public readonly Label Heading;
     public readonly RoundedBox Box;
     // A key's slot from its lighting id (-1 for none), and back.
     public Func<int, int> SlotOf = id => -1;
@@ -99,7 +99,7 @@ sealed class KeyBindingsSection
         picture.CanPick = id => Enabled && SlotOf(id) >= 0;
         picture.IdPicked += id => { int slot = SlotOf(id); if (slot >= 0 && Picked != null) Picked(slot); };
         int top = 0;
-        Box = Rows.Section(sheet, title, ref top, new RoundedBox(), Ui.RowHeight, out heading);
+        Box = Rows.Section(sheet, title, ref top, new RoundedBox(), Ui.RowHeight, out Heading);
         Height = top;
     }
 
@@ -107,7 +107,7 @@ sealed class KeyBindingsSection
 
     public bool Enabled { get; set; }
 
-    public bool Shown { set { heading.Visible = Box.Visible = picture.Visible = value; } }
+    public bool Shown { set { Heading.Visible = Box.Visible = picture.Visible = value; } }
 
     public void SetLayout(KeyLayout keyLayout) { picture.SetModel(keyLayout); }
 

@@ -1,6 +1,6 @@
 # G-shift plan
 
-The G-shift layer: a second set of bindings, used while the button or key set to G-shift is held. Written on 2026-12-09. Kept as read today.
+The G-shift layer: a second set of bindings, used while the button or key set to G-shift is held. Written on 2026-12-09, built on 2026-12-22 (see [As built](#as-built-2026-12-22)).
 
 ## What's known
 
@@ -15,7 +15,41 @@ The G-shift layer: a second set of bindings, used while the button or key set to
   - Real layers: the G502's profile 3 and factory 0103 (G-shift on Sniper, slot 5; key shortcuts on slots 2 to 4, [reports/g502-c07d.txt](reports/g502-c07d.txt)); the G502 X's and X PLUS's 0102 (G-shift on slot 4, [G502X.md](G502X.md)); the G502 LIGHTSPEED's profile 1 (G-shift on slot 4, macros and a media key in the layer, [reports/g502lightspeed-407f.txt](reports/g502lightspeed-407f.txt)); the G815's profile 1, macros ([G815-G915.md](G815-G915.md)).
   - The G-shift button's own slot in the layer: `FF` in the factory profiles and LGS's (the G502's 0003, the G502 X's 0102), `90 0B` in G HUB's (the G502 LIGHTSPEED's profile 1). OMM locks it to G-shift ([research/omm/](research/omm/README.md)).
 
+### Every report decoded again (2026-12-22)
+
+Both layers of every profile in the 0x8100 reports, formats 1 to 7:
+
+- Every one of them gives a G-shift layer in fn 0 byte 9 (`0A` on the mice, `36` on the G815 and G915 TKL).
+- A written layer isn't always a copy of the buttons. The G815's first report has `90 00` (no action) on G1 to G5 in profile 1; the G915 TKL's profile 1 has macro pointers on F1 to F12, 2 bytes apart; the G203 LIGHTSYNC's profile 1 has the default buttons where three buttons are now off.
+- A layer can hold actions no button reaches: the G502 HERO's profile 1 has Win+E, Ctrl+V and Ctrl+C in it and no button set to G-shift.
+- The G502 X's and X PLUS's profile 2 use slots 11 and 12, past their 11 buttons, for the wheel: Volume down and up while G-shift is held. The rows from `ButtonCount` don't show these.
+- Logitech's G600 article says G-shift works from on-board memory and that G-shift can't be set in the shifted layer ([support article](https://support.logi.com/hc/en-ca/articles/360023248894)). It doesn't say what a button with nothing set does.
+- libratbag only declares the layer (`alternate_buttons`): it never decodes it or offers it.
+- Not known: whether the keyboards with 0x1B05 key files (G515, G915 X, the RAPIDs) have a layer. It needs a capture of G HUB saving a G-shift key on one.
+
+Since this plan was written, macros were built. They need: the layer passed to `PlaceMacros` with the buttons, "Bound to" and Unbind covering both layers, a layer choice in Bind, and the preset's macro steps by layer. Free sectors and backups already count both layers.
+
+Mocks (private to the owner): https://claude.ai/artifact/W8SNLmrzs6HWofT43bjmTS. The Bindings view of mice and keyboards and the macros' Bind get a toggle labelled G-Shift (capital S) at the right of the heading: on, the rows show and set the G-shift layer. It replaces the `Buttons | G-shift` switch below. Two columns were also drawn.
+
+## As built (2026-12-22)
+
+On mouse formats 1 to 8, the G600, and the G keys of the G815, G915 and G915 TKL. Checked on simulated devices, and saved and read back on a real G Pro Wireless (2026-12-22: Right side, back as G-Shift, Volume up and down on the left side in the layer; only those bytes changed, the CRC valid; then from G-Lite's window, Right side, front as G-Shift, and that save's backup restored, P1 byte for byte as before). Works there with the button held, confirmed the same day.
+
+- A toggle, G-Shift, at the right of the Bindings view's heading: on, the rows are the layer's. The same in the macros' Bind list. Off each time the view, the list or the device's screen is opened. It shows on every device whose 0x8100 fn 0 byte 9 gives a layer (all the keyboards with G keys above).
+- A row shows what the button does with G-Shift held, the button's own action where its slot isn't set. The G-Shift button's row is locked, and G-Shift isn't offered in the layer.
+- While no button is G-Shift, nothing says so (a hint did, removed as clutter), and a save leaves the layer as read but for the slots changed.
+- Once one is, a save that changes a button fills the slots never set with the buttons' own bindings (`Bindings.CompleteLayer`), since what the firmware does with `FF` isn't known. The G-Shift button's own slot stays `FF` or gets `90 0B`. A save that changes no button leaves the layer alone.
+- The G502 X's and X PLUS's wheel has two rows in the layer, Wheel up and Wheel down (slots 12 and 11). Their own slots are written as Scroll up and Scroll down (`90 11`, `90 10`) when they're `FF`, as in the factory profile that has G-Shift. Scroll up and Scroll down can be picked on any button.
+- Presets hold the layer while a button is G-Shift; one without it leaves the layer as saved.
+- Macros go in either layer. "Bound to" lists `G-Shift + <button>` when only the layer has the macro; Unbind clears it from both, the layer's slots back to unset, and an edited macro is repointed in both, even while no button is G-Shift: the layer would keep the old steps' sector in use. A macro only in a layer nothing reaches (G HUB's copies) isn't added to the list.
+- Restore the factory profile on the keyboards restores the layer too.
+- Not done: the G600's G-shift colour (kept as read), the G510 and G19 in software, and the keyboards with 0x1B05 files (layer unknown).
+
+To try on the other devices: a button set to G-Shift, another given an action in the layer, saved, then held and pressed; a button left alone, held too; a macro in the layer.
+
 ## Design
+
+The plan as written on 2026-12-09; "As built" says what changed.
 
 **Data.** `State.ShiftButtons`, read next to `Buttons` (`ButtonsOf(profile, 0x60 or 0x70, count)`) on formats 1 to 8, unless fn 0 byte 9 says there's no layer (none does so far). `MouseSettings.ShiftButtons`, written by `Build` and `BuildWide` with one more `CopyButtons`. Presets carry it like `Buttons`; an older preset keeps the layer as read.
 

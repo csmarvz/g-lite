@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **G-Shift** in the Bindings view: turn it on to see and set what each button or G key does while the one set to G-Shift is held. On the mice G-Lite saves bindings to (not the G300 and the G9x family), the G815 and the G915s. Macros can be bound there too. Tried on a real G Pro Wireless, experimental on the others.
+- G502 X and G502 X PLUS: what the wheel does with G-Shift held.
+- Mice: Scroll up and Scroll down can be bound to a button.
+
+### Changed
+
+- Mice: the Bindings view no longer says to press a button to find it. Pressing one still highlights its row.
+- Keyboards: the Bindings view's hint is at the bottom left, above the footer.
+- G815 and G915s: Restore the factory profile restores the G-Shift layer too.
+
 ## [0.1.23-beta] - 2026-12-22
 
 ### Added

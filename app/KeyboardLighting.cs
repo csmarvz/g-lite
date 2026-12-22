@@ -945,6 +945,25 @@ static class G915Lighting
         return built;
     }
 
+    // The G keys, then what each does in the G-Shift layer (docs/g-shift.md), where a format 4 mouse has it.
+    public static byte[][] ReadLayers(byte[] profile, int count)
+    {
+        return ReadButtons(profile, count).Concat(MouseProtocol.LayerOf(profile, false).Take(count)).ToArray();
+    }
+
+    // ReadLayers' keys written, only those that differ from were, and the layer completed, M1 to M3's slots too, while a key is G-Shift.
+    public static byte[] WithLayers(byte[] profile, byte[][] keys, byte[][] were)
+    {
+        int count = keys.Length / 2;
+        var built = WithButtons(profile, keys.Take(count).ToArray(), were.Take(count).ToArray());
+        var layer = MouseProtocol.LayerOf(profile, false);
+        for (int i = 0; i < count; i++)
+            if (!keys[count + i].SequenceEqual(were[count + i])) layer[i] = keys[count + i];
+        MouseProtocol.WriteLayer(built, layer, -1, false);
+        MouseProtocol.WriteChecksum(built);
+        return built;
+    }
+
     public static byte[] Build(byte[] profile, List<byte[]> clusters, Lighting lighting, Lighting others, bool idleTimes)
     {
         if (clusters.Count != 2)
@@ -975,15 +994,26 @@ static class G915Lighting
         return built;
     }
 
-    // The profile with its first count buttons (the G keys) as its factory copy has them; the rest stays.
+    // The profile with its first count buttons (the G keys) and its G-Shift layer as its factory copy has them; the rest stays.
     public static byte[] FactoryButtons(Hidpp hidpp, int sector, byte[] profile, int count)
     {
-        return WithButtons(profile, ReadFactoryButtons(hidpp, sector, profile.Length, count));
+        var factory = MouseProtocol.ReadSector(hidpp, 0x100 + sector, profile.Length);
+        var built = WithButtons(profile, FactoryKeys(factory, count));
+        MouseProtocol.CopyLayer(factory, built);
+        MouseProtocol.WriteChecksum(built);
+        return built;
     }
 
-    public static byte[][] ReadFactoryButtons(Hidpp hidpp, int sector, int size, int count)
+    // What Unbind gives ReadLayers' keys: the G keys' factory bindings, and unset in the G-Shift layer.
+    public static byte[][] UnboundLayers(Hidpp hidpp, int sector, int size, int count)
     {
-        var buttons = ReadButtons(MouseProtocol.ReadSector(hidpp, 0x100 + sector, size), count);
+        return FactoryKeys(MouseProtocol.ReadSector(hidpp, 0x100 + sector, size), count)
+            .Concat(Enumerable.Range(0, count).Select(i => (byte[])Bindings.Unset.Clone())).ToArray();
+    }
+
+    static byte[][] FactoryKeys(byte[] factory, int count)
+    {
+        var buttons = ReadButtons(factory, count);
         if (buttons.Any(binding => binding.All(value => value == 0xFF)))
             throw new RefusedException("Couldn't read the keyboard's factory G keys");
         return buttons;
@@ -996,7 +1026,7 @@ static class G915Lighting
         return info[2] == 1 && info[6] > 2;
     }
 
-    // The sectors free for new macros: those no profile of the directory nor its macros use, in either layer (G1-G5 at 0x20, G-shift
+    // The sectors free for new macros: those no profile of the directory nor its macros use, in either layer (G1-G5 at 0x20, G-Shift
     // at 0x60, where G HUB puts a second copy of each macro, docs/G815-G915.md), as on a mouse of format 4.
     public static List<int> FreeMacroSectors(Hidpp hidpp, int sector, byte[] profile, IEnumerable<byte[]> kept = null)
     {
@@ -1014,7 +1044,7 @@ static class G915Lighting
     }
 
     // The lighting and idle times of the factory copy of the profile at `sector` (0101 for 0001 on the G915 TKL), into a copy of
-    // `profile`. Only those: a whole factory profile would drop what else the user changed, like G-shift macros.
+    // `profile`. Only those: a whole factory profile would drop what else the user changed, like the G keys.
     public static byte[] FactoryLighting(Hidpp hidpp, int sector, byte[] profile)
     {
         var rom = MouseProtocol.ReadSector(hidpp, 0x100 + sector, profile.Length);

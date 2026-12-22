@@ -63,6 +63,9 @@ static class MouseProtocol
         public int Sleep = -1, PowerOff = -1;
         // The stage a DPI shift button switches to while held, formats 1 to 8 (ShiftStageAt, WideShiftStageAt); -1 otherwise.
         public int ShiftStage = -1;
+        // Every slot of the G-Shift layer, the ones past the buttons too (LayerSlots; the G600's 20 buttons), as read; null without one.
+        public byte[][] ShiftButtons;
+        public byte[][] AllButtons { get { return Bindings.Both(Buttons, ShiftButtons); } }
         // The G300's and G600's DPI shift, a DPI (0 off), and what it can be set to; -1 and empty on the others.
         public int ShiftDpi = -1;
         public int[] ShiftDpis = new int[0];
@@ -315,7 +318,7 @@ static class MouseProtocol
     // SUPERLIGHT 2 and its live rate over the receiver followed), the default stage at 2, five 5-byte stage records from 4 (X and Y
     // little-endian, lift-off), the buttons from 0x30 (docs/newer-mice.md).
     public const int WideRateAt = 0, WideWiredRateAt = 1, WideDefaultStageAt = 2;
-    // The G-shift layers: 0x60 on formats 1 to 5 (docs/G502.md), 0x70 on 6 to 8 (OMM's builders, linux-superstrike).
+    // The G-Shift layers: 0x60 on formats 1 to 5 (docs/G502.md), 0x70 on 6 to 8 (OMM's builders, linux-superstrike).
     const int WideStagesAt = 4, WideStageLength = 5, WideButtonsAt = 0x30, ShiftAt = 0x60, WideShiftAt = 0x70;
     // Formats 5 to 8: the lighting flags after the 0x8071 records (OMM's builders; format 4 has none).
     const int LightFlagsAt = 0xFC;
@@ -370,10 +373,44 @@ static class MouseProtocol
         return Enumerable.Range(0, count).Select(i => profile.Skip(at + ButtonLength * i).Take(ButtonLength).ToArray()).ToArray();
     }
 
-    // A profile's buttons, as State.Buttons holds the running one's.
-    public static byte[][] ProfileButtons(byte[] profile, int count, bool wide) { return ButtonsOf(profile, wide ? WideButtonsAt : ButtonsAt, count); }
+    static int LayerSlots(bool wide) { return wide ? 12 : 16; }
 
-    // Writes another listed profile than the one running, as read (profile), with buttons in place of its own and its CRC, and reads it
+    public static byte[][] LayerOf(byte[] profile, bool wide) { return ButtonsOf(profile, wide ? WideShiftAt : ShiftAt, LayerSlots(wide)); }
+
+    // Format 1 to 5's layer, from one profile to another, whose CRC is left to write.
+    public static void CopyLayer(byte[] from, byte[] to) { Array.Copy(from, ShiftAt, to, ShiftAt, ButtonLength * LayerSlots(false)); }
+
+    // 0x8100 fn 0 byte 9, bits 0-1: 2 says the profiles have a G-Shift layer (libratbag's has_g_shift).
+    static bool HasLayer(byte[] info) { return info.Length > 9 && (info[9] & 0x03) == 0x02; }
+
+    // The wanted layer, completed (Bindings.CompleteLayer) from the buttons just written. wheelAt: the G502 X's wheel slots, whose own
+    // bindings are written too, as G HUB does (docs/G502X.md), while a button is G-Shift.
+    public static void WriteLayer(byte[] built, byte[][] layer, int wheelAt, bool wide)
+    {
+        int buttonsAt = wide ? WideButtonsAt : ButtonsAt, layerAt = wide ? WideShiftAt : ShiftAt, slots = LayerSlots(wide);
+        if (layer.Any(binding => binding == null || binding.Length != ButtonLength))
+            throw new RefusedException("A button's macro wasn't placed, not saving");
+        for (int slot = 0; slot < Math.Min(slots, layer.Length); slot++) layer[slot].CopyTo(built, layerAt + ButtonLength * slot);
+        var buttons = ButtonsOf(built, buttonsAt, slots);
+        if (!Bindings.HasGShift(buttons)) return;
+        for (int up = 0; wheelAt >= 0 && up < 2; up++)
+            if (buttons[wheelAt + up][0] == 0xFF)
+            {
+                buttons[wheelAt + up] = Bindings.Wheel(up);
+                buttons[wheelAt + up].CopyTo(built, buttonsAt + ButtonLength * (wheelAt + up));
+            }
+        var completed = Bindings.CompleteLayer(buttons, LayerOf(built, wide));
+        for (int slot = 0; slot < slots; slot++) completed[slot].CopyTo(built, layerAt + ButtonLength * slot);
+    }
+
+    // A profile's buttons, as State.Buttons holds the running one's, then its G-Shift layer on a mouse with one.
+    public static byte[][] ProfileButtons(byte[] profile, State state, bool wide)
+    {
+        var buttons = ButtonsOf(profile, wide ? WideButtonsAt : ButtonsAt, state.ButtonCount);
+        return state.ShiftButtons == null ? buttons : buttons.Concat(LayerOf(profile, wide)).ToArray();
+    }
+
+    // Writes another listed profile than the one running, as read (profile), with buttons (ProfileButtons) in place of its own and its CRC, and reads it
     // back. Not reloaded: the mouse keeps running its profile.
     public static void SaveProfileButtons(Hidpp hidpp, State state, int sector, byte[] profile, byte[][] buttons, bool wide)
     {
@@ -384,7 +421,8 @@ static class MouseProtocol
         if ((running[0] << 8 | running[1]) == sector) throw new RefusedException("That profile runs now: nothing unbound there");
         var built = (byte[])profile.Clone();
         int at = wide ? WideButtonsAt : ButtonsAt;
-        for (int i = 0; i < buttons.Length; i++) buttons[i].CopyTo(built, at + ButtonLength * i);
+        for (int i = 0; i < Math.Min(state.ButtonCount, buttons.Length); i++) buttons[i].CopyTo(built, at + ButtonLength * i);
+        if (state.ShiftButtons != null) WriteLayer(built, buttons.Skip(state.ButtonCount).ToArray(), -1, wide);
         WriteChecksum(built);
         WriteSector(hidpp, sector, built);
     }
@@ -452,6 +490,7 @@ static class MouseProtocol
         if (want.ShiftStage >= 0 && want.ShiftStage < stages.Length) built[ShiftStageAt] = (byte)want.ShiftStage;
         if (want.Rate > 0 && want.Rate <= 1000) built[ReportIntervalAt] = (byte)(1000 / want.Rate);
         if (want.Buttons != null) CopyButtons(built, want.Buttons, ButtonsAt);
+        if (want.ShiftButtons != null) WriteLayer(built, want.ShiftButtons, want.ShiftWheelAt, false);
         int[] timeouts = { want.Sleep, want.PowerOff };
         for (int j = 0; j < 2; j++)
             if (timeouts[j] > 0)
@@ -523,6 +562,7 @@ static class MouseProtocol
         int rate = Array.IndexOf(WideRateValues, want.Rate);
         if (rate >= 0) built[wired ? WideWiredRateAt : WideRateAt] = (byte)rate;
         if (want.Buttons != null) CopyButtons(built, want.Buttons, WideButtonsAt);
+        if (want.ShiftButtons != null) WriteLayer(built, want.ShiftButtons, want.ShiftWheelAt, true);
         if (want.Light != null && clusters != null)
         {
             WriteRgbLight(built, clusters, want.Light);
@@ -1147,7 +1187,7 @@ static class MouseProtocol
                     if (state.Format >= 6)
                     {
                         bool wide = State.WideFormat(state.Format);
-                        // Their buttons take 48 bytes from 0x30, then reserved bytes up to the G-shift layer at 0x70 (OMM's builders).
+                        // Their buttons take 48 bytes from 0x30, then reserved bytes up to the G-Shift layer at 0x70 (OMM's builders).
                         if (wide) state.ButtonCount = Math.Min(12, state.ButtonCount);
                         // Format 10 has format 1's layout with other fields (docs/newer-mice.md), and read at these offsets its stages
                         // can come out wrong but in range, so formats past 8 show none.
@@ -1155,7 +1195,8 @@ static class MouseProtocol
                         {
                             state.Stages = WideStages(state.Profile, state.Dpis);
                             state.Buttons = ButtonsOf(state.Profile, WideButtonsAt, state.ButtonCount);
-                            if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, state.Buttons, state.SectorSize);
+                            if (HasLayer(info)) state.ShiftButtons = LayerOf(state.Profile, true);
+                            if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, ProfileButtons(state.Profile, state, true), state.SectorSize);
                             state.ShiftStage = ShiftStageOf(info, state.Profile[WideShiftStageAt], state.Stages.Length);
                             if (state.Format == 8) state.ProfileAnalogButtons = AnalogButtonsOf(state.Profile);
                             if (state.Clusters.Count > 0)
@@ -1169,7 +1210,8 @@ static class MouseProtocol
                     {
                         state.Stages = StagesOf(state.Profile);
                         state.Buttons = ButtonsOf(state.Profile, ButtonsAt, state.ButtonCount);
-                        if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, state.Buttons, state.SectorSize);
+                        if (HasLayer(info) && State.ClassicFormat(state.Format) && state.ProfileOk) state.ShiftButtons = LayerOf(state.Profile, false);
+                        if (info[2] == 1) state.Macros = global::Macros.Read(hidpp, ProfileButtons(state.Profile, state, false), state.SectorSize);
                         if (State.ClassicFormat(state.Format) && state.ProfileOk)
                             state.ShiftStage = ShiftStageOf(info, state.Profile[ShiftStageAt], state.Stages.Length);
                         if (State.ClassicFormat(state.Format) && state.ProfileOk && UsesTimeouts(hidpp, profilesFeature, state))

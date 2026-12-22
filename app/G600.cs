@@ -14,7 +14,7 @@ class G600Mouse : IMouse
     public const int ModeCount = 3, ReportLength = 154, ButtonCount = 20;
     // ShiftAt: the DPI shift's DPI / 50, 0 off. DefaultLevelAt counts from 1 (orivej/g600, and G HUB's reports in it).
     const int ColorAt = 1, EffectAt = 4, DurationAt = 5, FrequencyAt = 11, ShiftAt = 12, DefaultLevelAt = 13, DpisAt = 14, LevelCount = 4,
-        ButtonsAt = 31, ButtonLength = 3, DpiUnit = 50, MinDpi = 200, MaxDpi = 8200, MaxDuration = 15;
+        ButtonsAt = 31, LayerAt = 94, ButtonLength = 3, DpiUnit = 50, MinDpi = 200, MaxDpi = 8200, MaxDuration = 15;
     static readonly int[] ShownRates = { 125, 250, 500, 1000 };
 
     public EffectInfo[] Effects { get { return MouseProtocol.Effects; } }
@@ -59,6 +59,9 @@ class G600Mouse : IMouse
             Rate = rate, Rates = ShownRates.Concat(new[] { rate }).Distinct().OrderBy(hz => hz).ToArray(),
             ButtonCount = ButtonCount,
             Buttons = Enumerable.Range(0, ButtonCount).Select(i => Binding(report, ButtonsAt + ButtonLength * i)).ToArray(),
+            // All zeros would disable every button, the left one too: taken as never set.
+            ShiftButtons = Enumerable.Range(0, ButtonCount).Select(i => report.Skip(LayerAt).Take(ButtonLength * ButtonCount).All(value => value == 0)
+                ? Bindings.Unset : Binding(report, LayerAt + ButtonLength * i)).ToArray(),
             Light = Light(report),
             ShiftDpi = report[ShiftAt] * DpiUnit,
         };
@@ -116,15 +119,15 @@ class G600Mouse : IMouse
         return null;
     }
 
-    // DPI up, down, cycle; mode switch (the next mode, like Cycle profile); DPI shift, default DPI, G-shift.
+    // DPI up, down, cycle; mode switch (the next mode, like Cycle profile); DPI shift, default DPI, G-Shift.
     static readonly Dictionary<int, int> Specials = new Dictionary<int, int>
     {
         { 0x11, 0x03 }, { 0x12, 0x04 }, { 0x13, 0x05 }, { 0x14, 0x0A }, { 0x15, 0x07 }, { 0x16, 0x06 }, { 0x17, 0x0B },
     };
 
-    // The mode with what's wanted: the levels' DPIs, the picked one as the default, the rate, the light, the DPI shift and the 20
-    // buttons. A field the screen didn't change keeps its bytes as read (a level outside 200 to 8200, a rate off the four offered, a
-    // duration past 15 s), and so does everything else: bytes 6-10 and 18-30, the G-shift colour and layer.
+    // The mode with what's wanted: the levels' DPIs, the picked one as the default, the rate, the light, the DPI shift, the 20
+    // buttons and their G-Shift layer. A field the screen didn't change keeps its bytes as read (a level outside 200 to 8200, a rate off the four offered, a
+    // duration past 15 s), and so does everything else: bytes 6-10 and 18-30, the G-Shift colour.
     public static byte[] Build(byte[] old, MouseSettings want)
     {
         var built = (byte[])old.Clone();
@@ -148,16 +151,22 @@ class G600Mouse : IMouse
         if (want.Light != null && !want.Light.Same(read.Light)) WriteLight(built, want.Light, read.Light);
         if (want.ShiftDpi >= 0 && want.ShiftDpi != old[ShiftAt] * DpiUnit)
             built[ShiftAt] = want.ShiftDpi == 0 ? (byte)0 : DpiByte(want.ShiftDpi, "The DPI Shift");
-        if (want.Buttons != null)
-            for (int i = 0; i < Math.Min(ButtonCount, want.Buttons.Length); i++)
-            {
-                int at = ButtonsAt + ButtonLength * i;
-                if (Binding(old, at).SequenceEqual(want.Buttons[i])) continue;
-                var entry = Entry(want.Buttons[i]);
-                if (entry == null) throw new RefusedException("G" + (i + 1) + ": the G600 can't do that");
-                entry.CopyTo(built, at);
-            }
+        if (want.Buttons != null) WriteButtons(built, want.Buttons, ButtonsAt);
+        if (want.Buttons != null && want.ShiftButtons != null)
+            WriteButtons(built, Bindings.CompleteLayer(want.Buttons, want.ShiftButtons), LayerAt);
         return built;
+    }
+
+    static void WriteButtons(byte[] built, byte[][] buttons, int buttonsAt)
+    {
+        for (int i = 0; i < Math.Min(ButtonCount, buttons.Length); i++)
+        {
+            int at = buttonsAt + ButtonLength * i;
+            if (buttons[i].SequenceEqual(Bindings.Unset) || Binding(built, at).SequenceEqual(buttons[i])) continue;
+            var entry = Entry(buttons[i]);
+            if (entry == null) throw new RefusedException("G" + (i + 1) + ": the G600 can't do that");
+            entry.CopyTo(built, at);
+        }
     }
 
     static byte DpiByte(int dpi, string what)
