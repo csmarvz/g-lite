@@ -67,10 +67,9 @@ td.partial { color: var(--accent); }
 tbody:first-child .group th { padding-top: 4px; }
 .legend, .note { margin-top: 16px; color: var(--dim); font-size: 14px; }
 .legend li { margin-bottom: 2px; }
-h3 { font-size: 16px; font-weight: 600; margin: 22px 0 2px; }
-footer { margin-top: 56px; padding-bottom: 6px; color: var(--dim); font-size: 14px; }
+h3 { font-size: 17px; font-weight: 600; margin: 22px 0 2px; }
+footer { margin-top: 56px; padding-bottom: 24px; color: var(--dim); font-size: 14px; }
 footer a { margin-right: 18px; }
-footer p { margin-top: 14px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) {
   h1 { font-size: 27px; }
@@ -192,7 +191,7 @@ footer p { margin-top: 14px; }
     <li><b>Untested</b>: built from specifications and reports, not tried on a real one yet.</li>
   </ul>
 
-  <h2 id="faq">Questions</h2>
+  <h2 id="faq">FAQ</h2>
   <h3>Can I use G-Lite with G HUB or Logitech Gaming Software?</h3>
   <p>Not at the same time: they control the same devices, so each undoes the other's changes. You don't need to uninstall them. In G-Lite's Settings, under Services, Stop closes them and keeps them from starting with Windows, and Start puts everything back.</p>
   <h3>What if my device isn't supported yet?</h3>
@@ -207,6 +206,8 @@ footer p { margin-top: 14px; }
   <p>G-Lite is signed, but Windows and antivirus programs need time to trust a new program. Bitdefender might flag it as "MSILZilla", which is a false positive. The source code and the builds are public on GitHub, and each release has a checksum to compare your copy with.</p>
   <h3>Who is behind the project?</h3>
   <p>Henry Seng, a Swiss software developer based in Zurich. G-Lite is open source (MIT) and developed on <a href="https://github.com/csmarvz/g-lite">GitHub</a>.</p>
+  <h3>Is G-Lite made by Logitech?</h3>
+  <p>No. G-Lite isn't affiliated with Logitech. Logitech and its product names are trademarks of Logitech.</p>
   <h3>How do I remove it?</h3>
   <p>Quit it from the tray, turn off Run on startup in Settings, and delete GLite.exe with its settings.txt, macros.txt and log.txt. Backups are in %LOCALAPPDATA%\GLite\backups.</p>
   <h2>Ready to try it yourself? <a href="https://github.com/csmarvz/g-lite/releases/latest/download/GLite.exe">Get G-Lite!</a></h2>
@@ -221,7 +222,6 @@ footer p { margin-top: 14px; }
     <a href="https://github.com/csmarvz/g-lite/blob/main/LICENSE">MIT licence</a>
     <a href="privacy.html">Privacy</a>
     <a href="mailto:info@g-lite.org">info@g-lite.org</a>
-    <p>G-Lite isn't affiliated with Logitech. Logitech and its product names are trademarks of Logitech.</p>
   </div>
 </footer>
 
