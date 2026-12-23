@@ -208,10 +208,14 @@ class MainWindow : Form
         var checkNow = Ui.Add(updatesBox, new FlatButton { Text = "Check for updates" }, Rows.Width - Rows.Inset - 180, 2 * rowHeight + (rowHeight - 32) / 2, 180, 32);
         checkNow.Click += (s, e) => { ShowUpdatePage(true); CheckUpdates(true); };
 
-        var start = Rows.Section(settings.Sheet, "Startup", ref sectionTop, new RoundedBox(), rowHeight);
+        var start = Rows.Section(settings.Sheet, "Startup", ref sectionTop, new RoundedBox(), 2 * rowHeight);
         Rows.Row(start, 0, "Run on startup", "");
         runToggle = Ui.Add(start, new Toggle { AccessibleName = "Run on startup" }, Rows.Width - Rows.Inset - 40, (rowHeight - 22) / 2, 40, 22);
         runToggle.Changed += () => SetStartup(runToggle.Checked);
+        Rows.Row(start, rowHeight, "Start minimized in tray", "");
+        var minimizedToggle = Rows.Toggle(start, rowHeight, "Start minimized in tray");
+        minimizedToggle.Checked = StartMinimized;
+        minimizedToggle.Changed += () => StartMinimized = minimizedToggle.Checked;
 
         var services = new ServicesBox(demo);
         // Keys Logi Options+ diverted are dead once it's gone (docs/mx-key-bindings.md).
@@ -743,6 +747,13 @@ class MainWindow : Form
         if (shown is KeyboardPage) ((KeyboardPage)shown).CheckKeyboard();
     }
 
+    // For a start by hand: Windows' own (--tray) always stays in the tray, and one after an update (--restart) shows the window.
+    static bool StartMinimized
+    {
+        get { return Settings.Get("start-minimized") == "1"; }
+        set { Settings.Set("start-minimized", value ? "1" : "0"); }
+    }
+
     void SetStartup(bool on)
     {
         if (demo) return;
@@ -1183,7 +1194,7 @@ class MainWindow : Form
                 var run = key == null ? null : key.GetValue("GLite") as string;
                 if (run != null && !run.Contains("--tray")) key.SetValue("GLite", run + " --tray");
             }
-            if (!args.Contains("--tray")) panel.ShowPanel();
+            if (!args.Contains("--tray") && (args.Contains("--restart") || !StartMinimized)) panel.ShowPanel();
             else
             {
                 var settle = new System.Windows.Forms.Timer { Interval = 15000 };

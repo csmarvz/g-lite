@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Settings: **Start minimized in tray**, off by default: G-Lite stays in the tray when you start it yourself, as it does when Windows starts it.
+
 ### Fixed
 
 - Mice: a change made while another onboard profile was being read could save the first profile's settings into the second.
