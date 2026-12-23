@@ -16,6 +16,10 @@
 - Mice and keyboards: Save stays on after a save or a restore that failed.
 - Litra lights: a change made while the light is read is no longer replaced on screen by the light's older values.
 - Litra Beam LX: changing only the back light's brightness or power no longer turns it white at the next start, nor does a preset saved after it.
+- Settings, presets and macros are no longer lost when the PC loses power, or G-Lite is stopped, while they're being saved.
+- Settings changed while devices are being scanned are no longer lost now and then.
+- G-Lite no longer starts with other settings when another program (an antivirus, a sync client) holds its settings file at that moment.
+- The demo (`--demo`) keeps its own settings and macros, apart from the real ones.
 
 ## [0.1.24-beta] - 2026-12-22
 

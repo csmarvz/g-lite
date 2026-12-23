@@ -1039,11 +1039,18 @@ class MainWindow : Form
             if (!fresh && args.Contains("--restart"))
                 try { fresh = mutex.WaitOne(15000); } catch (AbandonedMutexException) { fresh = true; }
             if (!fresh) return;
+            // The demo's files are its own. Before anything reads a setting.
+            if (demo)
+            {
+                Func<string, string> own = name => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo " + name);
+                Settings.Location = own("settings.txt");
+                MacroList.Location = own("macros.txt");
+                Backups.Root = own("backups");
+                Log.File = own("log.txt");
+            }
             Settings.Init();
             Theme.Apply();
             Application.EnableVisualStyles();
-            if (demo) Backups.Root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo backups");
-            if (demo) Log.File = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo log.txt");
             Log.Add("", "start", "G-Lite " + Application.ProductVersion + (demo ? " demo" : "") + ", " + Report.Windows());
             if (!demo) Updater.Cleanup();
             var fake = demo ? FakeHidpp.WithKeyBindings() : null;

@@ -1261,6 +1261,19 @@ static class SelfTest
         Check(Settings.Get("skip-version") == "0.0.3-alpha"
             && System.IO.File.ReadAllText(Settings.Location).Contains("skip-version=0.0.3-alpha"),
             "settings are written to the file");
+        using (System.IO.File.Create(Settings.Location + ".new"))
+            Settings.Set("skip-version", "0.0.4-alpha");
+        Check(Settings.Get("skip-version") == "0.0.3-alpha", "settings go to a new file first: a write that fails leaves the old one whole");
+        var writers = new[] { "one.", "two." }.Select(prefix => System.Threading.Tasks.Task.Run(() =>
+        {
+            for (int i = 0; i < 20; i++) Settings.Set(prefix + i, "1");
+        })).ToArray();
+        System.Threading.Tasks.Task.WaitAll(writers);
+        Check(Settings.Keys().Count(key => key.StartsWith("one.") || key.StartsWith("two.")) == 40,
+            "two threads changing settings at once keep each other's");
+        using (System.IO.File.Open(Settings.Location, System.IO.FileMode.Open))
+            Check(Settings.Writable(Settings.Location) && !Settings.Writable(System.IO.Path.Combine(Settings.Location, "settings.txt")),
+                "a settings.txt another program holds is still the one used; one that can't be made isn't");
         int setBright;
         var set = Lighting.FromText(new Lighting { Effect = 0x16, Color = 0x3080FF, Period = 2500, Direction = 6 }.ToText(40),
             out setBright);

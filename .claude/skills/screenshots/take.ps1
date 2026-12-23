@@ -5,6 +5,8 @@ $s = $PSScriptRoot
 New-Item -ItemType Directory -Force $Out | Out-Null
 Get-Process GLite -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*AppData*" } | Stop-Process -Force
 Start-Sleep 1
+# The demo's own settings: the dark theme, which Right on the Theme picker turns light.
+Set-Content (Join-Path $env:TEMP "GLite demo settings.txt") "theme=dark"
 Start-Process "$env:LOCALAPPDATA\GLite\GLite.exe" -ArgumentList "--demo", "--few"
 Start-Sleep 6
 & "$s\resize.ps1" 800 800 | Out-Null
@@ -32,7 +34,4 @@ $theme = & "$s\find.ps1" "Theme"
 & "$s\key.ps1" $theme 0x27 | Out-Null
 Start-Sleep 2
 Select-Item "G515 TKL"; Save-Shot "keyboard-light.png" "D4D4D4"
-Select-Item "Settings"
-& "$s\key.ps1" (& "$s\find.ps1" "Theme") 0x25 | Out-Null
-Start-Sleep 1
 Get-Process GLite -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*AppData*" } | Stop-Process -Force
