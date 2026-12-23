@@ -48,7 +48,7 @@ The compiler is `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, targeti
 - The window and its look: `app/Settings.cs`, `Theme.cs`, `Ui.cs`, `Controls.cs`, `Rows.cs` (the rows layout of Settings and the device screens), `DeviceList.cs`, `Tray.cs`, `TrayBattery.cs` (battery icons in the tray), `WindowHelpers.cs`, `Logo.cs`
 - The demo: `app/Fake.cs` (in-memory devices, also used by the tests), `KeyboardView.cs`, `Game.cs`
 - Tests: `app/SelfTest.cs` (golden bytes: add a check whenever the encoding or rules change), `app/Traces.cs` and `app/tests/` (each screen driven on a fake device, every message compared). A change meant to change what's sent: run `app\test.cmd --record` (with `--only` for some of them), check the diff of `app/tests` and commit it with the change. Run it too after changing a layout in `app/models/`.
-- `site/`: the website, g-lite.org, published by `.github/workflows/pages.yml`
+- `site/`: the website, g-lite.org, published by `.github/workflows/pages.yml`. Its device list is the README's, written by `.github/site-devices.ps1`: change the README, then run it; the details of each device are in `docs/devices.md`
 
 ## Protocol rules
 
@@ -92,5 +92,5 @@ What each device family is sent, and what was tried on a real one, is in `docs/p
 - No tracking, analytics or telemetry. Update check is allowed.
 - When asked for a review, use a new independent subagent that gets the diff and files.
 - Don't add NuGet packages or other dependencies.
-- Add, read and update todos in docs/TODO.md
+- Add, read and update todos in docs/TODO.md. Remove finished ones: what's worth keeping goes to the CHANGELOG or the device's doc
 - Look in research notes when working on a new task.

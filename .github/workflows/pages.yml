@@ -3,7 +3,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "README.md", ".github/site-devices.ps1", ".github/workflows/pages.yml"]
   # A new release puts its version in the download button.
   workflow_run:
     workflows: [release]
@@ -28,6 +28,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: The README's device list in the site
+        shell: pwsh
+        run: ./.github/site-devices.ps1
       # Written here rather than fetched by the page: GitHub's API allows a visitor 60 calls an hour, then answers 403.
       - name: Latest release's version in the download button
         env:
