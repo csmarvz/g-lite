@@ -128,7 +128,7 @@ class LightPage : DevicePage
     readonly Timer debounce = new Timer { Interval = 120 }, screenTimer = new Timer { Interval = 100 },
         animationTimer = new Timer { Interval = 50 }, snapTimer = new Timer { Interval = 1000 };
 
-    internal override bool Busy { get { return debounce.Enabled; } }
+    internal override bool Busy { get { return debounce.Enabled || sampler.Capturing; } }
 
     readonly Label lumenValue, kelvinValue, levelValue, speedValue, boostValue, rateValue;
     readonly Toggle frontPower, backPower, smoothToggle, lockToggle;

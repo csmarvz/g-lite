@@ -260,6 +260,8 @@ class Script : IDisposable
         return found[0];
     }
 
+    // Until the page has nothing left to do: its queue is empty, no send or capture waits (Busy), and 30 ms brought no new line. Work a
+    // page does elsewhere (a timer, another thread) must show in its Busy, or it lands in the next step.
     public void Wait()
     {
         var page = Page as DevicePage;
@@ -275,7 +277,7 @@ class Script : IDisposable
             int lineCount;
             lock (gate) lineCount = lines.Count;
             if (lineCount != count || !queue.IsCompleted || (page != null && page.Busy)) { count = lineCount; still = DateTime.UtcNow; }
-            else if ((DateTime.UtcNow - still).TotalMilliseconds > 150) return;
+            else if ((DateTime.UtcNow - still).TotalMilliseconds > 30) return;
             if (DateTime.UtcNow > end) throw new TimeoutException("the screen didn't settle");
         }
     }
@@ -3051,8 +3053,20 @@ static class Traces
         try { if (Directory.Exists(Backups.Root)) Directory.Delete(Backups.Root, true); } catch (Exception) { }
     }
 
-    public static List<string> Run(string folder, bool record)
+    // only: the traces to run by name (app/tests/<name>.txt), null for all of them.
+    public static List<string> Run(string folder, bool record, string[] only)
     {
+        var traces = All().ToList();
+        if (only != null)
+        {
+            var unknown = only.Where(name => traces.All(trace => trace.Key != name)).ToList();
+            if (only.Length == 0 || unknown.Count > 0)
+                return new List<string>
+                {
+                    "no trace named " + string.Join(", ", unknown) + ". The traces: " + string.Join(", ", traces.Select(trace => trace.Key))
+                };
+            traces = traces.Where(trace => only.Contains(trace.Key)).ToList();
+        }
         Script.Timing = Environment.GetEnvironmentVariable("GLITE_TIMING") == "1";
         Script.ShotFolder = Environment.GetEnvironmentVariable("GLITE_SHOTS");
         if (Script.ShotFolder != null) Directory.CreateDirectory(Script.ShotFolder);
@@ -3062,7 +3076,7 @@ static class Traces
         OtherDevicePage.OptionsPlusStopped = () => false;
         LogitechSoftware.Running = () => hostRunning ? LogitechSoftware.ByIds(new[] { "ghub" }) : new List<LogitechSoftware>();
         LogitechSoftware.StopHosts = software => { hostRunning = false; return null; };
-        foreach (var trace in All())
+        foreach (var trace in traces)
         {
             Fresh();
             hostRunning = false;

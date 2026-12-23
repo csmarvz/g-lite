@@ -133,7 +133,7 @@ class KeyboardPage : DevicePage
     readonly Timer analogTimer = new Timer { Interval = 250 };
     string analogSent;
 
-    internal override bool Busy { get { return debounce.Enabled || analogTimer.Enabled || base.Busy; } }
+    internal override bool Busy { get { return debounce.Enabled || analogTimer.Enabled || sampler.Capturing || base.Busy; } }
 
     readonly Label lightHead, speedValue, brightValue;
     readonly SegmentedPicker directions;

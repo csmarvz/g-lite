@@ -5,13 +5,17 @@ A lightweight Windows tray app (fast, low CPU and RAM use) that controls Logitec
 ## Build
 
 ```
-app\build-fast.cmd    while developing: no tests
-app\build.cmd         the full build: the self-test, then the same steps
+app\build-fast.cmd              while developing: no tests
+app\test.cmd --only g815,g9x    the self-test's checks and only these traces, in seconds
+app\test.cmd                    the whole self-test, about 90 s
+app\build.cmd                   the full build: test.cmd, then build-fast.cmd's steps
 ```
 
-**While developing, always build with `build-fast.cmd`.** Run `build.cmd` (several minutes) only when the user asks: before a push or a release, ask whether to run it first. After a change meant to change what's sent, `build\selftest.exe --record` also needs the self-test built, so ask before that too, or leave it for the full run.
+**While developing, always build with `build-fast.cmd`, and test with `test.cmd --only <traces>`**: the traces of the screens you changed, by their file names in `app/tests/` without `.txt` (a wrong name lists them all). It takes seconds and doesn't touch the running app, so there's no need to ask. Run the whole self-test (`test.cmd`) or `build.cmd` only when the user asks: before a push or a release, ask whether to run `build.cmd` first. After a change meant to change what's sent, ask before `--record` too; `test.cmd --only <traces> --record` records only those.
 
-`build-fast.cmd` builds `build\new\GLite.exe`, and only if that compiles kills the running app (which may be running from `build\GLite.exe`), moves the new exe to `build\GLite.exe` and copies it to `%LOCALAPPDATA%\GLite`. It doesn't restart the app. `build.cmd` does the same after compiling and running `build\selftest.exe`, which also writes `build\GLite.ico` (embedded in the exe; `build-fast.cmd` uses the last one written), and stops if it fails. The two scripts don't call each other: a change to the build steps goes in both. Both print a line per step, and which step failed. Run the app with `--demo` to use a simulated keyboard. The source files are listed in `app\sources.rsp`, in compile order, for both builds; the self-test adds `SelfTest.cs` and `Traces.cs`. A new source file goes in that list.
+A trace's step ends once its page is idle and 30 ms brought nothing new (`Script.Wait`). A page's work off its queue (a timer, another thread) must show in its `Busy`, or it lands in the next step and the traces differ from run to run.
+
+`build-fast.cmd` builds `build\new\GLite.exe`, and only if that compiles kills the running app (which may be running from `build\GLite.exe`), moves the new exe to `build\GLite.exe` and copies it to `%LOCALAPPDATA%\GLite`. It doesn't restart the app. `build.cmd` does the same after `test.cmd`, which compiles and runs `build\selftest.exe`; it also writes `build\GLite.ico` (embedded in the exe; `build-fast.cmd` uses the last one written), and stops if it fails. `build.cmd` and `build-fast.cmd` don't call each other: a change to the build steps goes in both. Both print a line per step, and which step failed. Run the app with `--demo` to use a simulated keyboard. The source files are listed in `app\sources.rsp`, in compile order, for both builds; the self-test adds `SelfTest.cs` and `Traces.cs`. A new source file goes in that list.
 
 The compiler is `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, targeting .NET Framework 4.8 with WinForms. It supports **C# 5 only**: no `$""` strings, no `?.`, no `=>` members, no `nameof`.
 
@@ -43,7 +47,7 @@ The compiler is `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, targeti
 - `app/Updater.cs`, `UpdatePage.cs`: updates
 - The window and its look: `app/Settings.cs`, `Theme.cs`, `Ui.cs`, `Controls.cs`, `Rows.cs` (the rows layout of Settings and the device screens), `DeviceList.cs`, `Tray.cs`, `TrayBattery.cs` (battery icons in the tray), `WindowHelpers.cs`, `Logo.cs`
 - The demo: `app/Fake.cs` (in-memory devices, also used by the tests), `KeyboardView.cs`, `Game.cs`
-- Tests: `app/SelfTest.cs` (golden bytes: add a check whenever the encoding or rules change), `app/Traces.cs` and `app/tests/` (each screen driven on a fake device, every message compared). A change meant to change what's sent: run `build\selftest.exe --record` from `app`, check the diff of `app/tests` and commit it with the change. Run it too after changing a layout in `app/models/`.
+- Tests: `app/SelfTest.cs` (golden bytes: add a check whenever the encoding or rules change), `app/Traces.cs` and `app/tests/` (each screen driven on a fake device, every message compared). A change meant to change what's sent: run `app\test.cmd --record` (with `--only` for some of them), check the diff of `app/tests` and commit it with the change. Run it too after changing a layout in `app/models/`.
 - `site/`: the website, g-lite.org, published by `.github/workflows/pages.yml`
 
 ## Protocol essentials

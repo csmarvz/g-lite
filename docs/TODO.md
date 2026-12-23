@@ -8,6 +8,7 @@ The larger pieces have their own plans:
 - [devices-to-enable.md](devices-to-enable.md): devices shown but not changed or saved yet (G700, G9, profile formats 9 and 10, the G560's audio visualizer), and what each waits for.
 - [g-shift.md](g-shift.md): the G-Shift layer on mice, the G815 and G915 (built), and in software on the G510 and G19 (not built).
 - [macros-plan.md](macros-plan.md): making, recording and saving macros on mice, the G815 and G915.
+- [audit-2026-12-23.md](audit-2026-12-23.md): what a review of the whole project found: bugs, simplifications, devices, docs and the site, in the order to do them.
 - [readability-plan.md](readability-plan.md): the code's readability.
 - [webcams-plan.md](webcams-plan.md): the C920 and other webcams, out of scope for now.
 

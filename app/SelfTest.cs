@@ -2931,14 +2931,17 @@ static class SelfTest
             Check(dragged == 50 && stepped.Value == 100, "a slider with stops takes the nearest one (the G815's brightness levels)");
         }
 
+        // --only g815,headset: the checks above, and only these traces.
+        int onlyAt = Array.IndexOf(args, "--only");
+        var only = onlyAt < 0 ? null : args.Skip(onlyAt + 1).Take(1).SelectMany(names => names.Split(',')).ToArray();
         var traceFailures = Traces.Run(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\tests"),
-            args.Contains("--record"));
+            args.Contains("--record"), only);
         foreach (var failure in traceFailures) Console.WriteLine("FAIL " + failure);
         if (traceFailures.Count > 0) return 1;
         foreach (var trace in System.IO.Directory.GetFiles(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\tests"), "*.txt"))
             Check(!System.IO.File.ReadAllText(trace).Contains("\" (cut)"),
                 System.IO.Path.GetFileName(trace) + " shows no status cut short (shorten the text, or make room in the footer)");
-        Console.WriteLine("selftest ok");
+        Console.WriteLine(only == null ? "selftest ok" : "selftest ok, but of the traces only " + string.Join(", ", only) + " ran");
         return 0;
     }
 }

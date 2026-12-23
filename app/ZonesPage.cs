@@ -155,7 +155,7 @@ class ZonesPage : DevicePage
     volatile int layout = -1;
     List<int> keyZones;
 
-    internal override bool Busy { get { return debounce.Enabled; } }
+    internal override bool Busy { get { return debounce.Enabled || sampler.Capturing; } }
 
     readonly Label speedValue, brightValue, boostValue, rateValue;
     readonly SegmentedPicker zonePicker, directions;

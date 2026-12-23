@@ -29,7 +29,7 @@ app\build\GLite.exe --demo
 
 ### Tests
 
-The self-test checks encodings against bytes from real devices, and replays traces: scripted clicks on a screen with a pretend device, compared with `app\tests\<device>.txt`. If your change is meant to change what's sent, run `build\selftest.exe --record` from `app`, check the diff of `app\tests` and commit it with your change. Add a check or a trace for anything new.
+The self-test checks encodings against bytes from real devices, and replays traces: scripted clicks on a screen with a pretend device, compared with `app\tests\<device>.txt`. If your change is meant to change what's sent, run `app\test.cmd --record`, check the diff of `app\tests` and commit it with your change. Add a check or a trace for anything new. `app\test.cmd --only g815,headset` runs only those traces, in seconds; `app\test.cmd` runs them all.
 
 ### Adding a device
 
