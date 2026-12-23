@@ -2313,6 +2313,7 @@ class KeyboardPage : DevicePage
         if (stored == null) { RefreshControls(); ClearStatus(); return; }
         current = stored.Clone();
         brightness = storedBrightness;
+        edits++;
         Release();
         RefreshControls();
         ClearStatus();
@@ -2402,6 +2403,7 @@ class KeyboardPage : DevicePage
             {
                 stored = lighting;
                 storedBrightness = level;
+                // On after a Revert meanwhile too: it went back to the lighting before this save.
                 dirty = editsAtStart != edits;
                 unknownStored = false;
             }
@@ -2411,13 +2413,7 @@ class KeyboardPage : DevicePage
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);
-            // Changed again meanwhile: every key with a macro just saved takes the place it got.
-            else if (keys != null && keyActions != null)
-                for (int i = 0; i < keyActions.Length; i++)
-                {
-                    int at = Array.FindIndex(keysAtStart, binding => binding.Length >= 4 && binding[0] == 0x00 && binding.SequenceEqual(keyActions[i]));
-                    if (at >= 0) keyActions[i] = (byte[])keys[at].Clone();
-                }
+            else if (keys != null && keyActions != null) TakePlaces(keysAtStart, keys);
             RefreshControls();
             ShowStatus("Saved to the keyboard");
             if (keys != null) ReadKeyBindings(keyEditsAtStart);
@@ -2427,6 +2423,16 @@ class KeyboardPage : DevicePage
             ShowStatus("Not saved: " + message, true);
             RefreshControls();
         });
+    }
+
+    // Keys changed again during a save: every key with a macro just saved takes the place it got.
+    void TakePlaces(byte[][] keysAtStart, byte[][] keysSaved)
+    {
+        for (int i = 0; i < keyActions.Length; i++)
+        {
+            int at = Array.FindIndex(keysAtStart, binding => binding.Length >= 4 && binding[0] == 0x00 && binding.SequenceEqual(keyActions[i]));
+            if (at >= 0) keyActions[i] = (byte[])keysSaved[at].Clone();
+        }
     }
 
     string ProfileBackups { get { return found.SettingsKey; } }
@@ -2442,7 +2448,7 @@ class KeyboardPage : DevicePage
         // Only G keys changed: the lighting stays as saved, which also covers one G-Lite can't read.
         bool lightingToo = dirty;
         var keys = KeysChanged ? Bindings.Copy(keyActions) : null;
-        var keysWere = Bindings.Copy(storedKeyActions);
+        byte[][] keysWere = Bindings.Copy(storedKeyActions), keysAtStart = Bindings.Copy(keys);
         int keysSector = gKeysSector, editsAtStart = edits, keyEditsAtStart = keyEdits;
         var placedBodies = new Dictionary<int, byte[]>();
         // Each new macro's entry in the list, which remembers where the save puts it.
@@ -2481,12 +2487,14 @@ class KeyboardPage : DevicePage
                 Settings.Remove(Remembered);
                 stored = lighting;
                 unknownStored = false;
-                dirty = editsAtStart != edits;
+                // Never turned on here: a profile picked meanwhile dropped the edits.
+                if (editsAtStart == edits) dirty = false;
             }
             if (keys != null) storedKeyActions = keys;
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);
+            else if (keys != null && keyActions != null) TakePlaces(keysAtStart, keys);
             if (savesMacros && macrosView.Visible) { macrosView.RefreshBind(); CountFree(); }
             RefreshControls();
             ShowStatus("Saved to the keyboard");
@@ -2525,7 +2533,7 @@ class KeyboardPage : DevicePage
             Settings.Remove(Remembered);
             stored = lighting;
             unknownStored = false;
-            dirty = editsAtStart != edits;
+            if (editsAtStart == edits) dirty = false;
             RefreshControls();
             ShowStatus("Saved to the keyboard");
         }, ShowFailed);

@@ -752,9 +752,12 @@ class LightPage : DevicePage
             if (readGroups != null) groups = readGroups;
             trying = false;
             if (read.Colors.Any(color => color < 0)) read.Colors = Enumerable.Repeat(0xFFFFFF, LightState.Zones).ToArray();
-            // A change made since, such as the preset put back by a first read while a second one ran, stays: it's sent after this read.
-            if (startedAt == sequence || current == null) current = read;
+            // A change made since stays, such as the preset put back by a first read while a second one ran. It's sent here: until the
+            // light is read, Send does nothing.
+            bool changed = startedAt != sequence && current != null;
+            if (!changed) current = read;
             ready = true;
+            if (changed) Send();
             framed = null;
             RefreshControls();
             Loaded();

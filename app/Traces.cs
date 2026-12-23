@@ -230,6 +230,46 @@ class Script : IDisposable
         menu.Dispose();
     }
 
+    // Inside a step: the page works until its status line shows this.
+    public void Until(string status)
+    {
+        var end = DateTime.UtcNow.AddSeconds(20);
+        Slower(() =>
+        {
+            while (All<StatusLine>().All(line => line.Shown != status))
+            {
+                if (DateTime.UtcNow > end) throw new TimeoutException("the status never was " + status);
+                Application.DoEvents();
+            }
+        });
+    }
+
+    // The fake device answers slower while the page is watched, or a whole read would pass between two looks.
+    static void Slower(Action watch)
+    {
+        int latency = Latency.Ms;
+        Latency.Ms = 2;
+        try { watch(); }
+        finally { Latency.Ms = latency; }
+    }
+
+    // Inside a step: the button is off, and stays off until the page's work is done.
+    public void StaysOff(string name)
+    {
+        var button = Find<DrawnControl>(name);
+        Slower(() =>
+        {
+            bool done;
+            do
+            {
+                done = ((IPage)Page).Queue.IsCompleted;
+                Application.DoEvents();
+                if (button.Enabled) throw new InvalidOperationException(button.Text + " came on");
+            }
+            while (!done || !((IPage)Page).Queue.IsCompleted);
+        });
+    }
+
     static int Index(List<string> items, string item, string name)
     {
         int i = items.IndexOf(item);
@@ -1149,8 +1189,8 @@ static class Traces
             return text + "restart\n" + script.Text;
     }
 
-    // Changes made while a save or a read runs stay, not saved, and a save or a restore the device refuses leaves Save on: a G Pro
-    // Wireless, a G515, a G915 TKL and a Litra Beam LX.
+    // Changes made while a save or a read runs stay, not saved, and a save or a restore the device refuses leaves Save on. A
+    // profile picked or restored meanwhile drops them.
     static string Edits()
     {
         var mouse = new FoundDevice
@@ -1161,10 +1201,13 @@ static class Traces
         var device = FakeMouse.ProWireless();
         DevicePage page = null;
         string text;
+        // Not through its menu, whose line would land anywhere among the messages of a save.
+        Action restore = () => typeof(MousePage).GetMethod("Restore", BindingFlags.NonPublic | BindingFlags.Instance)
+            .Invoke(page, new object[] { null, "the factory profile" });
         using (var script = Begin(() => page = (DevicePage)DeviceTable.For(mouse).Make(mouse, device)))
         {
             script.Slide("Brightness", 30);
-            script.Do("press Save to P1, Brightness 60 before it's done", () => { script.Press("Save to P1"); script.Slide("Brightness", 60); });
+            script.Do("press Save to P1, Color FF2020 before it's done", () => { script.Press("Save to P1"); script.Press("Color FF2020"); });
             script.Do("press Save to P1, Revert before it's done", () => { script.Press("Save to P1"); script.Press("Revert changes"); });
             script.Press("Revert changes");
             script.Pick("View", "Bindings");
@@ -1191,11 +1234,62 @@ static class Traces
             script.Do("press Save to P1, the factory profile restored before it's done", () =>
             {
                 script.Press("Save to P1");
-                // Not through its menu, whose line would land anywhere among the save's messages.
-                typeof(MousePage).GetMethod("Restore", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Invoke(page, new object[] { null, "the factory profile" });
+                restore();
+            });
+            script.Pick("Left side, front", "Back");
+            script.Do("the factory profile restored, Left side, back to Middle click while it's read", () =>
+            {
+                restore();
+                script.Until("Reading the mouse…");
+                script.Pick("Left side, back", "Middle click");
+            });
+            script.PickInMenu("Left side, back", "Macros", "Macro 2");
+            script.Do("press Save to P1, the mouse's profile event before it's done", () =>
+            {
+                script.Press("Save to P1");
+                ((MousePage)page).Heard(device.FeatureIndex(0x8100), 0);
+            });
+            script.Pick("Left side, front", "Back");
+            script.Do("press Save to P1, P2 picked while the mouse is read: Save stays off", () =>
+            {
+                script.Press("Save to P1");
+                script.Until("Reading the mouse…");
+                script.Pick("Onboard profile", "P2");
+                script.StaysOff("Save to P1");
             });
             text = "mouse\n" + script.Text + text.Substring(text.LastIndexOf("P1's left side buttons"));
+        }
+        // A light the mouse forgets at the save's reload is sent again, and Revert keeps it.
+        var g305 = new FoundDevice
+        {
+            Key = "trace|edits305", Name = "G305 Lightspeed Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
+            WirelessId = 0x4074, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1000, 0x1D4B, 0x2201, 0x8060, 0x8070, 0x8100 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(g305).Make(g305, FakeMouse.G305())))
+        {
+            script.Pick("Effect", "Static");
+            script.Press("Color FFD000");
+            script.Pick("DPI stage", "400");
+            script.Do("press Save to mouse, DPI stage 800 before it's done", () => { script.Press("Save to mouse"); script.Pick("DPI stage", "800"); });
+            script.Press("Revert changes");
+            script.Pick("View", "Bindings");
+            script.Do("the mouse is read again, Wheel click to Back before it's done", () => { page.Load(); script.Pick("Wheel click", "Back"); });
+            script.Press("Revert changes");
+            text += "G305\n" + script.Text + "kept light " + Settings.Get("lighting." + g305.SettingsKey) + "\n";
+        }
+        // A light picked during the save stays live: control isn't given back to the mouse, which would show the saved one.
+        var g203 = new FoundDevice
+        {
+            Key = "trace|edits203", Name = "G203 LIGHTSYNC Gaming Mouse", Kind = "mouse", Link = "USB", Index = 0xFF, Models = "USB C092",
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x2201, 0x8060, 0x8071, 0x8081, 0x8100 }
+        };
+        device = FakeMouse.G203Lightsync();
+        using (var script = Begin(() => DeviceTable.For(g203).Make(g203, device)))
+        {
+            script.Pick("Effect", "Static");
+            script.Press("Color FF2020");
+            script.Do("press Save to mouse, Color 3080FF before it's done", () => { script.Press("Save to mouse"); script.Press("Color 3080FF"); });
+            text += "G203\n" + script.Text + "control " + device.Control + "\n";
         }
         var g515 = new FoundDevice
         {
@@ -1206,6 +1300,7 @@ static class Traces
         {
             script.Pick("Effect", "Static");
             script.Do("press Save to keyboard, Effect Cycle before it's done", () => { script.Press("Save to keyboard"); script.Pick("Effect", "Cycle"); });
+            script.Do("press Save to keyboard, Revert before it's done", () => { script.Press("Save to keyboard"); script.Press("Revert changes"); });
             text += "G515\n" + script.Text;
         }
         var g915 = new FoundDevice
@@ -1223,7 +1318,33 @@ static class Traces
             script.Menu("Backups", "Restore the factory profile");
             keyboard.RefuseWrites = false;
             script.Do("press Save to M1, Effect Cycle before it's done", () => { script.Press("Save to M1"); script.Pick("Effect", "Cycle"); });
+            script.Do("press Save to M1, M2 picked before it's done: Save stays off", () =>
+            {
+                script.Press("Save to M1");
+                script.Pick("Onboard profile", "M2");
+                script.StaysOff("Save to M2");
+            });
             text += "G915 TKL\n" + script.Text;
+        }
+        // A new macro saved while another G key changes: the next save finds it where the first one put it.
+        var g815 = new FoundDevice
+        {
+            Key = "trace|edits815", Name = "G815 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8100 }
+        };
+        using (var script = Begin(() => DeviceTable.For(g815).Make(g815, new FakeG915())))
+        {
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "D", Keys.D);
+            script.Press("Stop");
+            script.Press("Onboard macros");
+            script.Pick("View", "Bindings");
+            script.PickInMenu("G5", "Macros", "Macro 1");
+            script.Do("press Save to M1, G4 to Disabled before it's done", () => { script.Press("Save to M1"); script.Pick("G4", "Disabled"); });
+            script.Press("Save to M1");
+            text += "G815\n" + script.Text;
         }
         var litra = new FoundDevice
         {
@@ -1233,6 +1354,15 @@ static class Traces
         using (var script = Begin(() => page = (DevicePage)DeviceTable.For(litra).Make(litra, new FakeLight())))
         {
             script.Do("the light is read again, Front light off before it's done", () => { page.Load(); script.Press("Front light on"); });
+            script.Slide("Front brightness", 60);
+            script.Do("the light is lost and read again, a preset with brightness 45 picked before it's done", () =>
+            {
+                Action<string, object[]> call = (name, values) => typeof(LightPage)
+                    .GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, values);
+                call("Lost", null);
+                page.Load();
+                call("ApplyPreset", new object[] { "front:1,200,4000" });
+            });
             return text + "Litra\n" + script.Text;
         }
     }

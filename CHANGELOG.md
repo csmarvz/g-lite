@@ -12,6 +12,7 @@
 - PRO X SUPERLIGHT 2 and other mice with profile formats 6 to 8: a stage's separate vertical DPI can't go past the mouse's highest.
 - G515, G815, G915 and similar: with an effect G-Lite can't read, changing the brightness no longer lets Save replace it. Picking another effect keeps the keyboard's idle times.
 - Mice and the G515: a change made while a save runs stays, not saved yet, and so does a mouse button bound while the mouse is read. It was lost, or shown as saved.
+- G815 and G915: a new macro is no longer written twice when another key is changed while it's saved.
 - Mice and keyboards: Save stays on after a save or a restore that failed.
 - Litra lights: a change made while the light is read is no longer replaced on screen by the light's older values.
 - Litra Beam LX: changing only the back light's brightness or power no longer turns it white at the next start, nor does a preset saved after it.
