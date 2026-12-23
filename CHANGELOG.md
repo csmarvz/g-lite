@@ -15,7 +15,7 @@
 
 ### Added
 
-- G515 RAPID TKL: **Analog** view with actuation point, Rapid Trigger and distance, thanks to @jmapagchema's reports (#48) (confirmed working, Rapid Trigger distance save to be confirmed).
+- G515 RAPID TKL: **Analog** view with actuation point, Rapid Trigger and distance, thanks to @jmapagchema's reports (#48) (confirmed working, saving the Rapid Trigger distance included).
 - PRO X TKL RAPID: **Analog** view as well, thanks to [RetroGamerGER's work on Lghub](https://github.com/HolyJoey/Lghub/pull/3). Experimental: not tried with G-Lite.
 - G512 X 75: **Analog** view as well, live only, thanks to [maxishk's work on OpenLogi](https://github.com/AprilNEA/OpenLogi/issues/2817). Experimental: not tried with G-Lite.
 

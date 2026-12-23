@@ -65,7 +65,7 @@ class AnalogProfile
 // bytes (Lghub's pull request 3, saved on a real one), and, live only, the G512 X's (docs/G512X.md); from RigDeck's notes on the PRO X TKL RAPID and
 // OpenLogi's G512 X 75 adapter (docs/research/keyboards.md): live through 0x1B08 fn 2 (Rapid Trigger's switch) and 0x8101's buffer
 // (tag 0 the actuation points, tag 1 Rapid Trigger's distances), saved into the running profile's bytes 0x5B to 0x60, the distance in
-// a 0x1B08 file they name, as G HUB does. Reported working on one (#48), the distance's save not tried yet.
+// a 0x1B08 file they name, as G HUB does. Reported working on one (#48), the distance's save included.
 static class Analog
 {
     public const int ActuationAt = 0x5B, RapidTriggerAt = 0x5C, PerKeyAt = 0x5D, RapidFileAt = 0x5F;
