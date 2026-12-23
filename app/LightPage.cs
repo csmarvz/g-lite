@@ -661,6 +661,8 @@ class LightPage : DevicePage
         var before = sent;
         if (current == null || !ready || before == null) return;
         var want = current.Clone();
+        // Not picked, they're shown white for want of the light's own.
+        if (!colorsChosen) want.Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray();
         bool colorsToo = !screening && colorsChosen;
         int startedAt = ++sequence;
         if (back && (Settings.Get(Remembered) != "" || colorsChosen || want.BackOn != before.BackOn || want.BackLevel != before.BackLevel))
@@ -702,6 +704,7 @@ class LightPage : DevicePage
         bool tryable = canTry;
         var remembered = new LightState();
         bool hasRemembered = back && remembered.ReadBack(Settings.Get(Remembered));
+        bool hasColors = hasRemembered && remembered.Colors.All(color => color >= 0);
         bool screen = screening, wasTrying = trying;
         RunOnDevice(hidpp =>
         {
@@ -729,12 +732,12 @@ class LightPage : DevicePage
                 want.Colors = remembered.Colors;
                 want.Effect = remembered.Effect;
                 want.Period = remembered.Period;
-                Apply(hidpp, want, !screen);
+                Apply(hidpp, want, !screen && hasColors);
                 read = want;
             }
         }, () =>
         {
-            if (hasRemembered) colorsChosen = true;
+            if (hasColors) colorsChosen = true;
             lumens = readLumens;
             kelvins = readKelvins;
             if (readGroups != null) groups = readGroups;

@@ -270,7 +270,8 @@ class MousePage : DevicePage
         rates = Rows.Picker(sensitivity, rateRow, "Report rate", new string[0], PickerWidth);
         rates.Picked += index =>
         {
-            if (!state.Onboard) { current.Rate = state.Rates[index]; Edited(); SendRate(state.Rates[index]); return; }
+            // A G9x takes it live and keeps it at the save, as its DPI.
+            if (!state.Onboard && !(state.Flash && state.Savable)) { current.Rate = state.Rates[index]; Edited(); SendRate(state.Rates[index]); return; }
             current.Rate = state.Rates[index];
             Changed(true);
         };
@@ -631,6 +632,8 @@ class MousePage : DevicePage
             }
         }
         settings.StageDpis = stageDpis == null ? null : (int[])stageDpis.Clone();
+        // A preset from another mouse or link (0 from before presets had one): the rate stays where this one doesn't offer it.
+        if (state != null && !state.Rates.Contains(settings.Rate)) settings.Rate = current.Rate;
         settings.Sleep = current.Sleep;
         settings.PowerOff = current.PowerOff;
         // A preset's DPI shift on a mouse that has one where it can go and be saved; else the one shown stays.
@@ -1286,7 +1289,7 @@ class MousePage : DevicePage
         {
             if (startedAt != sequence) return;
             mouse.SendDpi(hidpp, deviceState, want, sent);
-            if (!deviceState.Onboard && want.Rate > 0 && want.Rate != deviceState.Rate && (sent == null || sent.Rate != want.Rate)
+            if (!deviceState.Onboard && want.Rate > 0 && want.Rate != (sent != null && sent.Rate > 0 ? sent.Rate : deviceState.Rate)
                 && deviceState.Rates.Contains(want.Rate))
                 mouse.SetRate(hidpp, want.Rate);
             if (want.Light != null && deviceState.HasLight && (sent == null || !want.Light.Same(sent.Light)))
@@ -1975,6 +1978,11 @@ class MousePage : DevicePage
                 catch (HidppError) { }
         }, () =>
         {
+            // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
+            bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
+            // Changed while another profile was read: that change was for the one shown, so it's dropped, and read again for what was
+            // sent live meanwhile.
+            if (!keepEdits && startedAt != sequence && state != null && state.Sector != read.Sector) { Load(); return; }
             var previous = state;
             state = read;
             if (read.SavesMacros && read.Buttons != null) macroList.AddFound(read.Macros, Bindings.Reached(read.AllButtons, read.ButtonCount));
@@ -1985,8 +1993,6 @@ class MousePage : DevicePage
             hostSoftware = software != null && software.Count > 0 ? software : null;
             if (hostSoftware != null) Log.Add(DeviceLabel, "found", "in host mode, run by " + Names(hostSoftware));
             if (switched && !read.Host && Note == null) Note = BackOnboard;
-            // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
-            bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
             if (!read.Host) editsSector = -1;
             fix = read.ProfileOk ? null : Backups.List(BackupId).FirstOrDefault(entry => Usable(entry) != null);
             int start = read.Stage >= 0 ? read.Stage
@@ -2002,8 +2008,8 @@ class MousePage : DevicePage
                     ? read.ButtonCount : -1,
                 AnalogButtons = MouseProtocol.SavedAnalogButtons(read)
             };
-            // Stage edits made while another profile's read was on its way were for that profile's stages.
-            if (!keepEdits && previous != null && (previous.Sector != read.Sector || previous.Stages.Length != read.Stages.Length))
+            // Stage edits made during the read were for the stages it had.
+            if (!keepEdits && previous != null && previous.Stages.Length != read.Stages.Length)
             {
                 current.StageDpis = stored.StageDpis == null ? null : (int[])stored.StageDpis.Clone();
                 current.ShiftStage = stored.ShiftStage;

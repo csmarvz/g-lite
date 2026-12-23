@@ -75,76 +75,9 @@ slide DPI 30
   = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1700 DPI=30 Report rate=500 Onboard profile=P1 [Revert] [Save to P1]
 pick Report rate 1k
   register 80 64  01
-  register 83 63
-  register 81 64
-  register 81 0F
-  register 83 A2  01
-  register 83 A2  01 08
-  register 83 A2  01 10
-  register 83 A2  01 18
-  register 83 A2  01 20
-  register 83 A2  01 28
-  register 83 A2  01 30
-  register 83 A2  01 38
-  register 83 A2  01 40
-  register 83 A2  01 48
-  register 83 A2  01 50
-  register 83 A2  01 58
-  register 83 A2  01 60
-  register 83 A2  01 68
-  register 83 A2  01 70
-  register 83 A2  01 78
-  register 83 A2  01 80
-  register 83 A2  01 88
-  register 83 A2  01 90
-  register 83 A2  01 98
-  register 83 A2  01 A0
-  register 83 A2  01 A8
-  register 83 A2  01 B0
-  register 83 A2  01 B8
-  register 83 A2  01 C0
-  register 83 A2  01 C8
-  register 83 A2  01 D0
-  register 83 A2  01 D8
-  register 83 A2  01 E0
-  register 83 A2  01 E8
-  register 83 A2  01 F0
-  register 83 A2  01 F8
-  register 83 A2  02
-  register 83 A2  02 08
-  register 83 A2  02 10
-  register 83 A2  02 18
-  register 83 A2  02 20
-  register 83 A2  02 28
-  register 83 A2  02 30
-  register 83 A2  02 38
-  register 83 A2  02 40
-  register 83 A2  02 48
-  register 83 A2  02 50
-  register 83 A2  02 58
-  register 83 A2  02 60
-  register 83 A2  02 68
-  register 83 A2  02 70
-  register 83 A2  02 78
-  register 83 A2  02 80
-  register 83 A2  02 88
-  register 83 A2  02 90
-  register 83 A2  02 98
-  register 83 A2  02 A0
-  register 83 A2  02 A8
-  register 83 A2  02 B0
-  register 83 A2  02 B8
-  register 83 A2  02 C0
-  register 83 A2  02 C8
-  register 83 A2  02 D0
-  register 83 A2  02 D8
-  register 83 A2  02 E0
-  register 83 A2  02 E8
-  register 83 A2  02 F0
-  register 83 A2  02 F8
-  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1700 DPI=30 Report rate=1k Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1700 DPI=30 Report rate=1k Onboard profile=P1 [Revert] [Save to P1]
 pick View Bindings
-  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Button 4=Back Button 5=Forward Button 6=Disabled Button 7=Disabled Button 8=Disabled Onboard profile=P1 [Revert (off)] [Save to P1 (off)] Button 9=Disabled Button 10=Disabled Button 11=Disabled Button 12=Disabled Button 13=Disabled
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Button 4=Back Button 5=Forward Button 6=Disabled Button 7=Disabled Button 8=Disabled Onboard profile=P1 [Revert] [Save to P1] Button 9=Disabled Button 10=Disabled Button 11=Disabled Button 12=Disabled Button 13=Disabled
 pick Button 6 DPI cycle
   = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Left button=Left click Right button=Right click Wheel click=Middle click Button 4=Back Button 5=Forward Button 6=DPI cycle Button 7=Disabled Button 8=Disabled Onboard profile=P1 [Revert] [Save to P1] Button 9=Disabled Button 10=Disabled Button 11=Disabled Button 12=Disabled Button 13=Disabled
 press Save to P1

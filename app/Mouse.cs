@@ -284,15 +284,16 @@ class HidppMouse : IMouse
         return MouseProtocol.ReadSector(hidpp, state.Sector, state.SectorSize);
     }
     // Formats 4 and 5 keep their 0x8070 LED records (format 1 has none): a zone count of 0 leaves them. Formats 4 and 5 on a 0x8071
-    // mouse, and 6 to 8, get their light written (State.SavesRgbLight), only when it changed: written again, a light read from the
-    // profile would lose what G-Lite doesn't read (Breathe's waveform byte) and the power-save record would be replaced.
+    // mouse, and 6 to 8, get their light written (State.SavesRgbLight). Any light is written only when it changed: written again, one
+    // read from the profile would lose what G-Lite doesn't read (Breathe's waveform byte, a second zone's own light) and the
+    // power-save record would be replaced.
     byte[] Build(byte[] now, MouseSettings want, MouseProtocol.State state)
     {
         bool lightChanged = want.Light != null && !want.Light.Same(state.Light);
         if (Wide)
             return MouseProtocol.BuildWide(now, want, state.Wired, state.SavesRgbLight && lightChanged ? state.Clusters : null,
-                state.SavesAnalogButtons);
-        return MouseProtocol.Build(now, want, MouseProtocol.State.KnownFormat(format) ? state.Zones.Count : 0,
+                state.SavesAnalogButtons, state.Dpis.Length > 0 ? state.Dpis.Max() : 0xFFFF);
+        return MouseProtocol.Build(now, want, MouseProtocol.State.KnownFormat(format) && lightChanged ? state.Zones.Count : 0,
             state.SavesRgbLight && lightChanged ? state.Clusters : null, format == 5, state.FactoryLight);
     }
 

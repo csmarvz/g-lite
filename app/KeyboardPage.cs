@@ -709,10 +709,14 @@ class KeyboardPage : DevicePage
         brightness = value;
         brightValue.Text = brightness + "%";
         if (bright.Value != value) { bright.Value = value; bright.Invalidate(); }
-        dirty = true;
         edits++;
+        // The brightness is the keyboard's own setting; a save writes the lighting, so one G-Lite can't read leaves nothing to save.
+        if (Known())
+        {
+            dirty = true;
+            saveButton.Enabled = !broken && !Screening && !takenOver;
+        }
         Edited();
-        saveButton.Enabled = !broken && !Screening && !takenOver;
         picture.Display(Known() ? current : null, Known() ? bar : null, brightness);
         ClearStatus();
         if (!debounce.Enabled) debounce.Start();
@@ -2334,13 +2338,14 @@ class KeyboardPage : DevicePage
         bool repaint = leftScreen;
         leftScreen = false;
         if (live) { Apply(lighting, bar == null ? null : bar.Clone(), level, startedAt); return; }
+        bool known = Known(), wasUnknown = unknownStored;
         RunOnDevice(hidpp =>
         {
             if (startedAt != previewSequence) return;
             if (level != G515Profile.Brightness(hidpp)) G515Profile.SetBrightness(hidpp, level);
             // Not a live effect: the keyboard shows its saved lighting until a save.
             if (lighting.Effect == G515Profile.PulsarPoint) { if (claimed) { G515Profile.Release(hidpp); claimed = false; } return; }
-            if (!claimed && !repaint && lighting.Same(stored)) return;
+            if (!known || !claimed && !repaint && !wasUnknown && lighting.Same(stored)) return;
             if (!claimed) { G515Profile.Claim(hidpp); claimed = true; }
             try { G515Profile.Preview(hidpp, lighting); }
             catch (HidppError ex) { if (ex.Code != 5) throw; G515Profile.Claim(hidpp); G515Profile.Preview(hidpp, lighting); }
@@ -2869,7 +2874,11 @@ class KeyboardPage : DevicePage
                 {
                     int sector, buttons;
                     var profile = G915Lighting.ReadProfile(hidpp, out sector, out buttons);
-                    if (lighting == null) saved = G915Lighting.Decode(profile, G915Lighting.Keys(clusters), kind.Intensity);
+                    if (lighting == null)
+                    {
+                        saved = G915Lighting.Decode(profile, G915Lighting.Keys(clusters), kind.Intensity);
+                        if (saved == null && !kind.NoIdleTimes) { savedTimes = new Lighting(); G915Lighting.ReadIdleTimes(profile, savedTimes); }
+                    }
                     if (kind.GKeys != null && (!kind.GKeysExperimental || buttons == kind.GKeys.Length + 3))
                     {
                         keysRead = G915Lighting.ReadLayers(profile, kind.GKeys.Length);
@@ -2966,7 +2975,11 @@ class KeyboardPage : DevicePage
             catch (HalfWrittenException) { half = true; level = G515Profile.Brightness(hidpp); return; }
             lighting = G515Profile.Decode(files.UserProfile ?? files.FactoryProfile);
             unknown = lighting == null;
-            if (lighting == null) lighting = new Lighting();
+            if (lighting == null)
+            {
+                lighting = new Lighting();
+                G515Profile.ReadIdleTimes(files.UserProfile ?? files.FactoryProfile, lighting);
+            }
             level = G515Profile.Brightness(hidpp);
             powerOnRead = ReadPowerOn(hidpp);
         }, () =>

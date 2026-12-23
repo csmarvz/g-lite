@@ -484,6 +484,45 @@ static class SelfTest
             "a preset keeps the DPI shift stage and DPI after the picked stage; one without them reads none");
     }
 
+    // What a save leaves as the profile has it when it wasn't changed on the screen.
+    static void CheckKept()
+    {
+        var twoZones = new FakeMouse();
+        Hex("01FF2020000000000000").CopyTo(twoZones.Sectors[1], 0xD0);
+        Hex("012020FF000000000000").CopyTo(twoZones.Sectors[1], 0xDB);
+        MouseProtocol.WriteChecksum(twoZones.Sectors[1]);
+        var before = (byte[])twoZones.Sectors[1].Clone();
+        var driver = new HidppMouse();
+        var state = driver.Read(twoZones);
+        var want = new MouseSettings { Dpi = 800, Stage = 1, Rate = state.Rate, Light = state.Light.Clone() };
+        driver.Save(twoZones, state, before, want);
+        bool zonesKept = twoZones.Sectors[1].Skip(0xD0).Take(22).SequenceEqual(before.Skip(0xD0).Take(22)) && twoZones.Sectors[1][1] == 1;
+        want.Light.Color = 0x30D050;
+        driver.Save(twoZones, state, twoZones.Sectors[1], want);
+        Check(zonesKept && twoZones.Sectors[1].Skip(0xD1).Take(3).SequenceEqual(Hex("30D050")) && twoZones.Sectors[1].Skip(0xDC).Take(3).SequenceEqual(Hex("30D050")),
+            "a save that doesn't change the light leaves two zones with their own; one that does writes both");
+
+        var page = (byte[])new FakeG9x().Pages[2].Clone();
+        page[G9xRegisters.StagesAt + 3] ^= 0x10;
+        MouseProtocol.WriteChecksum(page);
+        int saved = G9xRegisters.StagesOf(page, G9xModel.G9x)[0];
+        var apart = G9xRegisters.Build(page, new MouseSettings { Dpi = saved, Stage = 0 }, G9xModel.G9x);
+        Check(apart.Skip(G9xRegisters.StagesAt).Take(G9xRegisters.StageLength).SequenceEqual(page.Skip(G9xRegisters.StagesAt).Take(G9xRegisters.StageLength)),
+            "a G9x save keeps the picked stage's own Y while its DPI didn't change");
+
+        var wide = (byte[])FakeMouse.ProX2().Sectors[1].Clone();
+        Hex("20034006").CopyTo(wide, 0x09);
+        MouseProtocol.WriteChecksum(wide);
+        var fast = MouseProtocol.BuildWide(wide, new MouseSettings { Dpi = 44000, Stage = 1 }, false, null, false, 44000);
+        Check((fast[0x09] | fast[0x0A] << 8) == 44000 && (fast[0x0B] | fast[0x0C] << 8) == 44000,
+            "a stage's Y, kept at its ratio to X, stops at the mouse's highest DPI");
+
+        var light = new LightState { BackLevel = 40, Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray() };
+        var lightRead = new LightState();
+        Check(light.BackText() == "1,40,,0,5000" && lightRead.ReadBack(light.BackText()) && lightRead.Colors.All(color => color == -1) && lightRead.BackLevel == 40,
+            "a Litra's back light kept without colours reads back without them");
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -2025,8 +2064,8 @@ static class SelfTest
         var g9xBefore = G9xRegisters.Read(g9xSaver, G9xModel.G9x);
         var g9xOtherPage = (byte[])g9xSaver.Pages[3].Clone();
         var g9xPage = G9xRegisters.Build(g9xSaver.Pages[2],
-            new MouseSettings { Dpi = 1200, Stage = 2, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
-            1000, G9xModel.G9x);
+            new MouseSettings { Dpi = 1200, Stage = 2, Rate = 1000, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
+            G9xModel.G9x);
         G9xRegisters.Store(g9xSaver, g9xBefore, g9xPage, g9xBefore.Profile);
         var g9xAfter = G9xRegisters.Read(g9xSaver, G9xModel.G9x);
         Check(g9xBefore.Writable && g9xSaver.Pages[2].SequenceEqual(g9xPage) && g9xAfter.ProfileOk
@@ -2045,7 +2084,7 @@ static class SelfTest
             new MouseSettings { Dpi = 800, Stage = 1, StageDpis = new[] { 400, 800, 2000, 3200 } }, false);
         var g9xStagesPage = new FakeG9x().Pages[2];
         var g9xTwoStages = G9xRegisters.Build(g9xStagesPage,
-            new MouseSettings { Dpi = 400, Stage = 0, StageDpis = new[] { 400, 800, 2000, 3200 } }, 0, G9xModel.G9x);
+            new MouseSettings { Dpi = 400, Stage = 0, StageDpis = new[] { 400, 800, 2000, 3200 } }, G9xModel.G9x);
         var g300TwoStages = G300Mouse.Build(g300Report, new MouseSettings
             {
                 Dpi = 2000, Stage = 1, Rate = g300.Rate, Light = g300.Light, Buttons = g300.Buttons,
@@ -2076,6 +2115,7 @@ static class SelfTest
             "a preset keeps every stage's DPI and the picked stage after the other fields; one without them reads as before and writes "
                 + "the same text; a stage at 0 (not edited, as a save passes it) is the saved one");
         CheckDpiShift(superlightBefore, g300Report, g600Report);
+        CheckKept();
         var g9xDirectory = G9xRegisters.Read(new FakeG9x(), G9xModel.G9x);
         g9xDirectory.Sector = 1;
         bool g9xRefused = false;
@@ -2089,7 +2129,7 @@ static class SelfTest
         try
         {
             G9xRegisters.Store(g9xCut, g9xCutState,
-                G9xRegisters.Build(g9xKept, new MouseSettings { Dpi = 1200, Stage = 2 }, 1000, G9xModel.G9x), g9xKept);
+                G9xRegisters.Build(g9xKept, new MouseSettings { Dpi = 1200, Stage = 2, Rate = 1000 }, G9xModel.G9x), g9xKept);
         }
         catch (System.IO.IOException ex) { g9xCutError = ex.Message; }
         Check(g9xCutError != null && g9xCutError.Contains("as it was is back")
@@ -2299,8 +2339,8 @@ static class SelfTest
         var g500sState = G9xRegisters.Read(g500s, G9xModel.G500s);
         G9xRegisters.SetDpi(g500s, 8200, G9xModel.G500s);
         var g500sPage = G9xRegisters.Build(g500s.Pages[2],
-            new MouseSettings { Dpi = 6400, Stage = 3, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
-            1000, G9xModel.G500s);
+            new MouseSettings { Dpi = 6400, Stage = 3, Rate = 1000, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
+            G9xModel.G500s);
         G9xRegisters.Store(g500s, g500sState, g500sPage, g500sState.Profile);
         var g500sAfter = G9xRegisters.Read(g500s, G9xModel.G500s);
         Check(g500sState.Dpi == 800 && g500sState.Light == null
@@ -2346,12 +2386,11 @@ static class SelfTest
         g9Buttons[9] = FakeHidpp.Hex("90050000");
         var g9Page = G9xRegisters.Build(g9Before, new MouseSettings
         {
-            Dpi = 3200, Stage = 2, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
-        }, 500, G9xModel.G9);
-        g9State.Rate = 500;
+            Dpi = 3200, Stage = 2, Rate = 500, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
+        }, G9xModel.G9);
         new G9xMouse(G9xModel.G9).Save(g9Mouse, g9State, g9Before, new MouseSettings
         {
-            Dpi = 3200, Stage = 2, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
+            Dpi = 3200, Stage = 2, Rate = 500, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
         });
         var g9Changed = Enumerable.Range(0, 510).Where(offset => g9Page[offset] != g9Before[offset]).ToArray();
         Check(g9Mouse.Registers[0x63][0] == 0x90 && g9Mouse.Pages[3].SequenceEqual(g9Page) && MouseProtocol.Valid(g9Page)

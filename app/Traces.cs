@@ -1126,7 +1126,61 @@ static class Traces
             script.Press("Revert changes");
             text = script.Text;
         }
-        return text + Restart(found, () => new FakeLight());
+        text += Restart(found, () => new FakeLight());
+        // Only the back light's brightness set: its colours, which can't be read, are neither kept nor sent at the next start.
+        Settings.Remove("preset." + found.SettingsKey);
+        Settings.Remove("lighting." + found.SettingsKey);
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeLight())))
+        {
+            script.Slide("Back brightness", 40);
+            text += "brightness only\n" + script.Text;
+        }
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeLight())))
+            return text + "restart\n" + script.Text;
+    }
+
+    // A G915 TKL and a G515 whose saved effect G-Lite doesn't know, with idle times of their own: the brightness alone leaves nothing
+    // to save, and an effect picked is saved with those times.
+    static string UnknownLight()
+    {
+        var g915 = new FoundDevice
+        {
+            Key = "trace|unknown915", Name = "G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard",
+            Link = "LIGHTSPEED", Index = 1, WirelessId = 0x408E,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x8040, 0x8071, 0x8081, 0x8100 }
+        };
+        var keyboard = new FakeG915();
+        var profile = keyboard.Sectors[1];
+        foreach (int at in new[] { 0xD0, 0xDB, 0xE6, 0xF1 }) profile[at] = 0x77;
+        FakeHidpp.Hex("58020807").CopyTo(profile, 0x1C);
+        MouseProtocol.WriteChecksum(profile);
+        string text;
+        using (var script = Begin(() => DeviceTable.For(g915).Make(g915, keyboard)))
+        {
+            script.Slide("Brightness", 50);
+            script.Pick("Effect", "Static");
+            script.Press("Save to M1");
+            text = script.Text + "idle times " + BitConverter.ToString(keyboard.Sectors[1], 0x1C, 4) + "\n";
+        }
+        var g515 = new FoundDevice
+        {
+            Key = "trace|unknown515", Name = "G515 LIGHTSPEED TKL", Kind = "keyboard",
+            Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B4, Features = Keyboard
+        };
+        var device = new FakeHidpp();
+        profile = G515Profile.BuildProfile(device.Flash[0x0101], new Lighting { Effect = 0x01, Color = 0xFFFFFF, Dim = 50, Idle = 600, Sleep = 1800 });
+        foreach (int at in new[] { 30, 41, 52, 63 }) profile[at] = 0x77;
+        device.Flash[0x0008] = profile;
+        device.Flash[0x0000] = G515Profile.BuildDirectory(device.Flash[0x0100], profile);
+        using (var script = Begin(() => DeviceTable.For(g515).Make(g515, device)))
+        {
+            script.Slide("Brightness", 50);
+            script.Pick("Effect", "Static");
+            script.Press("Save to keyboard");
+            var times = new Lighting();
+            G515Profile.ReadIdleTimes(device.Flash[0x0008], times);
+            return text + script.Text + "idle times " + times.Idle + ", " + times.Sleep + "\n";
+        }
     }
 
     // The voice effects' frames come from the microphone, so only what picking them sends shows here; MicProtocol.Frame is checked
@@ -2250,7 +2304,8 @@ static class Traces
             Key = "trace|gproslots", Name = "G Pro Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
             WirelessId = 0x4079, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 }
         };
-        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        MousePage page = null;
+        using (var script = Begin(() => page = (MousePage)DeviceTable.For(found).Make(found, device)))
         {
             script.Pick("Onboard profile", "P2");
             script.Do("check the directory: P1 and P2 on, P3 to P5 off, a valid CRC", () =>
@@ -2263,7 +2318,20 @@ static class Traces
             script.Press("Save to P2");
             script.Pick("Onboard profile", "P1");
             script.Pick("Onboard profile", "P2");
-            return script.Text;
+            // A change made while the profile the mouse's button switched to is read was for the one shown: dropped, not mixed into it.
+            var saved = (byte[])device.Sectors[1].Clone();
+            script.Do("the mouse's button runs P1, a stage picked before it's read", () =>
+            {
+                device.Call(device.FeatureIndex(0x8100), 3, 0x00, 0x01);
+                page.Load();
+                script.Pick("DPI stage", "400");
+            });
+            script.Do("a preset with a rate this mouse doesn't have", () => typeof(MousePage)
+                .GetMethod("ApplyPreset", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, new object[] { "1600,1,30D050,5000,100,4000" }));
+            script.Press("Save to P1");
+            var changed = Enumerable.Range(0, 253).Where(offset => device.Sectors[1][offset] != saved[offset])
+                .Select(offset => offset.ToString("X2"));
+            return script.Text + "bytes changed by the save: " + string.Join(" ", changed) + "\n";
         }
     }
 
@@ -2730,6 +2798,15 @@ static class Traces
             script.Pick("Onboard profile", "P3");
             script.Pick("DPI up", "Middle click");
             script.Press("Save to P3");
+            // A rate picked keeps the changes not saved yet, and is saved with them.
+            script.Pick("Thumb, back", "Middle click");
+            script.Pick("View", "Settings");
+            script.Pick("Report rate", "250");
+            script.Press("Save to P3");
+            script.Do("check P3 holds 250 Hz", () =>
+            {
+                if (device.Pages[4][G9xRegisters.ReportIntervalAt] != 4) throw new InvalidOperationException("every " + device.Pages[4][G9xRegisters.ReportIntervalAt] + " ms");
+            });
             return script.Text;
         }
     }
@@ -2974,6 +3051,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g515game", G515Game);
         yield return new KeyValuePair<string, Func<string>>("g515bindings", G515Bindings);
         yield return new KeyValuePair<string, Func<string>>("g515bindmacro", G515BindMacro);
+        yield return new KeyValuePair<string, Func<string>>("unknownlight", UnknownLight);
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
         yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);

@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Mice: a change made while another onboard profile was being read could save the first profile's buttons and DPI into the second.
+- Mice with two lighting zones (G502 HERO, G502 Proteus Spectrum, G903, G Pro Wireless): a save that doesn't change the lighting keeps each zone's own.
+- Mice: a preset with a report rate the mouse doesn't offer on this connection leaves the rate as it is.
+- G9, G9x, G500, G500s, G700 and G700s: a report rate picked, or set by a preset, is saved, and picking one keeps the other changes not saved yet. A DPI stage's separate vertical DPI is kept while the stage doesn't change.
+- PRO X SUPERLIGHT 2 and other mice with profile formats 6 to 8: a stage's separate vertical DPI can't go past the mouse's highest.
+- G515, G815, G915 and similar: with an effect G-Lite can't read, changing the brightness no longer lets Save replace it. Picking another effect keeps the keyboard's idle times.
+- Litra Beam LX: changing only the back light's brightness or power no longer turns it white at the next start.
+
 ## [0.1.24-beta] - 2026-12-22
 
 ### Added

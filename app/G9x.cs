@@ -205,7 +205,7 @@ class G9xMouse : IMouse
     public void Save(Hidpp hidpp, MouseProtocol.State state, byte[] now, MouseSettings want)
     {
         G9xRegisters.CheckRunning(hidpp, state);
-        G9xRegisters.Store(hidpp, state, G9xRegisters.Build(now, want, state.Rate, model), now);
+        G9xRegisters.Store(hidpp, state, G9xRegisters.Build(now, want, model), now);
     }
 
     public void Restore(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] data)
@@ -493,18 +493,19 @@ static class G9xRegisters
         return interval > 0 ? dpi + ", " + 1000 / interval + " Hz" : dpi;
     }
 
-    public static byte[] Build(byte[] old, MouseSettings want, int hz, G9xModel model)
+    public static byte[] Build(byte[] old, MouseSettings want, G9xModel model)
     {
         var page = (byte[])old.Clone();
         var stages = StagesOf(page, model);
         if (stages.Length == 0) throw new RefusedException("The profile on the mouse has no DPI stages, not touching it");
         int stage = want.Stage >= 0 && want.Stage < stages.Length ? want.Stage : Array.IndexOf(stages, want.Dpi);
         if (stage < 0) stage = Math.Min((int)page[model.DefaultStageAt], stages.Length - 1);
-        // The picked stage takes Dpi; the others are rewritten only when edited (MouseSettings.StageDpis). A stage's LED bytes stay.
+        // The picked stage takes Dpi, the others their edits (MouseSettings.StageDpis); one that didn't change keeps its own Y. A stage's
+        // LED bytes stay.
         for (int index = 0; index < stages.Length; index++)
         {
             int stageDpi = index == stage ? want.Dpi : want.StageDpi(index, stages[index]);
-            if (index != stage && stageDpi == stages[index]) continue;
+            if (stageDpi == stages[index]) continue;
             int raw = model.DpiToRaw(stageDpi), stageAt = model.StagesAt + model.StageLength * index;
             if (model.OneByte) { page[stageAt] = (byte)raw; continue; }
             if (model.ByteAxes) { page[stageAt] = page[stageAt + 1] = (byte)raw; continue; }
@@ -512,7 +513,7 @@ static class G9xRegisters
             page[stageAt + 1] = page[stageAt + 3] = (byte)raw;
         }
         page[model.DefaultStageAt] = (byte)stage;
-        if (hz > 0) page[model.ReportIntervalAt] = (byte)(1000 / hz);
+        if (want.Rate > 0) page[model.ReportIntervalAt] = (byte)(1000 / want.Rate);
         if (want.Light != null && model.Light)
         {
             var color = want.Light.Effect == 0x01 ? MouseProtocol.Encode(want.Light) : new byte[3];

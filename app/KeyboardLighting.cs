@@ -867,16 +867,20 @@ static class G915Lighting
         return profile;
     }
 
+    // The idle and off times in seconds, read apart too when the profile's effect is unknown.
+    public static void ReadIdleTimes(byte[] profile, Lighting lighting)
+    {
+        lighting.Idle = profile[PowerSaveAt] | profile[PowerSaveAt + 1] << 8;
+        lighting.Sleep = profile[OffAt] | profile[OffAt + 1] << 8;
+    }
+
     // Returns null when the keys hold an effect this app doesn't know. The intensity is read only when the screen shows it (else
     // G-Lite sends 100); G HUB saves 0, which shows as 100.
     public static Lighting Decode(byte[] profile, int keys, bool intensity = false)
     {
         var record = profile.Skip(RecordsAt + RecordLength * keys).Take(RecordLength).ToArray();
-        var lighting = new Lighting
-        {
-            Idle = profile[PowerSaveAt] | profile[PowerSaveAt + 1] << 8, Sleep = profile[OffAt] | profile[OffAt + 1] << 8,
-            Color = record[1] << 16 | record[2] << 8 | record[3]
-        };
+        var lighting = new Lighting { Color = record[1] << 16 | record[2] << 8 | record[3] };
+        ReadIdleTimes(profile, lighting);
         switch (record[0])
         {
             case 0x00: lighting.Effect = 0x00; break;
