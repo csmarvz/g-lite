@@ -714,6 +714,7 @@ class LightPage : DevicePage
         bool hasRemembered = back && remembered.ReadBack(Settings.Get(Remembered));
         bool hasColors = hasRemembered && remembered.Colors.All(color => color >= 0);
         bool screen = screening, wasTrying = trying;
+        int startedAt = sequence;
         RunOnDevice(hidpp =>
         {
             if (wasTrying) LitraProtocol.Release(hidpp);
@@ -751,7 +752,8 @@ class LightPage : DevicePage
             if (readGroups != null) groups = readGroups;
             trying = false;
             if (read.Colors.Any(color => color < 0)) read.Colors = Enumerable.Repeat(0xFFFFFF, LightState.Zones).ToArray();
-            current = read;
+            // A change made since, such as the preset put back by a first read while a second one ran, stays: it's sent after this read.
+            if (startedAt == sequence || current == null) current = read;
             ready = true;
             framed = null;
             RefreshControls();

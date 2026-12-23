@@ -351,8 +351,8 @@ FN+F3 pressed, its event lost
   = status "Set by G-Lite, not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1] Pause on low battery=off (off)
 press Save to P1
   8101 fn6
-  = status "The keyboard switched profiles: read it again before saving" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1 (off)] Pause on low battery=off (off)
+  = status "The keyboard switched profiles: read it again before saving" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1] Pause on low battery=off (off)
 check nothing was written
-  = status "The keyboard switched profiles: read it again before saving" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1 (off)] Pause on low battery=off (off)
+  = status "The keyboard switched profiles: read it again before saving" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1] Pause on low battery=off (off)
 quit
-  = status "The keyboard switched profiles: read it again before saving" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1 (off)] Pause on low battery=off (off)
+  = status "The keyboard switched profiles: read it again before saving" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Wave Solid color=off (off) Direction=Right Brightness=80 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=P1 [Revert] [Save to P1] Pause on low battery=off (off)

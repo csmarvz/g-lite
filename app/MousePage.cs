@@ -128,6 +128,11 @@ class MousePage : DevicePage
     int sequence;
     // The profile the mouse runs, as the work queue last saw it: a change made for another one isn't sent.
     int runningSector = -1;
+    // From a save until the mouse is read after it: what differs from these, the sequence and buttons it began with, changed
+    // meanwhile and isn't saved. A profile switch or a restore meanwhile drops the changes, so it ends it.
+    bool saving;
+    int savedSequence;
+    byte[][] savedButtons;
     readonly Timer debounce = new Timer { Interval = 120 }, watch = new Timer { Interval = 5000 },
         ledRelease = new Timer { Interval = 1000 }, follow = new Timer { Interval = 1000 };
     readonly Toggle invert, startupToggle, demoToggle, shutdownToggle, rampDownToggle;
@@ -812,7 +817,7 @@ class MousePage : DevicePage
         viewPick.Visible = canBind;
         viewPick.Index = showingButtons ? 1 : 0;
         SyncButtons();
-        saveButton.Enabled = ready && state.Savable && dirty && Keepable;
+        saveButton.Enabled = ready && state.Savable && dirty && Keepable && !saving;
         saveButton.Visible = ready ? state.Writable : mouse.HasFactory;
         bool picking = ready && live && state.Writable && state.Profiles.Length > 1;
         var profileNames = picking ? state.Profiles.Select(state.ProfileName).ToArray() : new string[0];
@@ -1159,6 +1164,9 @@ class MousePage : DevicePage
                 .Select((shown, index) => index < deviceState.Stages.Length && shown == deviceState.Stages[index] ? 0 : shown)
                 .ToArray();
         debounce.Stop();
+        saving = true;
+        savedSequence = sequence;
+        savedButtons = Bindings.Copy(current.AllButtons);
         saveButton.Enabled = false;
         ShowStatus("Saving to the mouse…");
         LogUserAction("Save to mouse");
@@ -1172,7 +1180,7 @@ class MousePage : DevicePage
         {
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
-            if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); return; }
+            if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); lightSet = false; return; }
             var now = mouse.ReadProfile(hidpp, deviceState);
             if (!Intact(deviceState, now)) throw new RefusedException("The profile on the mouse is damaged, not touching it");
             // New macros go to their sectors before the profile that points to them.
@@ -1185,15 +1193,22 @@ class MousePage : DevicePage
             }
             if (!backedUp) backup(new Dictionary<string, byte[]>());
             mouse.Save(hidpp, deviceState, now, want);
+            // Each LED stays on the mouse, unsaved, and on the screen. Here, before a light picked meanwhile is sent.
+            if (!eachLed) lightSet = false;
         }, () =>
         {
             if (taken) { editsSector = deviceState.Sector; Note = NotWritten; Load(); return; }
             macroList.RememberPlaced(newOwners, wanted);
-            // Each LED stays on the mouse, unsaved, and on the screen.
-            if (!eachLed) lightSet = false;
             Note = eachLed ? "Saved to the mouse, but for Each LED" : "Saved to the mouse";
             Load();
-        });
+        }, message => { saving = false; ShowFailed(message); });
+    }
+
+    // A save or a restore failed: what's on screen isn't saved, so Save is on again.
+    void ShowFailed(string message)
+    {
+        ShowStatus(message, true);
+        RefreshControls();
     }
 
     const string NotWritten = "Nothing changed on the mouse: it left its onboard profiles since it was read.";
@@ -1213,6 +1228,7 @@ class MousePage : DevicePage
         if (state == null || sector == state.Sector) return;
         LogUserAction("Switch to " + state.ProfileName(sector));
         debounce.Stop();
+        saving = false;
         sequence++;
         DropPreset();
         lightSet = false;
@@ -1260,6 +1276,7 @@ class MousePage : DevicePage
         var data = entry == null ? null : Usable(entry);
         if (deviceState == null || !deviceState.Writable || deviceState.Fresh || (entry != null && data == null)) return;
         debounce.Stop();
+        saving = false;
         sequence++;
         saveButton.Enabled = false;
         ShowStatus("Restoring " + what + "…");
@@ -1281,7 +1298,7 @@ class MousePage : DevicePage
             lightSet = false;
             Note = taken ? NotWritten : "Restored " + what;
             Load();
-        });
+        }, ShowFailed);
     }
 
     // again: the kept light sent when the screen loads, which leaves the status as Load put it (Saved to the mouse, after a save).
@@ -1954,11 +1971,13 @@ class MousePage : DevicePage
 
     public override void Load()
     {
-        debounce.Stop();
+        bool afterSave = saving;
+        int startedAt = afterSave ? savedSequence : sequence;
+        var buttonsAtStart = afterSave ? savedButtons : Bindings.Copy(current.AllButtons);
+        if (startedAt == sequence) debounce.Stop();
         ShowStatus("Reading the mouse…");
         MouseProtocol.State read = null;
         List<LogitechSoftware> software = null;
-        int startedAt = sequence;
         bool switched = false;
         Dictionary<int, bool?> powerOnRead = null;
         RunOnDevice(hidpp =>
@@ -1989,10 +2008,17 @@ class MousePage : DevicePage
                 catch (HidppError) { }
         }, () =>
         {
+            // Read before a save that has begun since: the read after it follows.
+            if (saving && !afterSave) return;
+            saving = false;
             // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
             bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
             // Changed while another profile was read: that change was for the one shown, so it's dropped (Send too), and read again.
-            if (!keepEdits && startedAt != sequence && state != null && state.Sector != read.Sector) { Load(); return; }
+            // A first save's new profile is the one shown.
+            bool sameProfile = state == null || state.Fresh || state.Sector == read.Sector;
+            // Buttons aren't sent live, so a change of one isn't in sequence, which would stop a send that waits.
+            bool changed = startedAt != sequence || !Bindings.Same(current.AllButtons, buttonsAtStart);
+            if (!keepEdits && changed && !sameProfile) { Load(); return; }
             var previous = state;
             state = read;
             if (read.SavesMacros && read.Buttons != null) macroList.AddFound(read.Macros, Bindings.Reached(read.AllButtons, read.ButtonCount));
@@ -2025,7 +2051,17 @@ class MousePage : DevicePage
                 current.ShiftStage = stored.ShiftStage;
                 current.ShiftDpi = stored.ShiftDpi;
             }
-            if (startedAt == sequence && !keepEdits)
+            if (afterSave && changed && !keepEdits)
+            {
+                // The buttons not changed since are as read: a new macro is where the save put it.
+                var shown = current.AllButtons;
+                var saved = stored.AllButtons;
+                if (shown != null && saved != null && shown.Length == saved.Length && shown.Length == buttonsAtStart.Length)
+                    for (int slot = 0; slot < shown.Length; slot++)
+                        if (shown[slot].SequenceEqual(buttonsAtStart[slot])) current.SetButton(slot, (byte[])saved[slot].Clone());
+                dirty = !SavedButLight || !(LiveOnly || EachLedUnsaved(current.Light));
+            }
+            if (!changed && !keepEdits)
             {
                 current.Dpi = read.Dpi;
                 current.Rate = read.Rate;
@@ -2075,6 +2111,10 @@ class MousePage : DevicePage
             }
             RefreshControls();
             Loaded();
+        }, message =>
+        {
+            if (afterSave) saving = false;
+            ShowFailed(message);
         });
     }
 }

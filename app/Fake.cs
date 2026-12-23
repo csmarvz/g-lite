@@ -510,6 +510,8 @@ class FakeG915 : Hidpp
         { 0x101, FakeHidpp.Hex("010000000000000000000000000000000000FFFFFFFFFFFFFFFFFFFF3C002C018002003A8002003B8002003C8002003D8002003E8002003F800200408002004180020042800200438002004480020045900DFF01900DFF02900D0001900D0002900D0003FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF0300000000001388640000030000000000138864000003000000000013883200000300000000001388320000FFFFFF") }
     };
     public int Reloads, Power = 1, Running = 1;
+    // Profile writes (0x8100) answered with an error.
+    public bool RefuseWrites;
     // 0x8100's button slots: 15 on a real G915 TKL (F1-F12, M1-M3), 8 on the G815 (G1-G5, M1-M3).
     public int ButtonSlots = 15;
     public readonly List<byte> Modes = new List<byte> { 1 };
@@ -760,6 +762,7 @@ class FakeG915 : Hidpp
             if (fn == 5 && !Sectors.ContainsKey(parameters[0] << 8 | parameters[1])) throw new HidppError(2, "invalid argument");
             if (fn == 5)
                 Sectors[parameters[0] << 8 | parameters[1]].Skip(parameters[2] << 8 | parameters[3]).Take(16).ToArray().CopyTo(reply, 0);
+            if (fn == 6 && RefuseWrites) throw new HidppError(5, "HID++ error 0x05");
             if (fn == 6)
             {
                 writeTo = parameters[0] << 8 | parameters[1]; writeLength = parameters[4] << 8 | parameters[5]; pending.Clear();
@@ -913,6 +916,8 @@ class FakeMouse : Hidpp
     public int Dpi = 1600, Stage = 2, Reloads, Rate = 1, ZoneCount = 2;
     public string Info = "0103010501081000ff0a04";
     public bool Wheel, Wide, HiddenLight;
+    // Profile writes answered with an error.
+    public bool RefuseWrites;
     // The original G502's 0x1300: its three LEDs' info replies, the software control and the logo's state as set last.
     public bool Leds;
     public byte LedControl;
@@ -1569,6 +1574,7 @@ class FakeMouse : Hidpp
                     if (!Sectors.ContainsKey(readUInt16(0))) throw new HidppError(2, "HID++ error 0x02");
                     Sectors[readUInt16(0)].Skip(readUInt16(2)).Take(16).ToArray().CopyTo(reply, 0);
                 }
+                if (fn == 6 && RefuseWrites) throw new HidppError(5, "HID++ error 0x05");
                 if (fn == 6) { writeTo = readUInt16(0); writeLength = readUInt16(4); pending.Clear(); }
                 if (fn == 7) pending.AddRange(parameters.Take(16));
                 if (fn == 8) Sectors[writeTo] = pending.Take(writeLength).ToArray();

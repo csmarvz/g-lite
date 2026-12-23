@@ -2287,7 +2287,7 @@ class KeyboardPage : DevicePage
                 + (powerFailed == null ? "" : ", but the power-on settings weren't set: " + powerFailed);
             dirty = false;
             Load();
-        });
+        }, ShowFailed);
     }
 
     void FactoryReset() { Restore(null, null, true); }
@@ -2380,7 +2380,7 @@ class KeyboardPage : DevicePage
                 if (owner != null) newOwners[i] = owner.Number;
             }
         }
-        int keyEditsAtStart = keyEdits;
+        int editsAtStart = edits, keyEditsAtStart = keyEdits;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
         LogUserAction("Save to keyboard");
@@ -2402,7 +2402,7 @@ class KeyboardPage : DevicePage
             {
                 stored = lighting;
                 storedBrightness = level;
-                dirty = false;
+                dirty = editsAtStart != edits;
                 unknownStored = false;
             }
             // As SaveProfile: what was saved is what the keyboard holds at once, so Save stays off and a new macro isn't placed twice
@@ -2481,16 +2481,23 @@ class KeyboardPage : DevicePage
                 Settings.Remove(Remembered);
                 stored = lighting;
                 unknownStored = false;
+                dirty = editsAtStart != edits;
             }
             if (keys != null) storedKeyActions = keys;
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);
             if (savesMacros && macrosView.Visible) { macrosView.RefreshBind(); CountFree(); }
-            if (editsAtStart == edits) dirty = false;
             RefreshControls();
             ShowStatus("Saved to the keyboard");
-        });
+        }, ShowFailed);
+    }
+
+    // A save or a restore failed: what's on screen isn't saved, so Save is on again.
+    void ShowFailed(string message)
+    {
+        ShowStatus(message, true);
+        RefreshControls();
     }
 
     // Saves into the 0x8101 profile the keyboard runs (the RAPID keyboards, the G915 X), after a backup of it and of the directory,
@@ -2518,10 +2525,10 @@ class KeyboardPage : DevicePage
             Settings.Remove(Remembered);
             stored = lighting;
             unknownStored = false;
-            if (editsAtStart == edits) dirty = false;
+            dirty = editsAtStart != edits;
             RefreshControls();
             ShowStatus("Saved to the keyboard");
-        });
+        }, ShowFailed);
     }
 
     // The view's values differ from the running profile's: Save in the Analog view saves them, and only them.
@@ -2665,7 +2672,7 @@ class KeyboardPage : DevicePage
             Note = "Restored " + what;
             dirty = false;
             Load();
-        });
+        }, ShowFailed);
     }
 
     // The profile and, on a keyboard G-Lite saves macros to, the sectors its macros use (under Macros.BackupKey), so its restore can
@@ -2739,7 +2746,7 @@ class KeyboardPage : DevicePage
             Note = "Restored " + what;
             dirty = false;
             Load();
-        });
+        }, ShowFailed);
     }
 
     void Apply(Lighting lighting, Lighting others, int level, int startedAt)

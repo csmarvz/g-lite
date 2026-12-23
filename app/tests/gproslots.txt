@@ -428,7 +428,6 @@ the mouse's button runs P1, a light not saved
   = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 (marked 400) Report rate=1k Effect=Static <Color FFFFFF> Brightness=50 Speed=63 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 the mouse's button runs P2, the brightness changed before it's read
   8100 fn3  00 02
-slide Brightness 70
   2201 fn1
   2201 fn2
   8060 fn0
@@ -507,11 +506,9 @@ slide Brightness 70
   8100 fn5  01 01 00 10
   8100 fnB
   8070 fn0
-  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Cycle Brightness=100 Speed=63 Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
   = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Cycle Brightness=100 Speed=63 Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
 the mouse's button runs P1, a stage picked before it's read
   8100 fn3  00 01
-pick DPI stage 400
   2201 fn1
   2201 fn2
   8060 fn0
@@ -622,7 +619,6 @@ pick DPI stage 400
   8100 fn5  01 01 00 10
   8100 fnB
   8070 fn0
-  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 (marked 400) Report rate=1k Effect=Static <Color FFFFFF> Brightness=50 Speed=63 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
   = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 (marked 400) Report rate=1k Effect=Static <Color FFFFFF> Brightness=50 Speed=63 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 a preset with a rate this mouse doesn't have
   2201 fn3  00 06 40
