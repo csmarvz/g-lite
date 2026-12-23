@@ -501,6 +501,16 @@ static class SelfTest
         driver.Save(twoZones, state, twoZones.Sectors[1], want);
         Check(zonesKept && twoZones.Sectors[1].Skip(0xD1).Take(3).SequenceEqual(Hex("30D050")) && twoZones.Sectors[1].Skip(0xDC).Take(3).SequenceEqual(Hex("30D050")),
             "a save that doesn't change the light leaves two zones with their own; one that does writes both");
+        before.CopyTo(twoZones.Sectors[1], 0);
+        want = new MouseSettings { Dpi = 800, Stage = 1, Light = state.Light.Clone(), LightPicked = true };
+        driver.Save(twoZones, state, before, want);
+        Check(twoZones.Sectors[1].Skip(0xDC).Take(3).SequenceEqual(Hex("FF2020")), "the first zone's light picked again is saved to both");
+        var fresh = FakeMouse.Hero();
+        Hex("012020FF000000000000").CopyTo(fresh.Sectors[0x0101], 0xDB);
+        var freshState = driver.Read(fresh);
+        driver.Setup(fresh, freshState, new MouseSettings { Dpi = 800, Stage = 1, Light = freshState.Light.Clone() });
+        Check(freshState.Fresh && fresh.Sectors[1].Skip(0xD0).Take(22).SequenceEqual(fresh.Sectors[0x0101].Skip(0xD0).Take(22)),
+            "a first save that doesn't change the light keeps each zone's factory one");
 
         var page = (byte[])new FakeG9x().Pages[2].Clone();
         page[G9xRegisters.StagesAt + 3] ^= 0x10;
@@ -510,11 +520,15 @@ static class SelfTest
         Check(apart.Skip(G9xRegisters.StagesAt).Take(G9xRegisters.StageLength).SequenceEqual(page.Skip(G9xRegisters.StagesAt).Take(G9xRegisters.StageLength)),
             "a G9x save keeps the picked stage's own Y while its DPI didn't change");
 
-        var wide = (byte[])FakeMouse.ProX2().Sectors[1].Clone();
-        Hex("20034006").CopyTo(wide, 0x09);
-        MouseProtocol.WriteChecksum(wide);
-        var fast = MouseProtocol.BuildWide(wide, new MouseSettings { Dpi = 44000, Stage = 1 }, false, null, false, 44000);
-        Check((fast[0x09] | fast[0x0A] << 8) == 44000 && (fast[0x0B] | fast[0x0C] << 8) == 44000,
+        var wide = FakeMouse.ProX2();
+        Hex("20034006").CopyTo(wide.Sectors[1], 0x09);
+        MouseProtocol.WriteChecksum(wide.Sectors[1]);
+        var wideDriver = new HidppMouse();
+        var wideState = wideDriver.Read(wide);
+        int highest = wideState.Dpis.Max();
+        wideDriver.Save(wide, wideState, wide.Sectors[1], new MouseSettings { Dpi = highest, Stage = 1 });
+        var fast = wide.Sectors[1];
+        Check((fast[0x09] | fast[0x0A] << 8) == highest && (fast[0x0B] | fast[0x0C] << 8) == highest,
             "a stage's Y, kept at its ratio to X, stops at the mouse's highest DPI");
 
         var light = new LightState { BackLevel = 40, Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray() };

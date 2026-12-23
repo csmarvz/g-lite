@@ -126,6 +126,8 @@ class MousePage : DevicePage
     // The DPI shift slider (the G300's and G600's) moved in a drag not yet let go.
     bool shiftDragged;
     int sequence;
+    // The profile the mouse runs, as the work queue last saw it: a change made for another one isn't sent.
+    int runningSector = -1;
     readonly Timer debounce = new Timer { Interval = 120 }, watch = new Timer { Interval = 5000 },
         ledRelease = new Timer { Interval = 1000 }, follow = new Timer { Interval = 1000 };
     readonly Toggle invert, startupToggle, demoToggle, shutdownToggle, rampDownToggle;
@@ -520,6 +522,7 @@ class MousePage : DevicePage
     MouseLight Light()
     {
         if (current.Light == null) current.Light = new MouseLight();
+        current.LightPicked = true;
         return current.Light;
     }
 
@@ -542,6 +545,8 @@ class MousePage : DevicePage
         if (preset.StageDpis == null) { shown.StageDpis = null; shown.Stage = -1; }
         if (preset.ShiftStage < 0) shown.ShiftStage = -1;
         if (preset.ShiftDpi < 0) shown.ShiftDpi = -1;
+        // A rate this mouse doesn't offer wasn't applied (ApplyPreset).
+        if (state != null && !state.Rates.Contains(preset.Rate)) shown.Rate = preset.Rate;
         // A preset's macro matches a button with the same steps, wherever the mouse holds them.
         if (preset.MacroSteps != null && preset.Buttons != null)
             foreach (var macro in preset.MacroSteps)
@@ -1224,6 +1229,7 @@ class MousePage : DevicePage
             if (taken) return;
             if (deviceState.Flash) G9xRegisters.Run(hidpp, deviceState, sector);
             else MouseProtocol.RunProfile(hidpp, deviceState, sector);
+            runningSector = sector;
         }, () =>
         {
             if (taken) Note = NotWritten;
@@ -1287,15 +1293,17 @@ class MousePage : DevicePage
         string refused = null;
         RunOnDevice(hidpp =>
         {
-            if (startedAt != sequence) return;
+            if (startedAt != sequence || deviceState.Sector != runningSector) return;
             mouse.SendDpi(hidpp, deviceState, want, sent);
             if (!deviceState.Onboard && want.Rate > 0 && want.Rate != (sent != null && sent.Rate > 0 ? sent.Rate : deviceState.Rate)
                 && deviceState.Rates.Contains(want.Rate))
                 mouse.SetRate(hidpp, want.Rate);
-            if (want.Light != null && deviceState.HasLight && (sent == null || !want.Light.Same(sent.Light)))
+            bool bothZones = want.LightPicked && deviceState.Zones.Count > 1;
+            if (want.Light != null && deviceState.HasLight
+                && (sent == null || !want.Light.Same(sent.Light) || bothZones && !sent.LightPicked))
             {
                 mouse.SetLight(hidpp, deviceState, want.Light);
-                lightSet = !LiveOnly && !want.Light.Same(deviceState.Light);
+                lightSet = !LiveOnly && (bothZones || !want.Light.Same(deviceState.Light));
             }
             if (want.AnalogButtons != null && deviceState.AnalogButtons != null)
                 for (int button = 0; button < want.AnalogButtons.Length; button++)
@@ -1970,6 +1978,9 @@ class MousePage : DevicePage
                     NoRateOverBluetooth(read);
                 }
             }
+            runningSector = read.Sector;
+            // A light set live and not saved goes with its profile.
+            if (state != null && state.Sector != read.Sector) lightSet = false;
             // A mouse that saves its light runs the profile's, which the screen shows: control goes back to it (fn 5 `01 00 00`, as on
             // the keyboards) unless the screen set a light it hasn't saved, read here since sends run on this queue in order. A light
             // G-Lite, or G HUB before the switch back, set before is dropped.
@@ -1980,8 +1991,7 @@ class MousePage : DevicePage
         {
             // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
             bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
-            // Changed while another profile was read: that change was for the one shown, so it's dropped, and read again for what was
-            // sent live meanwhile.
+            // Changed while another profile was read: that change was for the one shown, so it's dropped (Send too), and read again.
             if (!keepEdits && startedAt != sequence && state != null && state.Sector != read.Sector) { Load(); return; }
             var previous = state;
             state = read;
@@ -2030,7 +2040,11 @@ class MousePage : DevicePage
                 current.ShiftWheelAt = stored.ShiftWheelAt;
                 current.AnalogButtons = Bindings.Copy(read.AnalogButtons);
                 buttonRows.Recording = -1;
-                if (!lightSet || current.Light == null) current.Light = read.Light == null ? null : read.Light.Clone();
+                if (!lightSet || current.Light == null)
+                {
+                    current.Light = read.Light == null ? null : read.Light.Clone();
+                    current.LightPicked = false;
+                }
                 if (!lightSet) dirty = false;
                 // Clicks set live but not saved (by G-Lite before a reconnect, or by G HUB) show as a change to save.
                 if (!Bindings.Same(current.AnalogButtons, stored.AnalogButtons)) dirty = true;
@@ -2054,7 +2068,7 @@ class MousePage : DevicePage
                 sent = new MouseSettings
                 {
                     Dpi = read.Dpi, Stage = start,
-                    Light = lightSet && current.Light != null ? current.Light.Clone() : read.Light,
+                    Light = lightSet && current.Light != null ? current.Light.Clone() : read.Light, LightPicked = current.LightPicked,
                     AnalogButtons = Bindings.Copy(read.AnalogButtons)
                 };
                 if (kept != null || unsaved != null) Send(unsaved == null);

@@ -65,6 +65,9 @@ class MouseSettings
     // switches to, 0 off (State.ShiftDpi); -1 on a mouse without it.
     public int ShiftStage = -1, ShiftDpi = -1;
     public MouseLight Light;
+    // Whether the light was set on the screen, even to the one shown: a second zone can have another, which only a pick replaces. Not in
+    // presets.
+    public bool LightPicked;
     public byte[][] Buttons;
     // The G-Shift layer, as MouseProtocol.State.ShiftButtons; null on a mouse without one, and in a preset without a G-Shift button.
     // ShiftWheelAt: Bindings.WheelAt, for a save; -1 otherwise.
@@ -90,7 +93,7 @@ class MouseSettings
         {
             Dpi = Dpi, Rate = Rate, Stage = Stage, Sleep = Sleep, PowerOff = PowerOff, ShiftStage = ShiftStage, ShiftDpi = ShiftDpi,
             StageDpis = StageDpis == null ? null : (int[])StageDpis.Clone(),
-            Light = Light == null ? null : Light.Clone(),
+            Light = Light == null ? null : Light.Clone(), LightPicked = LightPicked,
             Buttons = Bindings.Copy(Buttons), ShiftButtons = Bindings.Copy(ShiftButtons), ShiftWheelAt = ShiftWheelAt,
             AnalogButtons = Bindings.Copy(AnalogButtons)
         };
@@ -293,14 +296,19 @@ class HidppMouse : IMouse
         if (Wide)
             return MouseProtocol.BuildWide(now, want, state.Wired, state.SavesRgbLight && lightChanged ? state.Clusters : null,
                 state.SavesAnalogButtons, state.Dpis.Length > 0 ? state.Dpis.Max() : 0xFFFF);
-        return MouseProtocol.Build(now, want, MouseProtocol.State.KnownFormat(format) && lightChanged ? state.Zones.Count : 0,
+        return MouseProtocol.Build(now, want, MouseProtocol.State.KnownFormat(format) ? ZonesToWrite(want, state) : 0,
             state.SavesRgbLight && lightChanged ? state.Clusters : null, format == 5, state.FactoryLight);
+    }
+
+    static int ZonesToWrite(MouseSettings want, MouseProtocol.State state)
+    {
+        return want.Light != null && (want.LightPicked || !want.Light.Same(state.Light)) ? state.Zones.Count : 0;
     }
 
     public void Setup(Hidpp hidpp, MouseProtocol.State state, MouseSettings want)
     {
         MouseProtocol.Setup(hidpp, state,
-            MouseProtocol.Build(MouseProtocol.ReadSector(hidpp, state.Sector, state.SectorSize), want, state.Zones.Count));
+            MouseProtocol.Build(MouseProtocol.ReadSector(hidpp, state.Sector, state.SectorSize), want, ZonesToWrite(want, state)));
     }
     public void Save(Hidpp hidpp, MouseProtocol.State state, byte[] now, MouseSettings want)
     {

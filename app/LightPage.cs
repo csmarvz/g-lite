@@ -397,7 +397,15 @@ class LightPage : DevicePage
     protected override string Current()
     {
         return current == null ? ""
-            : "front:" + current.FrontText() + (back ? ";back:" + current.BackText() : "") + (screening ? "|" + setup.ToText() : "");
+            : "front:" + current.FrontText() + (back ? ";back:" + ToKeep().BackText() : "") + (screening ? "|" + setup.ToText() : "");
+    }
+
+    // The settings shown, without the back light's colours until they're picked: shown white then, they aren't known.
+    LightState ToKeep()
+    {
+        var kept = current.Clone();
+        if (!colorsChosen) kept.Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray();
+        return kept;
     }
 
     protected override void ApplyPreset(string text)
@@ -410,13 +418,15 @@ class LightPage : DevicePage
             if (part.StartsWith("front:")) next.ReadFront(part.Substring(6));
             if (part.StartsWith("back:") && back) next.ReadBack(part.Substring(5));
         }
+        bool hasColors = next.Colors.All(color => color >= 0);
+        if (!hasColors) next.Colors = (int[])current.Colors.Clone();
         next.Lumen = lumens.Snap(next.Lumen);
         next.Kelvin = kelvins.Snap(next.Kelvin);
         bool screen = back && pieces.Length > 1;
         if (screen) setup = LitraProtocol.Screen(pieces[1]);
         if (screening && !screen) ScreenOff();
         EndTrying();
-        colorsChosen = true;
+        if (hasColors) colorsChosen = true;
         current = next;
         sequence++;
         if (screen)
@@ -660,9 +670,7 @@ class LightPage : DevicePage
     {
         var before = sent;
         if (current == null || !ready || before == null) return;
-        var want = current.Clone();
-        // Not picked, they're shown white for want of the light's own.
-        if (!colorsChosen) want.Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray();
+        var want = ToKeep();
         bool colorsToo = !screening && colorsChosen;
         int startedAt = ++sequence;
         if (back && (Settings.Get(Remembered) != "" || colorsChosen || want.BackOn != before.BackOn || want.BackLevel != before.BackLevel))

@@ -1133,6 +1133,11 @@ static class Traces
         using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeLight())))
         {
             script.Slide("Back brightness", 40);
+            script.Menu("More preset actions", "Save as new preset…");
+            script.Type("Dim");
+            script.Press("Save");
+            script.Slide("Back brightness", 60);
+            script.Press("Revert changes");
             text += "brightness only\n" + script.Text;
         }
         using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeLight())))
@@ -2318,16 +2323,28 @@ static class Traces
             script.Press("Save to P2");
             script.Pick("Onboard profile", "P1");
             script.Pick("Onboard profile", "P2");
-            // A change made while the profile the mouse's button switched to is read was for the one shown: dropped, not mixed into it.
+            // Changes not saved, and those made while the profile the mouse's button switched to is read, were for the one shown: dropped,
+            // not sent to it nor mixed into it.
             var saved = (byte[])device.Sectors[1].Clone();
-            script.Do("the mouse's button runs P1, a stage picked before it's read", () =>
+            Action<int> run = sector =>
             {
-                device.Call(device.FeatureIndex(0x8100), 3, 0x00, 0x01);
+                device.Call(device.FeatureIndex(0x8100), 3, 0x00, (byte)sector);
                 page.Load();
-                script.Pick("DPI stage", "400");
-            });
+            };
+            script.Slide("Brightness", 40);
+            script.Do("the mouse's button runs P1, a light not saved", () => run(1));
+            script.Do("the mouse's button runs P2, the brightness changed before it's read", () => { run(2); script.Slide("Brightness", 70); });
+            script.Do("the mouse's button runs P1, a stage picked before it's read", () => { run(1); script.Pick("DPI stage", "400"); });
             script.Do("a preset with a rate this mouse doesn't have", () => typeof(MousePage)
                 .GetMethod("ApplyPreset", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, new object[] { "1600,1,30D050,5000,100,4000" }));
+            script.Do("check the screen matches a preset with that rate", () =>
+            {
+                Func<string, object[], object> call = (name, values) => typeof(MousePage)
+                    .GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, values);
+                var fields = ((string)call("Current", null)).Split(',');
+                fields[5] = "4000";
+                if (!(bool)call("Matches", new object[] { string.Join(",", fields) })) throw new InvalidOperationException("it doesn't");
+            });
             script.Press("Save to P1");
             var changed = Enumerable.Range(0, 253).Where(offset => device.Sectors[1][offset] != saved[offset])
                 .Select(offset => offset.ToString("X2"));
@@ -2550,6 +2567,7 @@ static class Traces
             Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x1300, 0x2201, 0x8060, 0x8070, 0x8100, 0x8110 }
         };
         var device = FakeMouse.G903();
+        string text;
         var read = (byte[])device.Sectors[1].Clone();
         using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
         {
@@ -2559,8 +2577,17 @@ static class Traces
             script.Press("Save to P1");
             var changed = Enumerable.Range(0, 256).Where(offset => device.Sectors[1][offset] != read[offset])
                 .Select(offset => offset.ToString("X2"));
-            return script.Text + "bytes changed by the save: " + string.Join(" ", changed) + ", profile "
+            text = script.Text + "bytes changed by the save: " + string.Join(" ", changed) + ", profile "
                 + (MouseProtocol.Valid(device.Sectors[1]) ? "valid" : "damaged") + "\n";
+        }
+        // The second zone with a light of its own: the first's, shown, picked again goes to both.
+        FakeHidpp.Hex("012020FF").CopyTo(device.Sectors[1], 0xDB);
+        MouseProtocol.WriteChecksum(device.Sectors[1]);
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        {
+            script.Press("Color FF2020");
+            script.Press("Save to P1");
+            return text + script.Text + "zones " + BitConverter.ToString(device.Sectors[1], 0xD0, 4) + ", " + BitConverter.ToString(device.Sectors[1], 0xDB, 4) + "\n";
         }
     }
 
@@ -2807,6 +2834,8 @@ static class Traces
             {
                 if (device.Pages[4][G9xRegisters.ReportIntervalAt] != 4) throw new InvalidOperationException("every " + device.Pages[4][G9xRegisters.ReportIntervalAt] + " ms");
             });
+            script.Pick("Report rate", "125");
+            script.Press("Revert changes");
             return script.Text;
         }
     }
