@@ -16,7 +16,8 @@ body {
   font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
-a { color: #3FA98A; }
+a { color: #3FA98A; text-decoration: none; transition: color 0.15s; }
+a:hover { color: #53B195; }
 h1 { font-size: 32px; margin: 0 0 4px; font-weight: 600; }
 h2 { font-size: 20px; margin: 36px 0 8px; font-weight: 600; }
 p, ul { margin: 0 0 12px; }
@@ -29,15 +30,15 @@ code { font: 0.9em Consolas, ui-monospace, monospace; background: #2B2B2B; paddi
 <main>
   <p><a href="./">G-Lite</a></p>
   <h1>Privacy</h1>
-  <p class="dim">Last updated 11 December 2026</p>
+  <p class="dim">Last updated 23 December 2026</p>
 
   <p>G-Lite collects nothing about you. There are no accounts, no analytics, no tracking, no cookies and no ads.</p>
 
   <h2>The app</h2>
   <ul>
-    <li>Your settings, logs, device reports and device backups stay on your PC, in <code>%LOCALAPPDATA%\GLite</code>.</li>
+    <li>Your settings, logs, device reports and device backups stay on your PC: <code>settings.txt</code>, <code>macros.txt</code> and <code>log.txt</code> next to <code>GLite.exe</code> (in <code>%LOCALAPPDATA%\GLite</code> if that folder can't be written to), and the backups in <code>%LOCALAPPDATA%\GLite\backups</code>.</li>
     <li>The Screen and audio effects read your screen and sound on your PC to light your devices. Nothing is recorded or sent.</li>
-    <li>The only time G-Lite goes online is to check GitHub for a new version when it starts, and when you update, to fetch the release notes and the new version from GitHub. These requests carry nothing about you or your devices. GitHub sees your IP address, as any server you connect to does. To turn the check off, untick <b>Check for updates automatically</b> in Settings.</li>
+    <li>The only time G-Lite goes online is to check GitHub for a new version, when it starts and once a day, and when you update, to fetch the release notes and the new version from GitHub. These requests carry nothing about you or your devices. GitHub sees your IP address, as any server you connect to does. To turn the check off, turn off <b>Check for updates automatically</b> in Settings.</li>
     <li>A device report only leaves your PC if you send it yourself. <b>Open GitHub issue</b> opens a new issue in your browser with the report filled in. Nothing is sent until you submit it, and then it's public on GitHub.</li>
   </ul>
 

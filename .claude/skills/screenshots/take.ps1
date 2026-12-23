@@ -25,11 +25,8 @@ function Pick-Effect($effect) {
   if ($item -and $item.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() } else { "couldn't pick $effect" }
   Start-Sleep 3
 }
-Select-Item "G515 TKL"; Pick-Effect "Aurora"; Start-Sleep 2; Save-Shot "keyboard-live.png"
-Pick-Effect "Wave"; Save-Shot "keyboard.png"
-Select-Item "G Pro Wireless"; Save-Shot "mouse.png"
-Select-Item "Litra Beam LX"; Save-Shot "light.png"
-Select-Item "Settings"; Save-Shot "settings.png"
+Select-Item "G515 TKL"; Pick-Effect "Wave"; Save-Shot "keyboard.png"
+Select-Item "Settings"
 $theme = & "$s\find.ps1" "Theme"
 & "$s\key.ps1" $theme 0x27 | Out-Null
 Start-Sleep 2
