@@ -231,14 +231,16 @@ class Script : IDisposable
     }
 
     // Inside a step: the page works until its status line shows this.
-    public void Until(string status)
+    public void Until(string status) { Until(() => All<StatusLine>().Any(line => line.Shown == status), "the status never was " + status); }
+
+    public void Until(Func<bool> reached, string failure)
     {
         var end = DateTime.UtcNow.AddSeconds(20);
         Slower(() =>
         {
-            while (All<StatusLine>().All(line => line.Shown != status))
+            while (!reached())
             {
-                if (DateTime.UtcNow > end) throw new TimeoutException("the status never was " + status);
+                if (DateTime.UtcNow > end) throw new TimeoutException(failure);
                 Application.DoEvents();
             }
         });
@@ -251,6 +253,12 @@ class Script : IDisposable
         Latency.Ms = 2;
         try { watch(); }
         finally { Latency.Ms = latency; }
+    }
+
+    // Inside a step: until the page works on what was changed.
+    public void UntilWorking()
+    {
+        Slower(() => { while (((IPage)Page).Queue.IsCompleted) Application.DoEvents(); });
     }
 
     // Inside a step: the button is off, and stays off until the page's work is done.
@@ -485,7 +493,7 @@ static class Traces
             script.Pick("Effect", "Audio");
             script.Press("Solid color");
             script.Pick("Effect", "Cycle");
-            script.Do("quit", () => page.Exiting());
+            script.Do("Windows shuts down", () => page.ToOnboard());
             return script.Text;
         }
     }
@@ -770,6 +778,12 @@ static class Traces
             {
                 if (keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key]))) return;
                 throw new InvalidOperationException("a file was written");
+            });
+            script.Pick("Effect", "Aurora");
+            script.Do("Windows shuts down while G-Lite draws the effect", () =>
+            {
+                typeof(KeyboardPage).GetField("claimed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(page, true);
+                page.ToOnboard();
             });
             script.Do("quit", () => page.Exiting());
             return script.Text;
@@ -1243,6 +1257,20 @@ static class Traces
                 script.Until("Reading the mouse…");
                 script.Pick("Left side, back", "Middle click");
             });
+            script.Pick("Left side, front", "Back");
+            script.Do("the factory profile restored, Left side, back changed during both reads", () =>
+            {
+                int reads = 0;
+                Action<string, bool> count = (status, warn) =>
+                {
+                    if (status == "Reading the mouse…" && ++reads < 3)
+                        page.BeginInvoke((Action)(() => script.Pick("Left side, back", reads == 1 ? "Middle click" : "Forward")));
+                };
+                page.StatusShown += count;
+                restore();
+                script.Until(() => reads == 3, "the mouse wasn't read again after each change");
+                page.StatusShown -= count;
+            });
             script.PickInMenu("Left side, back", "Macros", "Macro 2");
             script.Do("press Save to P1, the mouse's profile event before it's done", () =>
             {
@@ -1344,6 +1372,13 @@ static class Traces
             script.PickInMenu("G5", "Macros", "Macro 1");
             script.Do("press Save to M1, G4 to Disabled before it's done", () => { script.Press("Save to M1"); script.Pick("G4", "Disabled"); });
             script.Press("Save to M1");
+            script.Pick("G4", "Back");
+            script.Do("press Save to M1, M2 picked before it's done: Save stays off", () =>
+            {
+                script.Press("Save to M1");
+                script.Pick("Onboard profile", "M2");
+                script.StaysOff("Save to M2");
+            });
             text += "G815\n" + script.Text;
         }
         var litra = new FoundDevice
@@ -1364,6 +1399,59 @@ static class Traces
                 call("ApplyPreset", new object[] { "front:1,200,4000" });
             });
             return text + "Litra\n" + script.Text;
+        }
+    }
+
+    // A change after a failed call is sent once the device is read again (a Litra, a G512). A gain moved while the one before is written
+    // is sent too (a Yeti GX).
+    static string LostCalls()
+    {
+        DevicePage page = null;
+        Action lose = () => typeof(DevicePage).GetMethod("Lost", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, null);
+        var litra = new FoundDevice
+        {
+            Key = "trace|lostlitra", Name = "Litra Beam LX", Kind = "light", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1990, 0x8040, 0x8071, 0x8081 }
+        };
+        string text;
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(litra).Make(litra, new FakeLight())))
+        {
+            script.Do("a call failed, Front light off", () => { lose(); script.Press("Front light on"); });
+            script.Do("a call failed, Front brightness 60", () => { lose(); script.Slide("Front brightness", 60); });
+            text = "Litra\n" + script.Text;
+        }
+        var g512 = new FoundDevice
+        {
+            Key = "trace|lost512", Name = "G512 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x4522, 0x0005, 0x4540, 0x8060, 0x8080, 0x8070 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(g512).Make(g512, FakeSpeaker.G512())))
+        {
+            script.Pick("Effect", "Static");
+            script.Do("a call failed, Color 30D050", () => { lose(); script.Press("Color 30D050"); });
+            script.Do("a call failed, Color FF2020 then 3080FF", () => { lose(); script.Press("Color FF2020"); script.Press("Color 3080FF"); });
+            text += "G512\n" + script.Text;
+        }
+        var g213 = new FoundDevice
+        {
+            Key = "trace|lost213", Name = "Gaming Keyboard G213", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x4522, 0x0005, 0x4540, 0x8060, 0x8070 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(g213).Make(g213, new FakeSpeaker { Count = 6, G213 = true })))
+        {
+            script.Pick("Effect", "Cycle");
+            script.Pick("Zone", "Zone 2");
+            script.Do("a call failed, Color FF2020", () => { lose(); script.Press("Color FF2020"); });
+            text += "G213\n" + script.Text;
+        }
+        var yeti = DemoDevices.Scan().First(device => device.Key == "demo|yetigx");
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(yeti).Make(yeti, DeviceTable.For(yeti).Fake(yeti))))
+        {
+            script.Do("slide Gain 60, 70 while it's written", () => { script.Slide("Gain", 60); script.UntilWorking(); script.Slide("Gain", 70); });
+            script.Do("a call failed, Gain 40", () => { lose(); script.Slide("Gain", 40); });
+            script.Do("a call failed, Effect Static", () => { lose(); script.Pick("Effect", "Static"); });
+            script.Do("a call failed, Color FF2020 then 3080FF", () => { lose(); script.Press("Color FF2020"); script.Press("Color 3080FF"); });
+            return text + "Yeti GX\n" + script.Text;
         }
     }
 
@@ -3325,6 +3413,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("rapidanalog", RapidAnalog);
         yield return new KeyValuePair<string, Func<string>>("g512xanalog", G512XAnalog);
         yield return new KeyValuePair<string, Func<string>>("edits", Edits);
+        yield return new KeyValuePair<string, Func<string>>("lost", LostCalls);
         yield return new KeyValuePair<string, Func<string>>("litra", Litra);
         yield return new KeyValuePair<string, Func<string>>("superlight", Superlight);
         yield return new KeyValuePair<string, Func<string>>("g502xplus", G502XPlus);

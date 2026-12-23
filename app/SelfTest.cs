@@ -18,6 +18,38 @@ static class SelfTest
         return Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
     }
 
+    // Whether a screen that never showed gets its read's answer.
+    static bool ReadsHidden(FoundDevice device)
+    {
+        var support = DeviceTable.For(device);
+        using (var page = (DevicePage)support.Make(device, support.Fake != null ? support.Fake(device) : FakeHidpp.WithKeyBindings()))
+        {
+            string shown = "";
+            page.StatusShown += (text, warn) => shown = text;
+            page.LoadToSendAgain();
+            bool reading = shown.StartsWith("Reading");
+            page.Queue.Wait(5000);
+            System.Windows.Forms.Application.DoEvents();
+            return reading && !shown.StartsWith("Reading");
+        }
+    }
+
+    // The screen and its controls, by name. Its own method, so no local still holds them when they're looked for.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static List<KeyValuePair<string, WeakReference>> ClosedScreen(FoundDevice device)
+    {
+        var support = DeviceTable.For(device);
+        var page = support.Make(device, support.Fake != null ? support.Fake(device) : FakeHidpp.WithKeyBindings());
+        page.CreateControl();
+        var controls = new List<System.Windows.Forms.Control> { page };
+        for (int i = 0; i < controls.Count; i++) controls.AddRange(controls[i].Controls.Cast<System.Windows.Forms.Control>());
+        var held = controls.Select(control => new KeyValuePair<string, WeakReference>(page.GetType().Name + " " + control.GetType().Name,
+            new WeakReference(control))).ToList();
+        page.Dispose();
+        ((IPage)page).Queue.Wait(5000);
+        return held;
+    }
+
     static void Check(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL " + what); Environment.Exit(1); } }
 
     static bool Refused(Action action)
@@ -2673,6 +2705,37 @@ static class SelfTest
         Check(KeyboardView.EffectColorAt(0x01, red, 0.5, 0.5, 0, 0) == System.Drawing.Color.FromArgb(255, 0, 0)
             && KeyboardView.EffectColorAt(0x00, new byte[10], 0.5, 0.5, 0, 0).ToArgb() == System.Drawing.Color.Black.ToArgb(),
             "key colors for static and off");
+        DevicePage.Manual = true;
+        // Started in the tray, no screen has a window yet: those that keep something for their device read it all the same.
+        var gKeys = Enumerable.Range(0, 18).Select(key => (byte[])G510Keys.Unbound.Clone()).ToArray();
+        gKeys[0] = new byte[] { 0x80, 0x01, 0x00, 0x10 };
+        var keeping = new Dictionary<string, Action<string>>
+        {
+            { "demo|litra", key => Settings.Set("lighting." + key, "1,80,") },
+            { "demo|g512", key => Settings.Set("lighting." + key, ZoneLighting.ToText(new[] { new MouseLight(), new MouseLight() })) },
+            { "demo|mxmaster", key => Settings.Set("device." + key, "dpi:1000") },
+            { "demo|g510", key => Settings.Set("gkeys." + key + ".m1", G510Keys.ToText(gKeys)) },
+            { "demo|g915x", key => { } }
+        };
+        foreach (var device in DemoDevices.Scan().Where(device => keeping.ContainsKey(device.Key)))
+        {
+            keeping[device.Key](device.SettingsKey);
+            Check(ReadsHidden(device), "a screen not opened yet reads its device to send again what it keeps: " + device.Name);
+        }
+        foreach (var device in DemoDevices.Scan().Where(device => device.Key == "demo|g512" || device.Key == "demo|g515"))
+        {
+            Settings.Remove("lighting." + device.SettingsKey);
+            Settings.Set("gamemode." + device.SettingsKey, GameModeKeys.ToText(new[] { 0x2B }));
+            Check(ReadsHidden(device), "a screen not opened yet sends its Game mode keys: " + device.Name);
+        }
+        var closed = DemoDevices.Scan().GroupBy(device => DeviceTable.For(device) == null ? null : DeviceTable.For(device).Screen)
+            .Where(screens => screens.Key != null).SelectMany(screens => ClosedScreen(screens.First())).ToList();
+        Ui.Forget();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        var stillHeld = closed.Where(control => control.Value.IsAlive).Select(control => control.Key).Distinct().ToList();
+        Check(stillHeld.Count == 0, "a closed screen leaves memory: " + string.Join(", ", stillHeld));
         System.IO.File.Delete(Settings.Location);
         System.IO.File.Delete(MacroList.Location);
         using (var logo = Logo.Draw(64))

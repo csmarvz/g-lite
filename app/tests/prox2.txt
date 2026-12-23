@@ -60,4 +60,4 @@ check the preset was sent again
   = status "Applied to the headset" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
 the headset turns off and the screen is read again
   0604 fn0
-  = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14
+  = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=Quiet [Update (off)] […] Sidetone=30 [Test] Turn off after=30 min Equalizer preset=Custom 80 Hz=11 240 Hz=11 [Try again] [Revert (off)] 750 Hz=20 2.2 kHz=15 6.6 kHz=14

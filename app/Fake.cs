@@ -110,6 +110,8 @@ class FakeHidpp : Hidpp
 
     public override void Dispose() { }
 
+    protected override void Write(byte featureIndex, int fn, byte[] parameters) { Send(featureIndex, fn, parameters); }
+
     protected override byte[] Send(byte featureIndex, int fn, byte[] parameters)
     {
         Latency.Pause();
@@ -727,6 +729,8 @@ class FakeG915 : Hidpp
             throw new HidppError(5, "HID++ error 0x05");
         LiveTags[parameters[2]] = data;
     }
+
+    protected override void Write(byte featureIndex, int fn, byte[] parameters) { Send(featureIndex, fn, parameters); }
 
     protected override byte[] Send(byte featureIndex, int fn, byte[] parameters)
     {
@@ -1439,6 +1443,8 @@ class FakeMouse : Hidpp
     public void PressDpiButton() { Stage = (Math.Max(0, Stage) + 1) % Stages.Length; Dpi = Stages[Stage]; }
 
     public override void Dispose() { }
+
+    protected override void Write(byte featureIndex, int fn, byte[] parameters) { Send(featureIndex, fn, parameters); }
 
     protected override byte[] Send(byte featureIndex, int fn, byte[] parameters)
     {

@@ -1,0 +1,313 @@
+Litra
+open
+  1990 fn2
+  1990 fn7
+  1990 fn0
+  1990 fn3
+  1990 fn8
+  8040 fn1
+  8040 fn3
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02
+  = status "" [Report] G-Lite preset=– [New…] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=80 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+a call failed, Front light off
+  1990 fn2
+  1990 fn7
+  1990 fn0
+  1990 fn3
+  1990 fn8
+  8040 fn1
+  8040 fn3
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02
+  1990 fn1
+  = status "" [Report] G-Lite preset=– [New…] […] Front light on=off Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=80 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+a call failed, Front brightness 60
+  1990 fn2
+  1990 fn7
+  1990 fn0
+  1990 fn3
+  1990 fn8
+  8040 fn1
+  8040 fn3
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02
+  1990 fn4  00 FC
+  = status "" [Report] G-Lite preset=– [New…] […] Front light on=off Front brightness=60 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=80 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+G512
+open
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn2  00 04 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8070 fn2  01 04 FF
+  8070 fn0
+  4540 fn0
+  = status "" [Report] G-Lite preset=– [New…] […] View=Settings Zone=All Effect=- Brightness=100 (off) Speed=0 (off) [Revert (off)]
+pick Effect Static
+  8070 fn3  00 01 FF FF FF
+  8070 fn3  01 01 FF FF FF
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Settings Zone=All Effect=Static <Color FFFFFF> Brightness=100 Speed=0 (off) [Revert (off)]
+a call failed, Color 30D050
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn2  00 04 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8070 fn2  01 04 FF
+  8070 fn0
+  8070 fn3  00 01 30 D0 50
+  8070 fn3  01 01 30 D0 50
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Settings Zone=All Effect=Static <Color 30D050> Brightness=100 Speed=0 (off) [Revert (off)]
+a call failed, Color FF2020 then 3080FF
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn2  00 04 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8070 fn2  01 04 FF
+  8070 fn0
+  8070 fn3  00 01 FF 20 20
+  8070 fn3  01 01 FF 20 20
+  8070 fn3  00 01 30 80 FF
+  8070 fn3  01 01 30 80 FF
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Settings Zone=All Effect=Static <Color 3080FF> Brightness=100 Speed=0 (off) [Revert (off)]
+G213
+open
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn2  00 04 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn1  02 FF
+  8070 fn2  02 00 FF
+  8070 fn2  02 01 FF
+  8070 fn1  03 FF
+  8070 fn2  03 00 FF
+  8070 fn2  03 01 FF
+  8070 fn1  04 FF
+  8070 fn2  04 00 FF
+  8070 fn2  04 01 FF
+  8070 fn1  05 FF
+  8070 fn2  05 00 FF
+  8070 fn2  05 01 FF
+  8070 fn0
+  4540 fn0
+  = status "" [Report] G-Lite preset=– [New…] […] Zone=All Effect=- Direction=- (off) Brightness=100 (off) Speed=0 (off) [Revert (off)]
+pick Effect Cycle
+  8070 fn3  00 03 00 00 00 00 00 13 88 64
+  = status "Set by G-Lite. Keys dark? Press the light button above Pause" [Report] G-Lite preset=– [New…] […] Zone=All Effect=Cycle Direction=- (off) Brightness=100 Speed=79 [Revert (off)]
+pick Zone Zone 2
+  = status "Set by G-Lite. Keys dark? Press the light button above Pause" [Report] G-Lite preset=– [New…] […] Zone=Zone 2 Effect=Static <Color FFFFFF> Direction=- (off) Brightness=100 Speed=79 (off) [Revert (off)]
+a call failed, Color FF2020
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn2  00 04 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn1  02 FF
+  8070 fn2  02 00 FF
+  8070 fn2  02 01 FF
+  8070 fn1  03 FF
+  8070 fn2  03 00 FF
+  8070 fn2  03 01 FF
+  8070 fn1  04 FF
+  8070 fn2  04 00 FF
+  8070 fn2  04 01 FF
+  8070 fn1  05 FF
+  8070 fn2  05 00 FF
+  8070 fn2  05 01 FF
+  8070 fn0
+  8070 fn3  00 03 00 00 00 00 00 13 88 64
+  8070 fn3  01 01 FF FF FF
+  8070 fn3  02 01 FF 20 20
+  8070 fn3  03 01 FF FF FF
+  8070 fn3  04 01 FF FF FF
+  8070 fn3  05 01 FF FF FF
+  = status "Set by G-Lite. Keys dark? Press the light button above Pause" [Report] G-Lite preset=– [New…] […] Zone=Zone 2 Effect=Static <Color FF2020> Direction=- (off) Brightness=100 Speed=79 (off) [Revert (off)]
+Yeti GX
+open
+  8071 fn0  FF FF
+  8071 fn0  00 FF
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01 FF
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02 FF
+  8071 fn0  02
+  8071 fn0  02 01
+  8071 fn0  02 02
+  8071 fn0  02 03
+  8071 fn0  03 FF
+  8071 fn0  03
+  8071 fn0  03 01
+  8071 fn0  03 02
+  8071 fn0  03 03
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  = status "" [Report] G-Lite preset=– [New…] […] Mute=off Gain=71 Smart Audio Lock=off Effect=- Speed=79 (off) [Revert (off)] Sensitivity=50 (off)
+slide Gain 60, 70 while it's written
+  8370 fn3  00 01 3C
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  8370 fn3  00 01 46
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  = status "" [Report] G-Lite preset=– [New…] […] Mute=off Gain=70 Smart Audio Lock=off Effect=- Speed=79 (off) [Revert (off)] Sensitivity=50 (off)
+a call failed, Gain 40
+  8071 fn0  FF FF
+  8071 fn0  00 FF
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01 FF
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02 FF
+  8071 fn0  02
+  8071 fn0  02 01
+  8071 fn0  02 02
+  8071 fn0  02 03
+  8071 fn0  03 FF
+  8071 fn0  03
+  8071 fn0  03 01
+  8071 fn0  03 02
+  8071 fn0  03 03
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  8370 fn3  00 01 28
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  = status "" [Report] G-Lite preset=– [New…] […] Mute=off Gain=40 Smart Audio Lock=off Effect=- Speed=79 (off) [Revert (off)] Sensitivity=50 (off)
+a call failed, Effect Static
+  8071 fn0  FF FF
+  8071 fn0  00 FF
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01 FF
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02 FF
+  8071 fn0  02
+  8071 fn0  02 01
+  8071 fn0  02 02
+  8071 fn0  02 03
+  8071 fn0  03 FF
+  8071 fn0  03
+  8071 fn0  03 01
+  8071 fn0  03 02
+  8071 fn0  03 03
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  8071 fn1  00 01 FF FF FF 00 00 00 00 00 00 00 01
+  8071 fn5  01 03 04
+  8071 fn1  00 01 FF FF FF 00 00 00 00 00 00 00 01
+  8071 fn1  01 01 FF FF FF 00 00 00 00 00 00 00 01
+  8071 fn1  02 01 FF FF FF 00 00 00 00 00 00 00 01
+  8071 fn1  03 01 FF FF FF 00 00 00 00 00 00 00 01
+  = status "Light set by G-Lite, not saved to the microphone" [Report] G-Lite preset=– [New…] […] Mute=off Gain=40 Smart Audio Lock=off Effect=Static <Color FFFFFF> Speed=79 (off) [Revert (off)] Sensitivity=50 (off)
+a call failed, Color FF2020 then 3080FF
+  8071 fn0  FF FF
+  8071 fn0  00 FF
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01 FF
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02 FF
+  8071 fn0  02
+  8071 fn0  02 01
+  8071 fn0  02 02
+  8071 fn0  02 03
+  8071 fn0  03 FF
+  8071 fn0  03
+  8071 fn0  03 01
+  8071 fn0  03 02
+  8071 fn0  03 03
+  8370 fn2
+  8370 fn2  00 01
+  8370 fn2  00 02
+  8071 fn1  00 01 FF 20 20 00 00 00 00 00 00 00 01
+  8071 fn1  01 01 FF 20 20 00 00 00 00 00 00 00 01
+  8071 fn1  02 01 FF 20 20 00 00 00 00 00 00 00 01
+  8071 fn1  03 01 FF 20 20 00 00 00 00 00 00 00 01
+  8071 fn1  00 01 30 80 FF 00 00 00 00 00 00 00 01
+  8071 fn1  01 01 30 80 FF 00 00 00 00 00 00 00 01
+  8071 fn1  02 01 30 80 FF 00 00 00 00 00 00 00 01
+  8071 fn1  03 01 30 80 FF 00 00 00 00 00 00 00 01
+  = status "Light set by G-Lite, not saved to the microphone" [Report] G-Lite preset=– [New…] […] Mute=off Gain=40 Smart Audio Lock=off Effect=Static <Color 3080FF> Speed=79 (off) [Revert (off)] Sensitivity=50 (off)

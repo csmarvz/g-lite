@@ -86,6 +86,7 @@ class OtherDevicePage : DevicePage
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing) debounce.Dispose();
         if (disposing && backlightPicture != null) backlightPicture.Dispose();
         base.Dispose(disposing);
     }
@@ -139,10 +140,9 @@ class OtherDevicePage : DevicePage
         // Keys a stopped Logi Options+ left diverted are given back at the first read, which a screen not shown also makes
         // (SendsAgain), so the preset it sends again isn't skipped.
         releasePending = found.Has(0x1B04);
-        if (remembered.ToText() != "") Load();
     }
 
-    protected override bool SendsAgain { get { return base.SendsAgain || releasePending; } }
+    protected override bool SendsAgain { get { return base.SendsAgain || releasePending || remembered.ToText() != ""; } }
 
     // Logi Options+ installed but not running: keys it diverted are dead until the device reconnects. Off in the demo; the traces
     // replace it.

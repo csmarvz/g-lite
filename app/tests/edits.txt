@@ -1775,6 +1775,198 @@ the factory profile restored, Left side, back to Middle click while it's read
   8100 fnB
   8070 fn0
   = status "Restored the factory profile" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Left side, front=Forward Left side, back=Back DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+pick Left side, front Back
+  = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Left side, front=Back Left side, back=Back DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert] [Save to P1]
+the factory profile restored, Left side, back changed during both reads
+  8100 fn2
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5  01 01
+  8100 fn5  01 01 00 10
+  8100 fn5  01 01 00 20
+  8100 fn5  01 01 00 30
+  8100 fn5  01 01 00 40
+  8100 fn5  01 01 00 50
+  8100 fn5  01 01 00 60
+  8100 fn5  01 01 00 70
+  8100 fn5  01 01 00 80
+  8100 fn5  01 01 00 90
+  8100 fn5  01 01 00 A0
+  8100 fn5  01 01 00 B0
+  8100 fn5  01 01 00 C0
+  8100 fn5  01 01 00 D0
+  8100 fn5  01 01 00 E0
+  8100 fn5  01 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  01 01 00 90 01 20 03 40 06 80 0C 00 19 FF FF FF
+  8100 fn7  FF 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  80 01 00 01 80 01 00 02 80 01 00 04 80 01 00 08
+  8100 fn7  80 01 00 10 90 05 00 00 80 01 00 08 80 01 00 10
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  44 00 65 00 66 00 61 00 75 00 6C 00 74
+  8100 fn7
+  8100 fn7
+  8100 fn7  03 00 00 00 00 00 1F 40 00 00 00 03
+  8100 fn7  00 1F 40 00 00 00 FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF 03 69
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8100 fn1  02
+  8100 fn1  01
+  8100 fnC  01
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Restored the factory profile" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Left side, front=Forward Left side, back=Back DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
 pick Left side, back Macros > Macro 2
   menu: A | Macro 2
   = status "Buttons change when saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings G-Shift layer=off Left button=Left click Right button=Right click Wheel click=Middle click Left side, front=Forward Left side, back=Macro: Macro 2 DPI, underneath=DPI cycle Right side, front=Forward Right side, back=Back Onboard profile=P1 [Revert] [Save to P1]
@@ -2899,56 +3091,6 @@ open
   8100 fn5  00 04
   8040 fn1
   8071 fn0  FF FF
-  8071 fn0
-  8071 fn0  00 01
-  8071 fn0  00 02
-  8071 fn0  00 03
-  8071 fn0  00 04
-  8071 fn0  01
-  8071 fn0  01 01
-  8071 fn0  01 02
-  8071 fn0  01 03
-  8071 fn0  01 04
-  8071 fn0  01 05
-  8071 fn0  01 06
-  8071 fn0  01 07
-  8071 fn0  02
-  8100 fn2
-  8100 fn4
-  8100 fn5
-  8100 fn2
-  8100 fn0
-  8100 fn4
-  8100 fn5  00 01
-  8100 fn5  00 01 00 10
-  8100 fn5  00 01 00 20
-  8100 fn5  00 01 00 30
-  8100 fn5  00 01 00 40
-  8100 fn5  00 01 00 50
-  8100 fn5  00 01 00 60
-  8100 fn5  00 01 00 70
-  8100 fn5  00 01 00 80
-  8100 fn5  00 01 00 90
-  8100 fn5  00 01 00 A0
-  8100 fn5  00 01 00 B0
-  8100 fn5  00 01 00 C0
-  8100 fn5  00 01 00 D0
-  8100 fn5  00 01 00 E0
-  8100 fn5  00 01 00 EF
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8040 fn1
-  8071 fn0  FF FF
   = status "Matches the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=80 Speed=53 Intensity=100 (off) Pause when screen off or locked=on (off) Onboard profile=M1 [Revert (off)] [Save to M1 (off)] Pause on low battery=off (off) Dim after=1 min Dim to=50% Turn off after=5 min
 pick Effect Static
   8040 fn1
@@ -3208,50 +3350,6 @@ press Save to M1, M2 picked before it's done: Save stays off
 G815
 open
   4540 fn0
-  8071 fn0
-  8071 fn0  00 01
-  8071 fn0  00 02
-  8071 fn0  00 03
-  8071 fn0  00 04
-  8071 fn0  01
-  8071 fn0  01 01
-  8071 fn0  01 02
-  8071 fn0  01 03
-  8071 fn0  01 04
-  8071 fn0  01 05
-  8071 fn0  01 06
-  8071 fn0  01 07
-  8071 fn0  02
-  8100 fn2
-  8100 fn4
-  8100 fn5
-  8100 fn2
-  8100 fn0
-  8100 fn4
-  8100 fn5  00 01
-  8100 fn5  00 01 00 10
-  8100 fn5  00 01 00 20
-  8100 fn5  00 01 00 30
-  8100 fn5  00 01 00 40
-  8100 fn5  00 01 00 50
-  8100 fn5  00 01 00 60
-  8100 fn5  00 01 00 70
-  8100 fn5  00 01 00 80
-  8100 fn5  00 01 00 90
-  8100 fn5  00 01 00 A0
-  8100 fn5  00 01 00 B0
-  8100 fn5  00 01 00 C0
-  8100 fn5  00 01 00 D0
-  8100 fn5  00 01 00 E0
-  8100 fn5  00 01 00 EF
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn5  00 04
-  8100 fn0
-  8040 fn1
-  8071 fn0  FF FF
   8071 fn0
   8071 fn0  00 01
   8071 fn0  00 02
@@ -3743,6 +3841,141 @@ press Save to M1
   8100 fn1  02
   8100 fn1  01
   = status "Saved to the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G4 G-Shift layer=off G4=Disabled Onboard profile=M1 [Revert (off)] [Save to M1 (off)]
+pick G4 Back
+  = status "G keys not saved to M1" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G4 G-Shift layer=off G4=Back Onboard profile=M1 [Revert] [Save to M1]
+press Save to M1, M2 picked before it's done: Save stays off
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5  00 05
+  8100 fn5  00 05 00 10
+  8100 fn5  00 05 00 20
+  8100 fn5  00 05 00 30
+  8100 fn5  00 05 00 40
+  8100 fn5  00 05 00 50
+  8100 fn5  00 05 00 60
+  8100 fn5  00 05 00 70
+  8100 fn5  00 05 00 80
+  8100 fn5  00 05 00 90
+  8100 fn5  00 05 00 A0
+  8100 fn5  00 05 00 B0
+  8100 fn5  00 05 00 C0
+  8100 fn5  00 05 00 D0
+  8100 fn5  00 05 00 E0
+  8100 fn5  00 05 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  01
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 01 00 08
+  8100 fn7  00 05 00 00 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80 02 00 45
+  8100 fn7  90 0D FF 01 90 0D FF 02 90 0D FF 03 FF FF FF FF
+  8100 fn7  00 04 00 00 00 04 00 02 00 04 00 04 00 04 00 06
+  8100 fn7  00 04 00 08 00 04 00 0A 00 04 00 0C 00 04 00 0E
+  8100 fn7  00 04 00 10 00 04 00 12 00 04 00 14 00 04 00 16
+  8100 fn7  90 0D FF 01 90 0D FF 02 90 0D FF 03 FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 6D 95
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8071 fn5  01
+  8100 fn1  02
+  8100 fn1  01
+  8071 fn5  01
+  8100 fn3  00 02
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  01 04
+  8071 fn0  01 05
+  8071 fn0  01 06
+  8071 fn0  01 07
+  8071 fn0  02
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn5  00 04
+  8100 fn0
+  8040 fn1
+  8071 fn0  FF FF
+  = status "Matches the keyboard" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Bindings Key bindings=G4 G-Shift layer=off G4=F4 Onboard profile=M2 [Revert (off)] [Save to M2 (off)]
 Litra
 open
   1990 fn2

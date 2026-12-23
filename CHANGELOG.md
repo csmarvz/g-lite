@@ -14,12 +14,22 @@
 - Mice and the G515: a change made while a save runs stays, not saved yet, and so does a mouse button bound while the mouse is read. It was lost, or shown as saved.
 - G815 and G915: a new macro is no longer written twice when another key is changed while it's saved.
 - Mice and keyboards: Save stays on after a save or a restore that failed.
+- Mice: changes made while a restored profile is read no longer bring the old settings back.
 - Litra lights: a change made while the light is read is no longer replaced on screen by the light's older values.
 - Litra Beam LX: changing only the back light's brightness or power no longer turns it white at the next start, nor does a preset saved after it.
 - Settings, presets and macros are no longer lost when the PC loses power, or G-Lite is stopped, while they're being saved.
 - Settings changed while devices are being scanned are no longer lost now and then.
 - G-Lite no longer starts with other settings when another program (an antivirus, a sync client) holds its settings file at that moment.
 - The demo (`--demo`) keeps its own settings and macros, apart from the real ones.
+- Memory no longer grows each time a wireless device sleeps and wakes, and G-Lite uses less CPU in the tray.
+- Started with Windows, the lighting, buttons, G keys and Game mode keys G-Lite keeps for Litra lights, the G560, G512, G515 and similar, MX devices and the G510 are set again without opening their screen first.
+- Device events (battery, profile, DPI) work again after a device is unplugged and plugged back in quickly, and a device plugged in during a scan is found.
+- Litra lights, Yeti Orb and Yeti GX, the G560, G512 and similar: a change made after one that failed is sent, instead of ignored until the screen is opened again.
+- Yeti GX: the last position of a dragged gain is kept.
+- A50 X and PRO X 2 LIGHTSPEED: Try again shows when the headset doesn't answer.
+- Devices go back to their onboard profile when Windows shuts down, as when G-Lite quits.
+- Starting G-Lite while it runs in the tray shows its window.
+- Updates are checked for once a day while G-Lite runs, not only when it starts.
 
 ## [0.1.24-beta] - 2026-12-22
 

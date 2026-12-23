@@ -498,7 +498,7 @@ class KeyboardPage : DevicePage
         screenTimer.Tick += (s, e) => Tick();
         snapTimer.Tick += (s, e) => Snap();
         watchTimer.Tick += (s, e) => Watch();
-        if (!Manual) watchTimer.Start();
+        if (!Manual && !live) watchTimer.Start();
         presenceChanged = () => { if (IsHandleCreated) BeginInvoke((Action)PresenceChanged); };
         Presence.Changed += presenceChanged;
         exiting = (s, e) => Exiting();
@@ -663,7 +663,6 @@ class KeyboardPage : DevicePage
         if (active == "1") { current.Effect = ScreenEffect; ScreenOn(); }
         else if (kept != null && LiveEffects.Is(kept.Effect)) { current = kept; liveSettings = true; ScreenOn(); }
         RefreshControls();
-        if (live) Load();
     }
 
     Lighting Target() { return part == 2 && bar != null ? bar : current; }
@@ -1123,16 +1122,19 @@ class KeyboardPage : DevicePage
         ShowLive();
     }
 
-    internal void Exiting()
+    internal void Exiting() { if (GiveBackLights()) Queue.Wait(2000); }
+
+    // Whether there was an effect G-Lite draws, or a light not saved, to give back.
+    bool GiveBackLights()
     {
         if (Screening)
         {
-            if (!claimed) return;
+            if (!claimed) return false;
             RunOnDevice(hidpp => { ReleaseLights(hidpp); claimed = false; });
         }
-        else if (live || !dirty) return;
+        else if (live || !dirty) return false;
         else Release();
-        Queue.Wait(2000);
+        return true;
     }
 
     protected override void Dispose(bool disposing)
@@ -1169,7 +1171,7 @@ class KeyboardPage : DevicePage
         get { return game != null && game.KeyCodes.Count > 0 || AnalogAgain != null; }
     }
 
-    protected override bool SendsAgain { get { return base.SendsAgain || analogKept != null; } }
+    protected override bool SendsAgain { get { return base.SendsAgain || live || analogKept != null; } }
 
     // What goes to the keyboard again when it lost it; null for nothing.
     AnalogSettings AnalogAgain
@@ -1559,8 +1561,12 @@ class KeyboardPage : DevicePage
         }
     }
 
-    // The RAPID keyboards are never sent a 0x8101 call (HostMode).
-    public override void ToOnboard() { if (!kind.NoHostMode) base.ToOnboard(); }
+    // Here too, as Exiting isn't called when Windows shuts down. The RAPID keyboards are never sent a 0x8101 call (HostMode).
+    public override void ToOnboard()
+    {
+        GiveBackLights();
+        if (!kind.NoHostMode) base.ToOnboard();
+    }
 
     public override void Hidden()
     {
@@ -2490,7 +2496,8 @@ class KeyboardPage : DevicePage
                 // Never turned on here: a profile picked meanwhile dropped the edits.
                 if (editsAtStart == edits) dirty = false;
             }
-            if (keys != null) storedKeyActions = keys;
+            // Not once another profile was picked: its keys are read next.
+            if (keys != null && running == keysSector) storedKeyActions = keys;
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);

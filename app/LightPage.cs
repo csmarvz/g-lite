@@ -116,7 +116,7 @@ class LightPage : DevicePage
     LightState current;
     volatile LightState sent;
     LightRange lumens = new LightRange { Min = 30, Max = 400, Step = 1 }, kelvins = new LightRange { Min = 2700, Max = 6500, Step = 100 };
-    bool loading, ready, colorsChosen, screening, framing, snapping, trying;
+    bool loading, reading, ready, colorsChosen, screening, framing, snapping, trying;
     List<byte[]> groups;
     readonly FlatButton tryButton;
     readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
@@ -295,8 +295,9 @@ class LightPage : DevicePage
 
         if (back && Settings.Get(Active) == "1") ScreenOn();
         RefreshControls();
-        if (back && (screening || Settings.Get(Remembered) != "")) Load();
     }
+
+    protected override bool SendsAgain { get { return base.SendsAgain || back && (screening || Settings.Get(Remembered) != ""); } }
 
     protected override void Dispose(bool disposing)
     {
@@ -378,9 +379,13 @@ class LightPage : DevicePage
         });
     }
 
+    // After a failed call (Lost) the light is read again at the next change, which is sent once it is.
+    void ReadIfLost() { if (!ready && !reading) Load(); }
+
     void Edit(Action<LightState> change, bool now)
     {
-        if (loading || !ready) return;
+        if (loading || current == null) return;
+        ReadIfLost();
         EndTrying();
         change(current);
         sequence++;
@@ -411,6 +416,7 @@ class LightPage : DevicePage
     protected override void ApplyPreset(string text)
     {
         if (current == null) return;
+        ReadIfLost();
         var pieces = text.Split('|');
         var next = current.Clone();
         foreach (var part in pieces[0].Split(';'))
@@ -705,6 +711,7 @@ class LightPage : DevicePage
     public override void Load()
     {
         debounce.Stop();
+        reading = true;
         ShowStatus("Reading the light…");
         LightState read = null;
         LightRange readLumens = null, readKelvins = null;
@@ -746,6 +753,7 @@ class LightPage : DevicePage
             }
         }, () =>
         {
+            reading = false;
             if (hasColors) colorsChosen = true;
             lumens = readLumens;
             kelvins = readKelvins;
@@ -761,6 +769,6 @@ class LightPage : DevicePage
             framed = null;
             RefreshControls();
             Loaded();
-        });
+        }, message => { reading = false; ShowStatus(message, true); });
     }
 }

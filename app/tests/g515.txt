@@ -335,8 +335,10 @@ pick Effect Cycle
   8071 fn8  01 01
   8071 fn1  00 03 00 FF 00 00 00 00 13 88 64 00 01
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
-quit
+Windows shuts down
   8040 fn2  00 64
+  8071 fn5  01
+  8101 fn6  03
   8071 fn5  01
   8101 fn6  03
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min

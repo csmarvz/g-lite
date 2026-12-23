@@ -8,11 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-class MousePicture : DrawnControl
+class MousePicture : MovingPicture
 {
     const float TextGap = 70, TextWidth = 220;
     readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly Timer timer = new Timer { Interval = 33 };
     MouseLight light;
     int dpi;
     string stage = "", rate = "";
@@ -25,10 +24,6 @@ class MousePicture : DrawnControl
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
         AccessibleName = "Mouse";
-        timer.Tick += (s, e) => { if (Visible) Invalidate(); };
-        // Not while Device pictures is off, which leaves the picture 0 high and still Visible.
-        VisibleChanged += (s, e) => timer.Enabled = Visible && Height > 0;
-        SizeChanged += (s, e) => timer.Enabled = Visible && Height > 0;
     }
 
     public void Display(MouseLight newLight, int newDpi, string newStage, string newRate)
@@ -1819,6 +1814,7 @@ class MousePage : DevicePage
     {
         if (disposing)
         {
+            debounce.Dispose();
             watch.Dispose();
             follow.Dispose();
             StopEditClicks();
@@ -2028,7 +2024,7 @@ class MousePage : DevicePage
             // A first save's new profile is the one shown.
             bool sameProfile = state == null || state.Fresh || state.Sector == read.Sector;
             bool changed = startedAt != sequence || buttonEditsAtStart != buttonEdits;
-            if (!keepEdits && changed && (!sameProfile || afterRestore)) { Load(); return; }
+            if (!keepEdits && changed && (!sameProfile || afterRestore)) { restored = afterRestore; Load(); return; }
             var previous = state;
             state = read;
             if (read.SavesMacros && read.Buttons != null) macroList.AddFound(read.Macros, Bindings.Reached(read.AllButtons, read.ButtonCount));

@@ -28,6 +28,9 @@ static class Ui
         return control;
     }
 
+    // Lets go of the controls of a screen just closed, which would stay in memory with all they hold.
+    public static void Forget() { styles.RemoveAll(entry => entry.Key.IsDisposed); fonts.RemoveAll(entry => entry.Item1.IsDisposed); }
+
     public static void Restyle() { styles.RemoveAll(s => s.Key.IsDisposed); foreach (var s in styles) s.Value(); }
 
     public static void Refont()

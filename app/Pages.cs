@@ -434,7 +434,7 @@ abstract class DevicePage : Control, IPage
     protected virtual void Opened(Hidpp hidpp) { }
     protected virtual bool ReopensWhenFound { get { return false; } }
 
-    public void SetFound(FoundDevice device)
+    public virtual void SetFound(FoundDevice device)
     {
         found = session.Found = presets.Found = device;
         ShowSub();
@@ -571,8 +571,8 @@ abstract class DevicePage : Control, IPage
 
     protected void LogUserAction(string what) { Log.Add(DeviceLabel, "you", what); }
 
-    // Whether the screen has something to send to its device after a scan: its preset, by default.
-    protected virtual bool SendsAgain { get { return presets.Picked != ""; } }
+    // Whether the screen has something to send to its device after a scan: its preset, or what Opened sends, by default.
+    protected virtual bool SendsAgain { get { return presets.Picked != "" || ReopensWhenFound; } }
 
     // A screen that didn't read its device when made, and isn't shown, reads it now, so what it keeps is sent again without opening it.
     public void LoadToSendAgain()

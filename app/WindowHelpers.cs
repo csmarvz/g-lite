@@ -19,6 +19,9 @@ static class WindowHelpers
     [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr process);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
 
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
+    public static void LetOthersActivate() { AllowSetForegroundWindow(-1); }
+
     struct LastInput { public int Size, Time; }
     [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
 
