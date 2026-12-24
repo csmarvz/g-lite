@@ -62,23 +62,29 @@ static class Settings
         if (!loaded) return;
         var lines = settings.Select(pair => pair.Key + "=" + pair.Value).ToArray();
         if (WriteLines(Location, lines)) lastLines = lines;
+        // Not on this thread, which holds the lock: Log reads a setting when it's first used.
+        else System.Threading.Tasks.Task.Run(() => Log.Add("", "error", "settings.txt couldn't be written"));
     }
 
     // To a new file that then takes the old one's place: G-Lite stopped halfway, or a power cut, leaves the old one whole. False when
-    // it couldn't be written.
+    // it couldn't be written. In a folder that takes no new files, or doesn't let go of the old one, the file itself is written.
     public static bool WriteLines(string file, string[] lines)
     {
         return Retry(() =>
         {
-            using (var stream = new FileStream(file + ".new", FileMode.Create))
-            using (var writer = new StreamWriter(stream))
+            try
             {
-                foreach (var line in lines) writer.WriteLine(line);
-                writer.Flush();
-                stream.Flush(true);
+                using (var stream = new FileStream(file + ".new", FileMode.Create))
+                using (var writer = new StreamWriter(stream))
+                {
+                    foreach (var line in lines) writer.WriteLine(line);
+                    writer.Flush();
+                    stream.Flush(true);
+                }
+                if (File.Exists(file)) File.Replace(file + ".new", file, null, true);
+                else File.Move(file + ".new", file);
             }
-            if (File.Exists(file)) File.Replace(file + ".new", file, null, true);
-            else File.Move(file + ".new", file);
+            catch (UnauthorizedAccessException) { File.WriteAllLines(file, lines); }
             return true;
         }, false);
     }

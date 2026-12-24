@@ -2262,7 +2262,7 @@ class KeyboardPage : DevicePage
             : new Dictionary<int, bool>();
         var powerSet = new Dictionary<int, bool>();
         string powerFailed = null;
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             if (factory)
             {
@@ -2668,7 +2668,7 @@ class KeyboardPage : DevicePage
         saveButton.Enabled = false;
         ShowStatus("Restoring " + what + "…");
         LogUserAction("Restore " + what);
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             LeaveHostModeToSave(hidpp);
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength, backup);
@@ -2737,7 +2737,7 @@ class KeyboardPage : DevicePage
         saveButton.Enabled = false;
         ShowStatus("Restoring " + what + "…");
         LogUserAction("Restore " + what);
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             int now;
             var current = G915Lighting.ReadProfile(hidpp, out now);

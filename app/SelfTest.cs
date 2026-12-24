@@ -1296,6 +1296,13 @@ static class SelfTest
         using (System.IO.File.Create(Settings.Location + ".new"))
             Settings.Set("skip-version", "0.0.4-alpha");
         Check(Settings.Get("skip-version") == "0.0.3-alpha", "settings go to a new file first: a write that fails leaves the old one whole");
+        // A folder by that name refuses the new file as one that takes no new files does.
+        System.IO.File.Delete(Settings.Location + ".new");
+        System.IO.Directory.CreateDirectory(Settings.Location + ".new");
+        Settings.Set("skip-version", "0.0.5-alpha");
+        System.IO.Directory.Delete(Settings.Location + ".new");
+        Check(Settings.Get("skip-version") == "0.0.5-alpha", "settings are written to the file itself where a new one can't be made");
+        Settings.Set("skip-version", "0.0.3-alpha");
         var writers = new[] { "one.", "two." }.Select(prefix => System.Threading.Tasks.Task.Run(() =>
         {
             for (int i = 0; i < 20; i++) Settings.Set(prefix + i, "1");

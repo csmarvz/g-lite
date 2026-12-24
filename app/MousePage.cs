@@ -130,8 +130,6 @@ class MousePage : DevicePage
     bool saving;
     int savedSequence, savedButtonEdits;
     MouseSettings savedSettings;
-    // The next read is a restore's.
-    bool restored;
     readonly Timer debounce = new Timer { Interval = 120 }, watch = new Timer { Interval = 5000 },
         ledRelease = new Timer { Interval = 1000 }, follow = new Timer { Interval = 1000 };
     readonly Toggle invert, startupToggle, demoToggle, shutdownToggle, rampDownToggle;
@@ -1283,7 +1281,7 @@ class MousePage : DevicePage
         ShowStatus("Restoring " + what + "…");
         LogUserAction("Restore " + what);
         bool taken = false;
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
@@ -1298,7 +1296,6 @@ class MousePage : DevicePage
         {
             lightSet = false;
             Note = taken ? NotWritten : "Restored " + what;
-            restored = !taken;
             Load();
         }, ShowFailed);
     }
@@ -1975,8 +1972,7 @@ class MousePage : DevicePage
 
     public override void Load()
     {
-        bool afterSave = saving, afterRestore = restored;
-        restored = false;
+        bool afterSave = saving;
         int startedAt = afterSave ? savedSequence : sequence, buttonEditsAtStart = afterSave ? savedButtonEdits : buttonEdits;
         if (startedAt == sequence) debounce.Stop();
         ShowStatus("Reading the mouse…");
@@ -2019,12 +2015,11 @@ class MousePage : DevicePage
             saving = false;
             // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
             bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
-            // Changed while another profile, or a restored one, was read: that change was for the one shown, so it's dropped (Send
-            // too), and read again.
+            // Changed while another profile was read: that change was for the one shown, so it's dropped (Send too), and read again.
             // A first save's new profile is the one shown.
             bool sameProfile = state == null || state.Fresh || state.Sector == read.Sector;
             bool changed = startedAt != sequence || buttonEditsAtStart != buttonEdits;
-            if (!keepEdits && changed && (!sameProfile || afterRestore)) { restored = afterRestore; Load(); return; }
+            if (!keepEdits && changed && !sameProfile) { Load(); return; }
             var previous = state;
             state = read;
             if (read.SavesMacros && read.Buttons != null) macroList.AddFound(read.Macros, Bindings.Reached(read.AllButtons, read.ButtonCount));

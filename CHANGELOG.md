@@ -1,39 +1,38 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.25-beta] - 2026-12-24
 
 ### Added
 
-- Settings: **Start minimized in tray**, off by default: G-Lite stays in the tray when you start it yourself, as it does when Windows starts it.
+- Settings: **Start minimized in tray**, off by default, for when you start G-Lite yourself.
 
 ### Fixed
 
-- Mice: a change made while another onboard profile was being read could save the first profile's settings into the second.
-- Mice: a light not saved yet no longer follows to another profile picked with the mouse's own button.
-- Mice with two lighting zones (such as the G502 HERO, G502 Proteus Spectrum, G502 LIGHTSPEED, the original G903 and the G Pro Wireless): a save that doesn't change the lighting keeps each zone's own.
-- Mice: a preset with a report rate the mouse doesn't offer on this connection leaves the rate as it is.
-- G9, G9x, G500, G500s, G700 and G700s: a report rate picked, or set by a preset, is saved, and picking one keeps the other changes not saved yet. A DPI stage's separate vertical DPI is kept while the stage doesn't change.
-- PRO X SUPERLIGHT 2 and other mice with profile formats 6 to 8: a stage's separate vertical DPI can't go past the mouse's highest.
-- G515, G815, G915 and similar: with an effect G-Lite can't read, changing the brightness no longer lets Save replace it. Picking another effect keeps the keyboard's idle times.
-- Mice and the G515: a change made while a save runs stays, not saved yet, and so does a mouse button bound while the mouse is read. It was lost, or shown as saved.
-- G815 and G915: a new macro is no longer written twice when another key is changed while it's saved.
-- Mice and keyboards: Save stays on after a save or a restore that failed.
-- Mice: changes made while a restored profile is read no longer bring the old settings back.
-- Litra lights: a change made while the light is read is no longer replaced on screen by the light's older values.
-- Litra Beam LX: changing only the back light's brightness or power no longer turns it white at the next start, nor does a preset saved after it.
-- Settings, presets and macros are no longer lost when the PC loses power, or G-Lite is stopped, while they're being saved.
-- Settings changed while devices are being scanned are no longer lost now and then.
-- G-Lite no longer starts with other settings when another program (an antivirus, a sync client) holds its settings file at that moment.
-- The demo (`--demo`) keeps its own settings and macros, apart from the real ones.
-- Memory no longer grows each time a wireless device sleeps and wakes, and G-Lite uses less CPU in the tray.
-- Started with Windows, the lighting, buttons, G keys and Game mode keys G-Lite keeps for Litra lights, the G560, G512, G515 and similar, MX devices and the G510 are set again without opening their screen first.
-- Device events (battery, profile, DPI) work again after a device is unplugged and plugged back in quickly, and a device plugged in during a scan is found.
-- Litra lights, Yeti Orb and Yeti GX, the G560, G512 and similar: a change made after one that failed is sent, instead of ignored until the screen is opened again.
-- Yeti GX: the last position of a dragged gain is kept.
+Mice and keyboards
+
+- Changes made while a save runs, a profile is read or a backup is restored are no longer lost, shown as saved, or saved over the wrong settings. The device's screen is off during a restore (found by @jibeetz, #50).
+- Save stays on after a save or a restore that failed.
+- Mice: a light not saved yet no longer follows to another profile. With two lighting zones (such as the G502 HERO and G Pro Wireless), a save that doesn't change the lighting keeps each zone's own.
+- Mice: a preset's report rate is left out when the mouse doesn't offer it. On the G9, G9x, G500, G500s, G700 and G700s, a picked rate is saved and keeps your other changes.
+- Mice: a DPI stage's separate vertical DPI is kept on the G9 to G700s, and stays within the mouse's highest on the PRO X SUPERLIGHT 2 and similar.
+- G515, G815, G915 and similar: an effect G-Lite can't read is no longer replaced after a brightness change, and picking another keeps the idle times.
+- G815 and G915: a new macro is no longer written twice.
+
+Other devices
+
+- Litra lights: changes made while the light is read stay on screen. Litra Beam LX: changing only the back light's brightness or power no longer turns it white at the next start.
+- Litra lights, Yeti Orb, Yeti GX, G560, G512 and similar: changes work again after one that failed. Yeti GX: the last position of a dragged gain is kept.
 - A50 X and PRO X 2 LIGHTSPEED: Try again shows when the headset doesn't answer.
-- Devices go back to their onboard profile when Windows shuts down, as when G-Lite quits.
+
+G-Lite
+
+- Settings, presets and macros are no longer lost after a power cut, while devices are scanned, or when another program holds the settings file.
+- Started with Windows, the lighting, bindings and Game mode keys G-Lite keeps for a device are set without opening its screen first.
+- Devices plugged back in quickly, or during a scan, are found and work. They go back to their onboard profile when Windows shuts down.
+- Memory no longer grows each time a wireless device sleeps and wakes, and the tray uses less CPU.
+- Updates are checked for once a day, not only at start, and can't install twice at once.
 - Starting G-Lite while it runs in the tray shows its window.
-- Updates are checked for once a day while G-Lite runs, not only when it starts.
+- The demo (`--demo`) keeps its own settings and macros.
 
 ## [0.1.24-beta] - 2026-12-22
 

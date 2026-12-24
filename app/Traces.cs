@@ -278,6 +278,14 @@ class Script : IDisposable
         });
     }
 
+    // Inside a step, right after a restore: the whole screen is off until the device is read back.
+    public void OffUntilRead()
+    {
+        if (Page.Enabled) throw new InvalidOperationException("the screen is on during a restore");
+        Until(() => Page.Enabled, "the screen stayed off after a restore");
+        if (!((IPage)Page).Queue.IsCompleted) throw new InvalidOperationException("the screen came on before the device was read");
+    }
+
     static int Index(List<string> items, string item, string name)
     {
         int i = items.IndexOf(item);
@@ -1204,7 +1212,7 @@ static class Traces
     }
 
     // Changes made while a save or a read runs stay, not saved, and a save or a restore the device refuses leaves Save on. A
-    // profile picked or restored meanwhile drops them.
+    // profile picked meanwhile drops them, and during a restore nothing can be changed.
     static string Edits()
     {
         var mouse = new FoundDevice
@@ -1251,26 +1259,7 @@ static class Traces
                 restore();
             });
             script.Pick("Left side, front", "Back");
-            script.Do("the factory profile restored, Left side, back to Middle click while it's read", () =>
-            {
-                restore();
-                script.Until("Reading the mouse…");
-                script.Pick("Left side, back", "Middle click");
-            });
-            script.Pick("Left side, front", "Back");
-            script.Do("the factory profile restored, Left side, back changed during both reads", () =>
-            {
-                int reads = 0;
-                Action<string, bool> count = (status, warn) =>
-                {
-                    if (status == "Reading the mouse…" && ++reads < 3)
-                        page.BeginInvoke((Action)(() => script.Pick("Left side, back", reads == 1 ? "Middle click" : "Forward")));
-                };
-                page.StatusShown += count;
-                restore();
-                script.Until(() => reads == 3, "the mouse wasn't read again after each change");
-                page.StatusShown -= count;
-            });
+            script.Do("the factory profile restored, the screen off until it's read", () => { restore(); script.OffUntilRead(); });
             script.PickInMenu("Left side, back", "Macros", "Macro 2");
             script.Do("press Save to P1, the mouse's profile event before it's done", () =>
             {
@@ -1329,6 +1318,7 @@ static class Traces
             script.Pick("Effect", "Static");
             script.Do("press Save to keyboard, Effect Cycle before it's done", () => { script.Press("Save to keyboard"); script.Pick("Effect", "Cycle"); });
             script.Do("press Save to keyboard, Revert before it's done", () => { script.Press("Save to keyboard"); script.Press("Revert changes"); });
+            script.Do("the factory reset, the screen off until its lighting and key bindings are read", () => { script.Menu("Backups", "Factory reset"); script.OffUntilRead(); });
             text += "G515\n" + script.Text;
         }
         var g915 = new FoundDevice
@@ -1345,6 +1335,8 @@ static class Traces
             script.Press("Save to M1");
             script.Menu("Backups", "Restore the factory profile");
             keyboard.RefuseWrites = false;
+            script.Do("the factory profile restored, the screen off until it's read", () => { script.Menu("Backups", "Restore the factory profile"); script.OffUntilRead(); });
+            script.Pick("Effect", "Static");
             script.Do("press Save to M1, Effect Cycle before it's done", () => { script.Press("Save to M1"); script.Pick("Effect", "Cycle"); });
             script.Do("press Save to M1, M2 picked before it's done: Save stays off", () =>
             {

@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.24")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.24")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.1.24-beta")]
+[assembly: System.Reflection.AssemblyVersion("0.1.25")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.25")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1.25-beta")]
 [assembly: System.Reflection.AssemblyTitle("G-Lite")]
 [assembly: System.Reflection.AssemblyProduct("G-Lite")]
 [assembly: System.Reflection.AssemblyCompany("g-lite.org")]
@@ -891,8 +891,10 @@ class MainWindow : Form
         Application.Exit();
     }
 
+    // The daily check can find a version while one downloads.
     void Install(string version)
     {
+        if (updatePage.Busy) return;
         available = version;
         Log.Add("", "update", "Downloading " + version + (demo ? " (demo, nothing is downloaded)" : ""));
         ShowRow("Downloading…", "download", null);
