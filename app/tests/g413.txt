@@ -55,14 +55,6 @@ open
   8070 fn4  00 01
   4540 fn0
   8070 fn3
-  8070 fn0
-  8070 fn1  00 FF
-  8070 fn2  00 00 FF
-  8070 fn2  00 01 FF
-  8070 fn2  00 02 FF
-  8070 fn0
-  8070 fn4  00 01
-  8070 fn3
   = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Settings Effect=Off Brightness=50 (off) Speed=0 (off) Startup effect=on [Revert (off)]
 check the Game mode list is sent again
   = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Settings Effect=Off Brightness=50 (off) Speed=0 (off) Startup effect=on [Revert (off)]

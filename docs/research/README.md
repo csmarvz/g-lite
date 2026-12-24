@@ -1,6 +1,6 @@
 # Logitech G device research
 
-Research date: **2026-11-08**. This directory is a reference-backed expansion map for G-Lite, not a supported-device list. No application code was changed, no device commands were sent, and no firmware or user profiles were modified.
+Research date: **2026-11-08**. This directory is a reference-backed expansion map for G-Lite, not a supported-device list. Later notes were added beside it.
 
 ## Start here
 
@@ -46,6 +46,8 @@ Unless a different VID is shown, Logitech IDs use **046D**. Keep **USB PID**, **
 Record feature **ID and version**, transport, firmware, profile format, sector size, and capabilities independently. Feature indexes are discovered at runtime and are not stable IDs. A model may have several hardware revisions and region names.
 
 ## Most useful findings
+
+As of 2026-11-08. G-Lite has since been built on items 1, 3, 4 and 5; what it supports today is in the project's [README](../../README.md).
 
 1. There is a large HID++ mouse expansion path, but G-Lite's `2201`-only predicate excludes newer `2202` mice. Newer `8061` rates and profile formats also require separate handling.
 2. Recorded G502 X and G502 X PLUS devices still have `8060`; do not assign `8061` from the X name or price tier.

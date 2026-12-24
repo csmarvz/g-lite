@@ -184,6 +184,6 @@ abstract class CenturionPage<TSettings, TState> : DevicePage
             }
             RefreshControls();
             Loaded();
-        });
+        }, message => ShowStatus(message, true, Load, "Try again"));
     }
 }

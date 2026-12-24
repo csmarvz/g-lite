@@ -166,6 +166,11 @@ class Hidpp : IDisposable
         }
     }
 
+    internal static void CheckRead(Task read)
+    {
+        if (read.IsFaulted || read.IsCanceled) throw new IOException("The device stopped answering. Was it unplugged?");
+    }
+
     byte[] ReadBoth(DateTime deadline)
     {
         if (pending == null) pending = longStream.ReadAsync(longBuffer, 0, 20);
@@ -176,7 +181,7 @@ class Hidpp : IDisposable
         if (which < 0) return null;
         var done = which == 0 ? pending : shortPending;
         if (which == 0) pending = null; else shortPending = null;
-        if (done.IsFaulted || done.IsCanceled) throw new IOException("The device stopped answering. Was it unplugged?");
+        CheckRead(done);
         if (which == 0) return (byte[])longBuffer.Clone();
         var reply = new byte[20];
         Array.Copy(shortBuffer, reply, 7);
@@ -269,8 +274,10 @@ class Hidpp : IDisposable
     {
         if (pending == null) pending = longStream.ReadAsync(longBuffer, 0, 20);
         var milliseconds = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
-        if (milliseconds <= 0 || !pending.Wait(milliseconds)) return null;
+        if (milliseconds <= 0 || Task.WaitAny(new Task[] { pending }, milliseconds) < 0) return null;
+        var done = pending;
         pending = null;
+        CheckRead(done);
         return (byte[])longBuffer.Clone();
     }
 

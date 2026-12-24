@@ -61,7 +61,7 @@ class MicPage : DevicePage
     MicLight light = new MicLight();
     // The light G-Lite set or kept: until then the microphone shows its own and no effect is picked.
     bool lightChosen, ready, loading, framing, defaultMicrophone, reading;
-    int sequence, voiceSent = -1;
+    int sequence, gainEdits, voiceSent = -1;
     byte micFeature;
     List<int> effectIds = new List<int>();
     readonly bool hasLight, hasSettings;
@@ -121,6 +121,7 @@ class MicPage : DevicePage
         {
             if (loading || settings == null) return;
             settings.Gain = gain.Value;
+            gainEdits++;
             gainValue.Text = gain.Value + "%";
             if (!gainDebounce.Enabled) gainDebounce.Start();
         };
@@ -190,12 +191,12 @@ class MicPage : DevicePage
 
     public override void Restyle() { RefreshControls(); }
 
-    protected override string Current() { return ready && lightChosen ? light.ToText() : ""; }
+    protected override string Current() { return lightChosen ? light.ToText() : ""; }
 
     protected override void ApplyPreset(string text)
     {
         var next = MicLight.FromText(text);
-        if (next == null || !ready) return;
+        if (next == null || state == null) return;
         light = next;
         lightChosen = true;
         sequence++;
@@ -222,13 +223,29 @@ class MicPage : DevicePage
         RefreshControls();
     }
 
+    // After a failed call (Lost) the microphone is read again at the next change, which is sent once it is.
+    void ReadIfLost() { if (!ready && !reading) Load(); }
+
+    // What was read, but for a gain moved since, which isn't sent yet.
+    MicSettings KeepGain(MicSettings read, int gainEditsAtStart)
+    {
+        if (gainDebounce.Enabled || gainEditsAtStart != gainEdits) read.Gain = settings.Gain;
+        return read;
+    }
+
     void ChangeSettings(string what, Action<Hidpp> write)
     {
-        if (loading || !ready || settings == null) return;
+        if (loading || settings == null) return;
         LogUserAction(what);
+        ReadIfLost();
+        int gainEditsAtStart = gainEdits;
         MicSettings read = null;
         RunOnDevice(hidpp => { write(hidpp); read = MicProtocol.ReadSettings(hidpp); },
-            () => { settings = read; RefreshControls(); },
+            () =>
+            {
+                settings = KeepGain(read, gainEditsAtStart);
+                RefreshControls();
+            },
             message => { ShowError(message); RefreshControls(); });
     }
 
@@ -241,7 +258,7 @@ class MicPage : DevicePage
 
     void Edit(Action<MicLight> change, bool now)
     {
-        if (loading || !ready) return;
+        if (loading || state == null) return;
         change(light);
         lightChosen = true;
         sequence++;
@@ -256,9 +273,11 @@ class MicPage : DevicePage
     void Send()
     {
         var deviceState = state;
-        if (!ready || deviceState == null || !lightChosen) return;
+        if (deviceState == null || !lightChosen) return;
         var want = light.Clone();
         Settings.Set(Remembered, want.ToText());
+        // The read sends the light kept, or this one when it was already running.
+        if (!ready) { ReadIfLost(); return; }
         int startedAt = ++sequence;
         if (want.Voice) { shownColors = null; voiceSent = -1; ClearStatus(); return; }
         RunOnDevice(hidpp =>
@@ -366,7 +385,7 @@ class MicPage : DevicePage
         rows.ShowSection(savingBox, hasLight);
         FitBody(rows.Place(Scaled, true));
 
-        bool micReady = ready && settings != null;
+        bool micReady = settings != null;
         muteToggle.Enabled = gain.Enabled = lockToggle.Enabled = micReady;
         muteText.Enable(micReady);
         gainText.Enable(micReady);
@@ -380,7 +399,7 @@ class MicPage : DevicePage
         gainValue.Text = micReady ? settings.Gain + "%" : "";
         gain.Invalidate();
 
-        bool lit = ready && state != null && state.Clusters.Count > 0;
+        bool lit = state != null && state.Clusters.Count > 0;
         effects.Items.Clear();
         effects.Items.AddRange(effectIds.Select(MicProtocol.EffectName));
         effects.Index = lit && lightChosen ? effectIds.IndexOf(light.Effect) : -1;
@@ -433,9 +452,9 @@ class MicPage : DevicePage
     public override void Load()
     {
         debounce.Stop();
-        gainDebounce.Stop();
         ShowStatus("Reading the microphone…");
         reading = true;
+        int startedAt = sequence, gainEditsAtStart = gainEdits;
         MicState read = null;
         byte readFeature = 0;
         var remembered = MicLight.FromText(Settings.Get(Remembered));
@@ -455,14 +474,16 @@ class MicPage : DevicePage
             framing = false;
             state = read;
             micFeature = readFeature;
-            settings = read.Settings;
+            settings = KeepGain(read.Settings, gainEditsAtStart);
             effectIds = EffectsOf(read.Clusters);
-            if (remembered != null && effectIds.Contains(remembered.Effect)) { light = remembered; lightChosen = true; }
+            bool unsent = startedAt != sequence;
+            if (!unsent && remembered != null && effectIds.Contains(remembered.Effect)) { light = remembered; lightChosen = true; }
             shownColors = null;
             voiceSent = -1;
             ready = true;
             RefreshControls();
             SyncVoice();
+            if (unsent) Send();
             Loaded();
         }, message => { reading = false; ShowError(message); });
     }

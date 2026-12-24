@@ -17,11 +17,16 @@ static class Settings
         return Path.Combine(dir, "settings.txt");
     }
 
-    static bool Writable(string file)
+    public static bool Writable(string file)
     {
         try { using (new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite)) { } return true; }
+        // Held by another program for a moment (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION): still the one to use.
+        catch (IOException ex) { int error = ex.HResult & 0xFFFF; return error == 32 || error == 33; }
         catch { return false; }
     }
+
+    // The scan's thread changes settings too: a change is read and written by one thread at a time.
+    static readonly object gate = new object();
 
     // The lines read last, for when the file can't be read; loaded once a read worked. Until then nothing is written: a change on top
     // of the defaults alone would replace every preset in the file.
@@ -56,50 +61,87 @@ static class Settings
     {
         if (!loaded) return;
         var lines = settings.Select(pair => pair.Key + "=" + pair.Value).ToArray();
-        if (Retry(() => { File.WriteAllLines(Location, lines); return true; }, false)) lastLines = lines;
+        if (WriteLines(Location, lines)) lastLines = lines;
+        // Not on this thread, which holds the lock: Log reads a setting when it's first used.
+        else System.Threading.Tasks.Task.Run(() => Log.Add("", "error", "settings.txt couldn't be written"));
+    }
+
+    // To a new file that then takes the old one's place: G-Lite stopped halfway, or a power cut, leaves the old one whole. False when
+    // it couldn't be written. In a folder that takes no new files, or doesn't let go of the old one, the file itself is written.
+    public static bool WriteLines(string file, string[] lines)
+    {
+        return Retry(() =>
+        {
+            try
+            {
+                using (var stream = new FileStream(file + ".new", FileMode.Create))
+                using (var writer = new StreamWriter(stream))
+                {
+                    foreach (var line in lines) writer.WriteLine(line);
+                    writer.Flush();
+                    stream.Flush(true);
+                }
+                if (File.Exists(file)) File.Replace(file + ".new", file, null, true);
+                else File.Move(file + ".new", file);
+            }
+            catch (UnauthorizedAccessException) { File.WriteAllLines(file, lines); }
+            return true;
+        }, false);
     }
 
     public static void Init()
     {
-        if (!File.Exists(Location) || new FileInfo(Location).Length == 0) Write(Read());
+        lock (gate)
+            if (!File.Exists(Location) || new FileInfo(Location).Length == 0) Write(Read());
         try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\GLite", false); } catch { }
         Rename("set.", "profile.g515.");
     }
 
     public static void Rename(string from, string to)
     {
-        var settings = Read();
-        var old = settings.Keys.Where(key => key.StartsWith(from)).ToList();
-        if (old.Count == 0) return;
-        foreach (var key in old)
+        lock (gate)
         {
-            var newKey = to + key.Substring(from.Length);
-            if (!settings.ContainsKey(newKey)) settings[newKey] = settings[key];
-            settings.Remove(key);
+            var settings = Read();
+            var old = settings.Keys.Where(key => key.StartsWith(from)).ToList();
+            if (old.Count == 0) return;
+            foreach (var key in old)
+            {
+                var newKey = to + key.Substring(from.Length);
+                if (!settings.ContainsKey(newKey)) settings[newKey] = settings[key];
+                settings.Remove(key);
+            }
+            Write(settings);
         }
-        Write(settings);
     }
 
     public static string Get(string key)
     {
         string value;
-        return Read().TryGetValue(key, out value) ? value : "";
+        return All().TryGetValue(key, out value) ? value : "";
     }
 
-    public static IEnumerable<string> Keys() { return Read().Keys; }
+    public static IEnumerable<string> Keys() { return All().Keys; }
 
-    public static Dictionary<string, string> All() { return Read(); }
+    public static Dictionary<string, string> All() { lock (gate) return Read(); }
 
     public static void Remove(string key)
     {
-        var settings = Read();
-        if (settings.Remove(key)) Write(settings);
+        lock (gate)
+        {
+            var settings = Read();
+            if (settings.Remove(key)) Write(settings);
+        }
     }
 
     public static void Set(string key, string value)
     {
-        var settings = Read();
-        settings[key] = value;
-        Write(settings);
+        lock (gate)
+        {
+            var settings = Read();
+            string was;
+            if (settings.TryGetValue(key, out was) && was == value) return;
+            settings[key] = value;
+            Write(settings);
+        }
     }
 }

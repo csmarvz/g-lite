@@ -4,6 +4,23 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
+// Off with its whole screen (DevicePage.RunRestore), its text stays as it was, like the rows' titles: Windows draws it embossed.
+class TextLabel : Label
+{
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (Enabled) { base.OnPaint(e); return; }
+        // As Label draws it on: with GDI+ (Main leaves the compatible text rendering on), and its lines and columns from TextAlign.
+        int place = (int)Math.Round(Math.Log((int)TextAlign, 2));
+        using (var format = new StringFormat { Alignment = (StringAlignment)(place % 4), LineAlignment = (StringAlignment)(place / 4) })
+        using (var brush = new SolidBrush(ForeColor))
+        {
+            if (AutoEllipsis) { format.Trimming = StringTrimming.EllipsisCharacter; format.FormatFlags |= StringFormatFlags.LineLimit; }
+            e.Graphics.DrawString(Text, Font, brush, ClientRectangle, format);
+        }
+    }
+}
+
 static class Ui
 {
     public const string Regular = "Segoe UI", Semibold = "Segoe UI Semibold";
@@ -28,6 +45,9 @@ static class Ui
         return control;
     }
 
+    // Lets go of the controls of a screen just closed, which would stay in memory with all they hold.
+    public static void Forget() { styles.RemoveAll(entry => entry.Key.IsDisposed); fonts.RemoveAll(entry => entry.Item1.IsDisposed); }
+
     public static void Restyle() { styles.RemoveAll(s => s.Key.IsDisposed); foreach (var s in styles) s.Value(); }
 
     public static void Refont()
@@ -46,7 +66,7 @@ static class Ui
 
     public static Label Text(Control parent, string text, int x, int y, Func<Color> color, float points = 9.75f, string face = Regular)
     {
-        var label = new Label
+        var label = new TextLabel
         {
             Text = text, Location = new Point(x, y), AutoSize = true, BackColor = Color.Transparent, UseMnemonic = false
         };

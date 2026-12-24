@@ -333,9 +333,8 @@ class MacroList
         var all = Lines();
         if (all != lines) return;
         change(all);
-        try { File.WriteAllLines(Location, all.Select(pair => pair.Key + "=" + pair.Value).ToArray()); }
-        catch (IOException ex) { Log.Add("macros", "error", "macros.txt not written: " + ex.Message); }
-        catch (UnauthorizedAccessException ex) { Log.Add("macros", "error", "macros.txt not written: " + ex.Message); }
+        if (!Settings.WriteLines(Location, all.Select(pair => pair.Key + "=" + pair.Value).ToArray()))
+            Log.Add("macros", "error", "macros.txt not written");
     }
 
     public List<Entry> Entries()

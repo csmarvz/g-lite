@@ -173,6 +173,32 @@ class DrawnControl : Control
     protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
 }
 
+// A device picture that moves: drawn again every 33 ms while it shows.
+class MovingPicture : DrawnControl
+{
+    readonly Timer timer = new Timer { Interval = 33 };
+
+    public MovingPicture()
+    {
+        // The window hidden to the tray doesn't raise VisibleChanged here; shown again, it does.
+        timer.Tick += (s, e) => { if (!Visible) timer.Stop(); else if (Moves) Invalidate(); };
+        VisibleChanged += (s, e) => Run();
+        SizeChanged += (s, e) => Run();
+    }
+
+    protected virtual bool Moves { get { return true; } }
+
+    // Not while Device pictures is off, which leaves the picture 0 high and still Visible.
+    void Run() { timer.Enabled = Visible && Height > 0; }
+
+    // A timer left running would keep the picture and its screen in memory. Last: closing raises VisibleChanged, which starts it.
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing) timer.Dispose();
+    }
+}
+
 class RoundedBox : Control
 {
     public RoundedBox()

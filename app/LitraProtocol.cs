@@ -29,9 +29,10 @@ class LightState
 
     public string FrontText() { return (FrontOn ? 1 : 0) + "," + Lumen + "," + Kelvin; }
 
+    // Colours below 0 aren't known (the light doesn't say), and are left empty.
     public string BackText()
     {
-        return (BackOn ? 1 : 0) + "," + BackLevel + "," + string.Join("/", Colors.Select(color => color.ToString("X6")))
+        return (BackOn ? 1 : 0) + "," + BackLevel + "," + (Colors.Any(color => color < 0) ? "" : string.Join("/", Colors.Select(color => color.ToString("X6"))))
             + "," + Effect + "," + Period;
     }
 
@@ -55,13 +56,14 @@ class LightState
             && (!int.TryParse(parts[3], out effect) || !int.TryParse(parts[4], out period) || effect < 0 || effect >= Effects.Length))
             return false;
         var colors = parts[2].Split('/');
-        if (colors.Length != Zones) return false;
+        bool unknown = parts[2] == "";
+        if (colors.Length != Zones && !unknown) return false;
         var parsed = new int[Zones];
-        for (int i = 0; i < Zones; i++)
+        for (int i = 0; i < Zones && !unknown; i++)
             if (!int.TryParse(colors[i], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out parsed[i])) return false;
         BackOn = parts[0] == "1";
         BackLevel = Math.Max(1, Math.Min(100, level));
-        Colors = parsed.Select(color => color & 0xFFFFFF).ToArray();
+        Colors = parsed.Select(color => unknown ? -1 : color & 0xFFFFFF).ToArray();
         Effect = effect;
         Period = Math.Max(MinPeriod, Math.Min(MaxPeriod, period));
         return true;

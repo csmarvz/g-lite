@@ -116,7 +116,7 @@ class LightPage : DevicePage
     LightState current;
     volatile LightState sent;
     LightRange lumens = new LightRange { Min = 30, Max = 400, Step = 1 }, kelvins = new LightRange { Min = 2700, Max = 6500, Step = 100 };
-    bool loading, ready, colorsChosen, screening, framing, snapping, trying;
+    bool loading, reading, ready, colorsChosen, screening, framing, snapping, trying;
     List<byte[]> groups;
     readonly FlatButton tryButton;
     readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
@@ -128,7 +128,7 @@ class LightPage : DevicePage
     readonly Timer debounce = new Timer { Interval = 120 }, screenTimer = new Timer { Interval = 100 },
         animationTimer = new Timer { Interval = 50 }, snapTimer = new Timer { Interval = 1000 };
 
-    internal override bool Busy { get { return debounce.Enabled; } }
+    internal override bool Busy { get { return debounce.Enabled || sampler.Capturing; } }
 
     readonly Label lumenValue, kelvinValue, levelValue, speedValue, boostValue, rateValue;
     readonly Toggle frontPower, backPower, smoothToggle, lockToggle;
@@ -295,8 +295,9 @@ class LightPage : DevicePage
 
         if (back && Settings.Get(Active) == "1") ScreenOn();
         RefreshControls();
-        if (back && (screening || Settings.Get(Remembered) != "")) Load();
     }
+
+    protected override bool SendsAgain { get { return base.SendsAgain || back && (screening || Settings.Get(Remembered) != ""); } }
 
     protected override void Dispose(bool disposing)
     {
@@ -378,9 +379,13 @@ class LightPage : DevicePage
         });
     }
 
+    // After a failed call (Lost) the light is read again at the next change, which is sent once it is.
+    void ReadIfLost() { if (!ready && !reading) Load(); }
+
     void Edit(Action<LightState> change, bool now)
     {
-        if (loading || !ready) return;
+        if (loading || current == null) return;
+        ReadIfLost();
         EndTrying();
         change(current);
         sequence++;
@@ -397,12 +402,21 @@ class LightPage : DevicePage
     protected override string Current()
     {
         return current == null ? ""
-            : "front:" + current.FrontText() + (back ? ";back:" + current.BackText() : "") + (screening ? "|" + setup.ToText() : "");
+            : "front:" + current.FrontText() + (back ? ";back:" + ToKeep().BackText() : "") + (screening ? "|" + setup.ToText() : "");
+    }
+
+    // The settings shown, without the back light's colours until they're picked: shown white then, they aren't known.
+    LightState ToKeep()
+    {
+        var kept = current.Clone();
+        if (!colorsChosen) kept.Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray();
+        return kept;
     }
 
     protected override void ApplyPreset(string text)
     {
         if (current == null) return;
+        ReadIfLost();
         var pieces = text.Split('|');
         var next = current.Clone();
         foreach (var part in pieces[0].Split(';'))
@@ -410,13 +424,15 @@ class LightPage : DevicePage
             if (part.StartsWith("front:")) next.ReadFront(part.Substring(6));
             if (part.StartsWith("back:") && back) next.ReadBack(part.Substring(5));
         }
+        bool hasColors = next.Colors.All(color => color >= 0);
+        if (!hasColors) next.Colors = (int[])current.Colors.Clone();
         next.Lumen = lumens.Snap(next.Lumen);
         next.Kelvin = kelvins.Snap(next.Kelvin);
         bool screen = back && pieces.Length > 1;
         if (screen) setup = LitraProtocol.Screen(pieces[1]);
         if (screening && !screen) ScreenOff();
         EndTrying();
-        colorsChosen = true;
+        if (hasColors) colorsChosen = true;
         current = next;
         sequence++;
         if (screen)
@@ -660,7 +676,7 @@ class LightPage : DevicePage
     {
         var before = sent;
         if (current == null || !ready || before == null) return;
-        var want = current.Clone();
+        var want = ToKeep();
         bool colorsToo = !screening && colorsChosen;
         int startedAt = ++sequence;
         if (back && (Settings.Get(Remembered) != "" || colorsChosen || want.BackOn != before.BackOn || want.BackLevel != before.BackLevel))
@@ -695,6 +711,7 @@ class LightPage : DevicePage
     public override void Load()
     {
         debounce.Stop();
+        reading = true;
         ShowStatus("Reading the light…");
         LightState read = null;
         LightRange readLumens = null, readKelvins = null;
@@ -702,7 +719,9 @@ class LightPage : DevicePage
         bool tryable = canTry;
         var remembered = new LightState();
         bool hasRemembered = back && remembered.ReadBack(Settings.Get(Remembered));
+        bool hasColors = hasRemembered && remembered.Colors.All(color => color >= 0);
         bool screen = screening, wasTrying = trying;
+        int startedAt = sequence;
         RunOnDevice(hidpp =>
         {
             if (wasTrying) LitraProtocol.Release(hidpp);
@@ -729,22 +748,27 @@ class LightPage : DevicePage
                 want.Colors = remembered.Colors;
                 want.Effect = remembered.Effect;
                 want.Period = remembered.Period;
-                Apply(hidpp, want, !screen);
+                Apply(hidpp, want, !screen && hasColors);
                 read = want;
             }
         }, () =>
         {
-            if (hasRemembered) colorsChosen = true;
+            reading = false;
+            if (hasColors) colorsChosen = true;
             lumens = readLumens;
             kelvins = readKelvins;
             if (readGroups != null) groups = readGroups;
             trying = false;
             if (read.Colors.Any(color => color < 0)) read.Colors = Enumerable.Repeat(0xFFFFFF, LightState.Zones).ToArray();
-            current = read;
+            // A change made since stays, such as the preset put back by a first read while a second one ran. It's sent here: until the
+            // light is read, Send does nothing.
+            bool changed = startedAt != sequence && current != null;
+            if (!changed) current = read;
             ready = true;
+            if (changed) Send();
             framed = null;
             RefreshControls();
             Loaded();
-        });
+        }, message => { reading = false; ShowStatus(message, true); });
     }
 }

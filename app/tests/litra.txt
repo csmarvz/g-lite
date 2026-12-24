@@ -126,22 +126,6 @@ open
   8071 fn0  01 03
   8071 fn0  02
   8040 fn2  00 28
-  1990 fn2
-  1990 fn7
-  1990 fn0
-  1990 fn3
-  1990 fn8
-  8040 fn1
-  8040 fn3
-  8071 fn0
-  8071 fn0  00 01
-  8071 fn0  00 02
-  8071 fn0  00 03
-  8071 fn0  01
-  8071 fn0  01 01
-  8071 fn0  01 02
-  8071 fn0  01 03
-  8071 fn0  02
   1990 fn1
   1990 fn4  00 D7
   1990 fn9  0E 74
@@ -175,6 +159,12 @@ open
   8081 fn1  01 FF 20 20 02 FF 20 20 03 30 80 FF 04 FF 20 20
   8081 fn1  05 FF 20 20 06 FF 20 20 07 FF 20 20 FF
   8081 fn7  00 00 01
+  1990 fn1
+  1990 fn4  00 D7
+  1990 fn9  0E 74
+  = status "Back light set by G-Lite, not saved to the light" [Report] G-Lite preset=Desk [Update (off)] […] Front light on=off Front brightness=50 Color temperature=10 Back light on=on Effect=Static Zone=All <Color FF2020> Back brightness=40 Speed=80 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+brightness only
+open
   1990 fn2
   1990 fn7
   1990 fn0
@@ -191,10 +181,40 @@ open
   8071 fn0  01 02
   8071 fn0  01 03
   8071 fn0  02
-  8081 fn1  01 FF 20 20 02 FF 20 20 03 30 80 FF 04 FF 20 20
-  8081 fn1  05 FF 20 20 06 FF 20 20 07 FF 20 20 FF
-  8081 fn7  00 00 01
-  1990 fn1
-  1990 fn4  00 D7
-  1990 fn9  0E 74
-  = status "Back light set by G-Lite, not saved to the light" [Report] G-Lite preset=Desk [Update (off)] […] Front light on=off Front brightness=50 Color temperature=10 Back light on=on Effect=Static Zone=All <Color FF2020> Back brightness=40 Speed=80 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+  = status "" [Report] G-Lite preset=– [New…] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=80 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+slide Back brightness 40
+  8040 fn2  00 28
+  = status "Back light set by G-Lite, not saved to the light" [Report] G-Lite preset=– [New…] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=40 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+menu More preset actions > Save as new preset…
+  menu: Save as new preset… | Rename… (off) | Delete (off)
+  = status "Back light set by G-Lite, not saved to the light" [Report] [Save] [Cancel] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=40 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+type Dim
+  = status "Back light set by G-Lite, not saved to the light" [Report] [Save] [Cancel] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=40 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+press Save
+  = status "Saved the preset Dim" [Report] G-Lite preset=Dim [Update (off)] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=40 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+slide Back brightness 60
+  8040 fn2  00 3C
+  = status "Back light set by G-Lite, not saved to the light" [Report] G-Lite preset=Dim • [Update] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=60 Speed=79 (off) [Revert] Pause when screen off or locked=on (off) [Try]
+press Revert changes
+  8040 fn2  00 28
+  = status "Back light set by G-Lite, not saved to the light" [Report] G-Lite preset=Dim [Update (off)] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=40 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]
+restart
+open
+  1990 fn2
+  1990 fn7
+  1990 fn0
+  1990 fn3
+  1990 fn8
+  8040 fn1
+  8040 fn3
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  02
+  8040 fn2  00 28
+  = status "Back light set by G-Lite, not saved to the light" [Report] G-Lite preset=Dim [Update (off)] […] Front light on=on Front brightness=45 Color temperature=13 Back light on=on Effect=Static Zone=All <Color FFFFFF> Back brightness=40 Speed=79 (off) [Revert (off)] Pause when screen off or locked=on (off) [Try]

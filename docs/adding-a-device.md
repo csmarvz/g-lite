@@ -31,10 +31,11 @@ What works, learned while adding the G305, G502 LIGHTSPEED, G510 and G512 X. Fol
 
 ## 4. Build, then check it's really running
 
+- While working on it, `app\test.cmd --only <its traces>` checks it in seconds.
 - When the traces change, `build.cmd` stops at the self-test and doesn't build `GLite.exe`. After `--record`, run `build.cmd` again, and check the exe's time in `%LOCALAPPDATA%\GLite` before telling the user it's running.
 - Restart G-Lite with its window open so the user can try it.
 
 ## 5. Ship
 
-- README: add the device to Supported devices, "Partial" with what's missing when it's not complete.
+- README: add the device to Supported devices, "Partial" with what's missing when it's not complete, then run `.github\site-devices.ps1`, which writes the README's tables into the site. The details go in [devices.md](devices.md).
 - CHANGELOG: an Unreleased entry. CLAUDE.md: what the next person needs to know.

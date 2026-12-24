@@ -8,11 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-class MousePicture : DrawnControl
+class MousePicture : MovingPicture
 {
     const float TextGap = 70, TextWidth = 220;
     readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly Timer timer = new Timer { Interval = 33 };
     MouseLight light;
     int dpi;
     string stage = "", rate = "";
@@ -25,10 +24,6 @@ class MousePicture : DrawnControl
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
         AccessibleName = "Mouse";
-        timer.Tick += (s, e) => { if (Visible) Invalidate(); };
-        // Not while Device pictures is off, which leaves the picture 0 high and still Visible.
-        VisibleChanged += (s, e) => timer.Enabled = Visible && Height > 0;
-        SizeChanged += (s, e) => timer.Enabled = Visible && Height > 0;
     }
 
     public void Display(MouseLight newLight, int newDpi, string newStage, string newRate)
@@ -126,6 +121,15 @@ class MousePage : DevicePage
     // The DPI shift slider (the G300's and G600's) moved in a drag not yet let go.
     bool shiftDragged;
     int sequence;
+    // The profile the mouse runs, as the work queue last saw it: a change made for another one isn't sent.
+    int runningSector = -1;
+    // Counts the changes of buttons, which aren't sent live: in sequence they'd stop a send that waits.
+    int buttonEdits;
+    // From a save until the mouse is read after it: what changed since these, taken as it began, isn't saved. A profile switch or a
+    // restore meanwhile drops the changes, so it ends it.
+    bool saving;
+    int savedSequence, savedButtonEdits;
+    MouseSettings savedSettings;
     readonly Timer debounce = new Timer { Interval = 120 }, watch = new Timer { Interval = 5000 },
         ledRelease = new Timer { Interval = 1000 }, follow = new Timer { Interval = 1000 };
     readonly Toggle invert, startupToggle, demoToggle, shutdownToggle, rampDownToggle;
@@ -270,7 +274,8 @@ class MousePage : DevicePage
         rates = Rows.Picker(sensitivity, rateRow, "Report rate", new string[0], PickerWidth);
         rates.Picked += index =>
         {
-            if (!state.Onboard) { current.Rate = state.Rates[index]; Edited(); SendRate(state.Rates[index]); return; }
+            // A G9x takes it live and keeps it at the save, as its DPI.
+            if (!state.Onboard && !(state.Flash && state.Savable)) { current.Rate = state.Rates[index]; Edited(); SendRate(state.Rates[index]); return; }
             current.Rate = state.Rates[index];
             Changed(true);
         };
@@ -395,7 +400,7 @@ class MousePage : DevicePage
         macrosView.BindShift = () => state != null && state.ShiftButtons != null;
         macrosView.SaveText = () => saveButton.Text;
         // Not while a save runs (the screen's Save off with changes left): a second one would place the new macros again.
-        macrosView.CanSave = () => state != null && state.Savable && !unbinding && !(dirty && !saveButton.Enabled);
+        macrosView.CanSave = () => state != null && state.Savable && !unbinding && !saving && !(dirty && !saveButton.Enabled);
         // Save in Bind's list: the button takes the macro, then the profile is saved, with the screen's other changes.
         macrosView.BindSaved += (slot, number, body) =>
         {
@@ -519,6 +524,7 @@ class MousePage : DevicePage
     MouseLight Light()
     {
         if (current.Light == null) current.Light = new MouseLight();
+        current.LightPicked = true;
         return current.Light;
     }
 
@@ -541,6 +547,8 @@ class MousePage : DevicePage
         if (preset.StageDpis == null) { shown.StageDpis = null; shown.Stage = -1; }
         if (preset.ShiftStage < 0) shown.ShiftStage = -1;
         if (preset.ShiftDpi < 0) shown.ShiftDpi = -1;
+        // A rate this mouse doesn't offer wasn't applied (ApplyPreset).
+        if (state != null && !state.Rates.Contains(preset.Rate)) shown.Rate = preset.Rate;
         // A preset's macro matches a button with the same steps, wherever the mouse holds them.
         if (preset.MacroSteps != null && preset.Buttons != null)
             foreach (var macro in preset.MacroSteps)
@@ -631,6 +639,8 @@ class MousePage : DevicePage
             }
         }
         settings.StageDpis = stageDpis == null ? null : (int[])stageDpis.Clone();
+        // A preset from another mouse or link (0 from before presets had one): the rate stays where this one doesn't offer it.
+        if (state != null && !state.Rates.Contains(settings.Rate)) settings.Rate = current.Rate;
         settings.Sleep = current.Sleep;
         settings.PowerOff = current.PowerOff;
         // A preset's DPI shift on a mouse that has one where it can go and be saved; else the one shown stays.
@@ -664,6 +674,7 @@ class MousePage : DevicePage
     protected override void RevertBesidesPreset()
     {
         current.ShiftButtons = Bindings.Copy(stored.ShiftButtons);
+        buttonEdits++;
         if (SavedButLight && (current.Light == null || stored.Light != null && current.Light.Same(stored.Light))) dirty = false;
         RefreshControls();
         ClearStatus();
@@ -804,7 +815,7 @@ class MousePage : DevicePage
         viewPick.Visible = canBind;
         viewPick.Index = showingButtons ? 1 : 0;
         SyncButtons();
-        saveButton.Enabled = ready && state.Savable && dirty && Keepable;
+        saveButton.Enabled = ready && state.Savable && dirty && Keepable && !saving;
         saveButton.Visible = ready ? state.Writable : mouse.HasFactory;
         bool picking = ready && live && state.Writable && state.Profiles.Length > 1;
         var profileNames = picking ? state.Profiles.Select(state.ProfileName).ToArray() : new string[0];
@@ -1151,6 +1162,10 @@ class MousePage : DevicePage
                 .Select((shown, index) => index < deviceState.Stages.Length && shown == deviceState.Stages[index] ? 0 : shown)
                 .ToArray();
         debounce.Stop();
+        saving = true;
+        savedSequence = sequence;
+        savedButtonEdits = buttonEdits;
+        savedSettings = current.Clone();
         saveButton.Enabled = false;
         ShowStatus("Saving to the mouse…");
         LogUserAction("Save to mouse");
@@ -1164,7 +1179,7 @@ class MousePage : DevicePage
         {
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
-            if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); return; }
+            if (deviceState.Fresh) { mouse.Setup(hidpp, deviceState, want); lightSet = false; return; }
             var now = mouse.ReadProfile(hidpp, deviceState);
             if (!Intact(deviceState, now)) throw new RefusedException("The profile on the mouse is damaged, not touching it");
             // New macros go to their sectors before the profile that points to them.
@@ -1177,15 +1192,22 @@ class MousePage : DevicePage
             }
             if (!backedUp) backup(new Dictionary<string, byte[]>());
             mouse.Save(hidpp, deviceState, now, want);
+            // Each LED stays on the mouse, unsaved, and on the screen. Here, before a light picked meanwhile is sent.
+            if (!eachLed) lightSet = false;
         }, () =>
         {
             if (taken) { editsSector = deviceState.Sector; Note = NotWritten; Load(); return; }
             macroList.RememberPlaced(newOwners, wanted);
-            // Each LED stays on the mouse, unsaved, and on the screen.
-            if (!eachLed) lightSet = false;
             Note = eachLed ? "Saved to the mouse, but for Each LED" : "Saved to the mouse";
             Load();
-        });
+        }, message => { saving = false; ShowFailed(message); });
+    }
+
+    // A save or a restore failed: what's on screen isn't saved, so Save is on again.
+    void ShowFailed(string message)
+    {
+        ShowStatus(message, true);
+        RefreshControls();
     }
 
     const string NotWritten = "Nothing changed on the mouse: it left its onboard profiles since it was read.";
@@ -1205,6 +1227,7 @@ class MousePage : DevicePage
         if (state == null || sector == state.Sector) return;
         LogUserAction("Switch to " + state.ProfileName(sector));
         debounce.Stop();
+        saving = false;
         sequence++;
         DropPreset();
         lightSet = false;
@@ -1221,6 +1244,7 @@ class MousePage : DevicePage
             if (taken) return;
             if (deviceState.Flash) G9xRegisters.Run(hidpp, deviceState, sector);
             else MouseProtocol.RunProfile(hidpp, deviceState, sector);
+            runningSector = sector;
         }, () =>
         {
             if (taken) Note = NotWritten;
@@ -1251,12 +1275,13 @@ class MousePage : DevicePage
         var data = entry == null ? null : Usable(entry);
         if (deviceState == null || !deviceState.Writable || deviceState.Fresh || (entry != null && data == null)) return;
         debounce.Stop();
+        saving = false;
         sequence++;
         saveButton.Enabled = false;
         ShowStatus("Restoring " + what + "…");
         LogUserAction("Restore " + what);
         bool taken = false;
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             taken = TakenSinceRead(hidpp, deviceState);
             if (taken) return;
@@ -1272,7 +1297,7 @@ class MousePage : DevicePage
             lightSet = false;
             Note = taken ? NotWritten : "Restored " + what;
             Load();
-        });
+        }, ShowFailed);
     }
 
     // again: the kept light sent when the screen loads, which leaves the status as Load put it (Saved to the mouse, after a save).
@@ -1284,15 +1309,17 @@ class MousePage : DevicePage
         string refused = null;
         RunOnDevice(hidpp =>
         {
-            if (startedAt != sequence) return;
+            if (startedAt != sequence || deviceState.Sector != runningSector) return;
             mouse.SendDpi(hidpp, deviceState, want, sent);
-            if (!deviceState.Onboard && want.Rate > 0 && want.Rate != deviceState.Rate && (sent == null || sent.Rate != want.Rate)
+            if (!deviceState.Onboard && want.Rate > 0 && want.Rate != (sent != null && sent.Rate > 0 ? sent.Rate : deviceState.Rate)
                 && deviceState.Rates.Contains(want.Rate))
                 mouse.SetRate(hidpp, want.Rate);
-            if (want.Light != null && deviceState.HasLight && (sent == null || !want.Light.Same(sent.Light)))
+            bool bothZones = want.LightPicked && deviceState.Zones.Count > 1;
+            if (want.Light != null && deviceState.HasLight
+                && (sent == null || !want.Light.Same(sent.Light) || bothZones && !sent.LightPicked))
             {
                 mouse.SetLight(hidpp, deviceState, want.Light);
-                lightSet = !LiveOnly && !want.Light.Same(deviceState.Light);
+                lightSet = !LiveOnly && (bothZones || !want.Light.Same(deviceState.Light));
             }
             if (want.AnalogButtons != null && deviceState.AnalogButtons != null)
                 for (int button = 0; button < want.AnalogButtons.Length; button++)
@@ -1644,6 +1671,7 @@ class MousePage : DevicePage
     void ButtonsEdited()
     {
         if (state == null) return;
+        buttonEdits++;
         dirty = true;
         Edited();
         RefreshControls();
@@ -1783,6 +1811,7 @@ class MousePage : DevicePage
     {
         if (disposing)
         {
+            debounce.Dispose();
             watch.Dispose();
             follow.Dispose();
             StopEditClicks();
@@ -1943,11 +1972,12 @@ class MousePage : DevicePage
 
     public override void Load()
     {
-        debounce.Stop();
+        bool afterSave = saving;
+        int startedAt = afterSave ? savedSequence : sequence, buttonEditsAtStart = afterSave ? savedButtonEdits : buttonEdits;
+        if (startedAt == sequence) debounce.Stop();
         ShowStatus("Reading the mouse…");
         MouseProtocol.State read = null;
         List<LogitechSoftware> software = null;
-        int startedAt = sequence;
         bool switched = false;
         Dictionary<int, bool?> powerOnRead = null;
         RunOnDevice(hidpp =>
@@ -1967,6 +1997,9 @@ class MousePage : DevicePage
                     NoRateOverBluetooth(read);
                 }
             }
+            runningSector = read.Sector;
+            // A light set live and not saved goes with its profile.
+            if (state != null && state.Sector != read.Sector) lightSet = false;
             // A mouse that saves its light runs the profile's, which the screen shows: control goes back to it (fn 5 `01 00 00`, as on
             // the keyboards) unless the screen set a light it hasn't saved, read here since sends run on this queue in order. A light
             // G-Lite, or G HUB before the switch back, set before is dropped.
@@ -1975,6 +2008,18 @@ class MousePage : DevicePage
                 catch (HidppError) { }
         }, () =>
         {
+            // Read before a save that has begun since: the read after it follows.
+            if (saving && !afterSave) return;
+            // Not once a profile switch, a restore or an earlier read ended it.
+            bool stillSaving = saving;
+            saving = false;
+            // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
+            bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
+            // Changed while another profile was read: that change was for the one shown, so it's dropped (Send too), and read again.
+            // A first save's new profile is the one shown.
+            bool sameProfile = state == null || state.Fresh || state.Sector == read.Sector;
+            bool changed = startedAt != sequence || buttonEditsAtStart != buttonEdits;
+            if (!keepEdits && changed && !sameProfile) { Load(); return; }
             var previous = state;
             state = read;
             if (read.SavesMacros && read.Buttons != null) macroList.AddFound(read.Macros, Bindings.Reached(read.AllButtons, read.ButtonCount));
@@ -1985,8 +2030,6 @@ class MousePage : DevicePage
             hostSoftware = software != null && software.Count > 0 ? software : null;
             if (hostSoftware != null) Log.Add(DeviceLabel, "found", "in host mode, run by " + Names(hostSoftware));
             if (switched && !read.Host && Note == null) Note = BackOnboard;
-            // Edits a save left unwritten stay while the mouse is off its profiles, and once back on the profile they were for.
-            bool keepEdits = editsSector >= 0 && (read.Host || read.Sector == editsSector);
             if (!read.Host) editsSector = -1;
             fix = read.ProfileOk ? null : Backups.List(BackupId).FirstOrDefault(entry => Usable(entry) != null);
             int start = read.Stage >= 0 ? read.Stage
@@ -2002,14 +2045,32 @@ class MousePage : DevicePage
                     ? read.ButtonCount : -1,
                 AnalogButtons = MouseProtocol.SavedAnalogButtons(read)
             };
-            // Stage edits made while another profile's read was on its way were for that profile's stages.
-            if (!keepEdits && previous != null && (previous.Sector != read.Sector || previous.Stages.Length != read.Stages.Length))
+            // Stage edits made during the read were for the stages it had.
+            if (!keepEdits && previous != null && previous.Stages.Length != read.Stages.Length)
             {
                 current.StageDpis = stored.StageDpis == null ? null : (int[])stored.StageDpis.Clone();
                 current.ShiftStage = stored.ShiftStage;
                 current.ShiftDpi = stored.ShiftDpi;
             }
-            if (startedAt == sequence && !keepEdits)
+            var kept = LiveOnly && read.HasLight ? KeptLight() : null;
+            if (kept != null) stored.Light = kept.Clone();
+            if (stillSaving && changed && !keepEdits)
+            {
+                // The stage read is the one picked since, already sent.
+                stored.Dpi = savedSettings.Dpi;
+                stored.Stage = savedSettings.Stage;
+                // The buttons not changed since are as read: a new macro is where the save put it.
+                var buttonsAtStart = savedSettings.AllButtons;
+                var shown = current.AllButtons;
+                var saved = stored.AllButtons;
+                if (shown != null && saved != null && shown.Length == saved.Length && shown.Length == buttonsAtStart.Length)
+                    for (int slot = 0; slot < shown.Length; slot++)
+                        if (shown[slot].SequenceEqual(buttonsAtStart[slot])) current.SetButton(slot, (byte[])saved[slot].Clone());
+                dirty = !SavedButLight || !(LiveOnly || EachLedUnsaved(current.Light));
+                // The save's reload put the profile's light back.
+                if (kept != null && sent != null) { sent.Light = read.Light; Send(true); }
+            }
+            if (!changed && !keepEdits)
             {
                 current.Dpi = read.Dpi;
                 current.Rate = read.Rate;
@@ -2024,16 +2085,15 @@ class MousePage : DevicePage
                 current.ShiftWheelAt = stored.ShiftWheelAt;
                 current.AnalogButtons = Bindings.Copy(read.AnalogButtons);
                 buttonRows.Recording = -1;
-                if (!lightSet || current.Light == null) current.Light = read.Light == null ? null : read.Light.Clone();
+                if (!lightSet || current.Light == null)
+                {
+                    current.Light = read.Light == null ? null : read.Light.Clone();
+                    current.LightPicked = false;
+                }
                 if (!lightSet) dirty = false;
                 // Clicks set live but not saved (by G-Lite before a reconnect, or by G HUB) show as a change to save.
                 if (!Bindings.Same(current.AnalogButtons, stored.AnalogButtons)) dirty = true;
-                var kept = LiveOnly && read.HasLight ? KeptLight() : null;
-                if (kept != null)
-                {
-                    current.Light = kept;
-                    stored.Light = kept.Clone();
-                }
+                if (kept != null) current.Light = kept;
                 // G-Lite kept this mouse's light itself (a format 4 one until 0.1.3, a format 6 to 8 one until 0.1.8); now the profile
                 // keeps it, so the kept one comes back once, unsaved. Not while the profile can't be saved: the key would go with
                 // nothing left to keep the light.
@@ -2048,13 +2108,17 @@ class MousePage : DevicePage
                 sent = new MouseSettings
                 {
                     Dpi = read.Dpi, Stage = start,
-                    Light = lightSet && current.Light != null ? current.Light.Clone() : read.Light,
+                    Light = lightSet && current.Light != null ? current.Light.Clone() : read.Light, LightPicked = current.LightPicked,
                     AnalogButtons = Bindings.Copy(read.AnalogButtons)
                 };
                 if (kept != null || unsaved != null) Send(unsaved == null);
             }
             RefreshControls();
             Loaded();
+        }, message =>
+        {
+            if (afterSave) saving = false;
+            ShowFailed(message);
         });
     }
 }

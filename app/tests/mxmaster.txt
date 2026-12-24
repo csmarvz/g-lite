@@ -71,17 +71,4 @@ open
   2121 fn2  04
   2150 fn1
   2150 fn2  00 01
-  2201 fn1
-  2201 fn2
-  2110 fn0
-  2121 fn0
-  2121 fn1
-  2150 fn1
-  1814 fn0
-  1815 fn0
-  1815 fn1
-  1815 fn3
-  1815 fn1  01
-  1815 fn3  01
-  1815 fn1  02
   = status "" [Report] G-Lite preset=Work [Update (off)] […] Speed=36 Wheel mode=Ratchet SmartShift=off Switch to free spin at=9 (off) Invert scrolling=on Invert the thumb wheel=on Computer=1: Desk PC [Revert (off)]

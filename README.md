@@ -1,6 +1,6 @@
 # G-Lite
 
-A small Windows app that controls the lighting, DPI and other settings of Logitech G keyboards, mice, headsets and lights, without G HUB. One file, nothing to install, and next to no CPU when idle. It can also stop G HUB, Logitech Gaming Software and Logi Options+, so they don't undo your settings, and start them again.
+A small Windows app that controls the lighting, DPI, bindings and other settings of Logitech G keyboards, mice, headsets and lights, without G HUB. One file, nothing to install, and next to no CPU when idle. It can also stop G HUB, Logitech Gaming Software and Logi Options+, so they don't undo your settings, and start them again.
 
 [![Download beta version](https://img.shields.io/badge/Download-beta%20version-2ea44f?style=for-the-badge)](https://github.com/csmarvz/g-lite/releases/latest)
 
@@ -16,12 +16,10 @@ A small Windows app that controls the lighting, DPI and other settings of Logite
 
 You need Windows 10 (version 1903 or later) or Windows 11.
 
-1. Quit G HUB, and stop it from starting with Windows. Both apps control the same devices and would undo each other's changes. G-Lite's Settings can do it for you: Services lists G HUB, Logitech Gaming Software, Logi Options+ and the LampArray service, with Stop and Start.
-2. On Windows 11, turn off **Dynamic Lighting** (Settings > Personalization > Dynamic Lighting), for the same reason. G-Lite warns you if it's on.
-3. Download `GLite.exe` from the [latest release](https://github.com/csmarvz/g-lite/releases/latest) and double-click it.
-4. G-Lite finds your Logitech G devices and lists them on the left. Click one to change its settings.
-5. Click **Save to keyboard** or **Save to mouse** to keep your changes on the device.
-6. To go back to the factory settings, or to an earlier save, use **Backups** at the top of a keyboard or mouse screen.
+1. Download `GLite.exe` from the [latest release](https://github.com/csmarvz/g-lite/releases/latest) and run it.
+2. Pick a device and play with its settings. **Save to keyboard** or **Save to mouse** keeps them on the device. **Backups**, at the top of a keyboard or mouse screen, goes back to an earlier save or to the factory settings.
+
+G HUB, Logitech Gaming Software, Logi Options+ and Windows 11's Dynamic Lighting control the same devices and can undo G-Lite's changes. In G-Lite's **Settings**, **Services** can stop the apps, keep them from starting with Windows, start them again, and open Windows' Dynamic Lighting page to turn it off. G-Lite warns you if Dynamic Lighting is on.
 
 G-Lite is code-signed from 0.1.18-beta, with a [Certum](https://www.certum.eu) open-source certificate. Windows may still say it protected your PC while the certificate is new: click **More info**, then **Run anyway**. To check that your copy is the one GitHub built, run `Get-FileHash GLite.exe` in PowerShell and compare the result with `checksums.txt` on the release page.
 
@@ -35,92 +33,83 @@ The preset you picked on each device is picked again when G-Lite starts, and set
 
 ## Supported devices
 
+What each one can do in detail, with G-Shift and onboard macros: [docs/devices.md](docs/devices.md).
+
 ### Keyboards
 
 | Device | Connection | Status | What G-Lite can do |
 |---|---|---|---|
-| G915 TKL | LIGHTSPEED receiver | Works | Lighting effects, colour, speed, direction, brightness, the Screen effect, idle dimming and turn-off, profiles, and saving to the keyboard's onboard profile, with backups. Experimental, not tried yet: F1–F12 (its G keys) set to a key, a media key, a mouse click or nothing, and the keys Game mode turns off. See [docs/G815-G915.md](docs/G815-G915.md). |
-| G213 | USB | Works | Off, Static, Breathe, Cycle and Wave on the whole keyboard, Off and Static on each of its five areas, with colour, speed, direction and brightness, a live key picture, and profiles. The keyboard can't store lighting (G HUB can't either), so G-Lite sets it again at each start. See [docs/G213.md](docs/G213.md). |
-| G815 | USB | Works | Lighting effects, colour, speed, direction, its five brightness levels, the Screen effect, profiles, and saving to the keyboard's onboard profiles, with backups. M1–M3 switch the profile from G-Lite and are followed when pressed, as is the brightness key. G1–G5 can be set to a key, a media key, a mouse click, an onboard macro or nothing, and the factory profile restored. Pick the keys the Game mode key turns off. See [docs/G815-G915.md](docs/G815-G915.md). |
-| G413 | USB | Works | Off, Static and Breathe with brightness (one colour: G-Lite's brightness works within the keyboard's own level, Fn+F7), speed and profiles, an Audio effect (the lighting follows the PC's sound), a live key picture, and the Game mode keys. The keyboard's lighting is set again at each start. See [docs/G413.md](docs/G413.md). |
-| G515 LIGHTSPEED TKL | LIGHTSPEED receiver or USB | Works | Lighting effects, colour, speed, direction, brightness, idle dimming and turn-off, profiles, saving to the keyboard, backups and restoring them, factory reset, key bindings and onboard macros, and the keys Game mode turns off (Windows and Menu too, if you pick them) |
-| G512 X 75 | USB | Partial | Lighting effects, colour, speed, direction, brightness, the Screen effect, the live effects and profiles, on the keys and the light bar, together or each with its own effect. Experimental: the keys Game mode turns off, and the actuation point for all keys and Rapid Trigger, live (untried). Not yet: saving to the keyboard, and the knobs. See [docs/G512X.md](docs/G512X.md). |
-| G512, G513, G PRO keyboard, G810, G910, G410 and other older G keyboards | USB | Untested | Off, Static, Breathe and Cycle with colour, speed and brightness, on all zones or each one (keys, logo), and profiles. An Audio effect (the lighting follows the PC's sound). A key picture on the G512, G513, G PRO keyboard, G810, G910 and G410, and with it, experimental: G-Lite's live effects drawn key by key (Starlight, Echo, Audio, Rain, Fire, Aurora) where the keyboard has per-key colours, and the keys Game mode turns off where it has Game mode. Wave where the keyboard lists it. Not saved to the keyboard. Not yet: per-key colours of your own. See [docs/keyboards-8070.md](docs/keyboards-8070.md). |
-| G915 | LIGHTSPEED receiver | Untested | The same as the G915 TKL, with G1–G5 in place of F1–F12 for the bindings, and onboard macros on G1–G5, experimental. |
-| G515 RAPID TKL | USB | Works | Lighting effects, colour, speed, direction, brightness, the Screen and live effects, and profiles. Its onboard profiles (FN+F2 to F4) as P1, P2…: picked from G-Lite and followed when picked on the keyboard, each with its actuation and Rapid Trigger. Saving the lighting into the running profile, with backups. The actuation point for all keys, Rapid Trigger and its distance, live and saved into the running profile. Confirmed by a user. See [docs/G515-RAPID.md](docs/G515-RAPID.md). |
-| PRO X TKL RAPID | USB | Untested | The same as the G515 RAPID TKL, saving included, with an actuation point up to 4.0 mm. The key picture is the G515's. See [docs/G515-RAPID.md](docs/G515-RAPID.md). |
-| G915 X, G713, G715, PRO X TKL, PRO X 60, G512 X 98 and other newer G keyboards | LIGHTSPEED receiver or USB | Untested | Lighting effects, colour, speed, direction, brightness, the Screen effect and profiles. Not saved to the keyboard, except on the G915 X and G915 X TKL: Save writes the lighting and idle times into the profile they run (untried on a real one). The key picture is picked from the keyboard's name (TKL, 60%, 75%, full size) and may not match, except on the G915 X and G915 X TKL, which have their own (G1–G9, the media keys, the logo); picking their Game mode keys is experimental. See [docs/G915X.md](docs/G915X.md). |
-| G510 and G510s | USB | Untested | Backlight Off, Static, Breathe and Cycle, with colour, brightness and speed, and profiles, on a picture of the keyboard. M1–M3 each have their own lighting: pick one in G-Lite and its M key lights. Bindings for G1–G18 in each M set (clicks, keystrokes, media keys), sent by G-Lite while it runs; the keyboard's M keys switch the set. The Game mode switch's state. Breathe and Cycle are run by G-Lite, so they stop when it quits. Not saved to the keyboard. Not yet: the LCD. See [docs/G510.md](docs/G510.md). |
-| G19 and G19s | USB | Untested | The same as the G510, with G1–G12 for the bindings. A G key left on Default types its F key, as the G19 does without Logitech software; Disabled makes it do nothing, and G-Lite hides that F key for the keys it acts on. The LCD is left out. |
+| G915 TKL | LIGHTSPEED | Works | Lighting, brightness, the Screen and live effects, idle dimming, and saving to the keyboard. F1–F12 bindings, G-Shift and Game mode keys, experimental. |
+| G213 | USB | Works | Effects on the whole keyboard, a colour per area, a live picture. Set again at each start: the keyboard can't store lighting. |
+| G815 | USB | Works | Lighting, brightness, the Screen and live effects, M1–M3, G1–G5 bindings, G-Shift and onboard macros, the Game mode keys, and saving to the keyboard. |
+| G413 | USB | Works | Static and Breathe at the level you pick (one colour), an Audio effect, a live picture, Game mode keys. Set again at each start. |
+| G515 LIGHTSPEED TKL | LIGHTSPEED or USB | Works | Lighting, idle dimming, saving to the keyboard, backups, factory reset, bindings, onboard macros, Game mode keys. |
+| G515 RAPID TKL | USB | Works | Lighting, brightness, the Screen and live effects, its onboard profiles, saving the lighting to the running one, with backups, and the actuation point and Rapid Trigger, live and saved. |
+| G512 X 75 | USB | Partial | Lighting on the keys and the light bar, together or apart, the Screen and live effects, and Game mode keys, the actuation point and Rapid Trigger (experimental). Not yet: saving to the keyboard, and the knobs. |
+| G512, G513 | USB | Untested | The keyboard's effects, a live picture, and live effects drawn key by key and Game mode keys, experimental. |
+| G915 | LIGHTSPEED | Untested | Lighting, brightness, the Screen and live effects, idle dimming, and saving to the keyboard. G1–G5 bindings, G-Shift, onboard macros and Game mode keys, experimental. |
+| PRO X TKL RAPID | USB | Untested | The same as the G515 RAPID TKL, with an actuation point up to 4.0 mm. |
+| G915 X, G713, G715, PRO X TKL, PRO X 60 and newer | LIGHTSPEED or USB | Untested | Lighting, brightness and the Screen effect. The G915 X saves into the profile it runs (untried). |
+| G PRO, G810, G910, G410 and older | USB | Untested | Off, Static, Breathe and Cycle on all zones or each one, a live picture, an Audio effect, and live effects and Game mode keys where the keyboard has them, experimental. |
+| G510, G510s | USB | Untested | Backlight colour, brightness and effects, on a picture of the keyboard. M1–M3 each with its own lighting and bindings, sent by G-Lite while it runs. |
+| G19, G19s | USB | Untested | The same as the G510, with 12 G keys. The LCD is left out. |
 
 ### Mice
 
 | Device | Connection | Status | What G-Lite can do |
 |---|---|---|---|
-| G305 LIGHTSPEED | LIGHTSPEED receiver | Works | DPI and DPI stage, lighting of the status light, report rate, profiles, saving to the mouse (the first save adds a profile next to the factory one), backups and restoring them, factory profile |
-| G Pro Wireless | LIGHTSPEED receiver | Works | DPI and DPI stage, logo lighting, report rate, profiles, saving to the mouse, backups and restoring them, factory profile |
-| G9x Laser Mouse | USB | Works | DPI and DPI stage, colour (Off and Static), report rate, profiles and switching between them, button bindings, saving to the mouse, backups and restoring them. See [docs/G9x.md](docs/G9x.md). |
-| G502 LIGHTSPEED | LIGHTSPEED receiver | Partial | DPI and DPI stage, lighting (both zones get the same effect), report rate, profiles, saving to the mouse, backups and restoring them, factory profile, invert scrolling, what each button does. |
-| G502 HERO | USB | Works | DPI and DPI stage, lighting, report rate, profiles, saving to the mouse, backups and restoring them, factory profile, what each button does. Confirmed on a real one by a user (lighting, bindings, DPI stages saved and kept after a replug). |
-| G303 and G502 Proteus Spectrum | USB | Untested | The same as the G502 HERO, whose profiles they share. Built from the protocol notes of libratbag, Solaar and g502-hub. |
-| G502 (Proteus Core, the original) | USB | Partial | DPI and DPI stage, report rate, its three profiles, saving to the mouse, backups and restoring them, factory profile, what each button does, the logo (off, static or breathing, live only). The DPI and profile lights stay the mouse's. See [docs/G502.md](docs/G502.md). |
-| PRO X SUPERLIGHT 2, PRO X 2 DEX, PRO X 2, G502 X and other newer G mice | LIGHTSPEED receiver or USB | Untested | DPI, switching between the DPI stages saved on the mouse, the report rate up to 8000 Hz, and the buttons. On the SUPERLIGHT 2, the DEX and other mice with profile format 6, 7 or 8: saving the DPI stages, report rate and buttons to the mouse, with backups, and restoring the factory profile. On the PRO X3 SUPERSTRIKE, the clicks' actuation point, rapid trigger and haptics, live and saved ([docs/superstrike.md](docs/superstrike.md)). Some of these mice only accept their saved DPI stages. See [docs/newer-mice.md](docs/newer-mice.md). |
-| PRO X2 SUPERSTRIKE | LIGHTSPEED receiver or USB | Works | DPI stages, report rate up to 8000 Hz, buttons, the clicks' actuation point, rapid trigger and haptics ([docs/superstrike.md](docs/superstrike.md)), saving to the mouse, backups, factory profile |
-| G305 X SUPERLIGHT | LIGHTSPEED receiver | Works | DPI stages, report rate up to 8000 Hz, profiles, buttons, lighting, saving them to the mouse with backups, factory profile. Built from a user's report and confirmed by them, its lighting saved too. See [docs/newer-mice.md](docs/newer-mice.md). |
-| G604 LIGHTSPEED | LIGHTSPEED receiver | Untested | DPI and DPI stage, report rate, profiles, saving to the mouse, backups and restoring them, factory profile, invert scrolling, what each of its 15 buttons does. Its one light zone is offered, but which light it drives isn't known yet. Built from a user's report. See [docs/G604.md](docs/G604.md). |
-| G903 and G903 HERO | LIGHTSPEED receiver, POWERPLAY or USB | Untested | DPI and DPI stage, report rate, profiles, saving to the mouse, backups and restoring them, factory profile, lighting (saved to the mouse too), what each of its 12 buttons does, invert scrolling on the HERO. The G903 built from a user's report, the HERO from Solaar's and PeriHub's notes. |
-| PRO X SUPERLIGHT (the first one) | LIGHTSPEED receiver or USB | Works | DPI and DPI stage, report rate, profiles, saving to the mouse, backups and restoring them, factory profile, what each button does. Its lighting record is kept as it is. See [docs/newer-mice.md](docs/newer-mice.md#format-4-the-original-pro-x-superlight). |
-| G502 X PLUS | LIGHTSPEED receiver or USB | Untested | DPI and DPI stage, report rate, profiles, saving to the mouse, backups and restoring them, factory profile, what each button does. Lighting live through 0x8071, kept by G-Lite and untried on one; its lighting records are kept as they are. Saving needs the firmware with profile format 5: after a firmware update that moves it to format 10, G-Lite only reads it. Built from OMM's profile layouts and GOMM; PeriHub saved a DPI stage on a real one the same way (its issue #149). See [docs/newer-mice.md](docs/newer-mice.md#format-5-the-g502-x-plus). |
-| G705 | LIGHTSPEED receiver, Bluetooth or USB | Works | DPI and DPI stage, report rate, saving to the mouse, backups and restoring them, factory profile, what each button does, lighting (Static, Breathe, Cycle and Immerse, each of its four LEDs live) saved in the profile, the shutdown effect, when the lights dim and go off. Built from a report and tried on a real one. See [docs/newer-mice.md](docs/newer-mice.md#format-5-the-g502-x-plus). |
-| G203 (Prodigy and LIGHTSYNC), G102 | USB | Untested | DPI and DPI stage, report rate, profiles, saving to the mouse, backups and restoring them, lighting (on the LIGHTSYNC live only, with a colour for each of the strip's three LEDs), and the startup effect and demo at startup turned off on the mouse. See [docs/G203.md](docs/G203.md). |
-| G300, G300s | USB | Untested | The active profile's DPI levels (250 to 2500), report rate, colour (eight) and buttons, saved to the mouse with backups. Nothing changes until you save. Built from PeriHub, which saved on a G300. See [docs/G300.md](docs/G300.md). |
-| G600 | USB | Untested | The active mode's DPI levels (200 to 8200), report rate, lighting, DPI Shift and 20 buttons, saved to the mouse with backups. Nothing changes until you save. See [docs/G600.md](docs/G600.md). |
-| G500 and G500s | USB | Untested | DPI and DPI stage (up to 8200 on the G500s), report rate, profiles and switching between them, button bindings (named Button 4 to 13 until a report tells which is which), saving to the mouse, backups and restoring them. They save like the G9x. See [docs/G9x.md](docs/G9x.md). |
-| G5, G9, G700 and G700s | USB | Untested | DPI (from the G5's four settings, the G9's 200–3200, or 200–5700 / 8200 on the G700 and G700s), report rate and the G9's colour, set while G-Lite runs. Not saved to the mouse, except on the G9 (tried on a real one) and the G700 and G700s on their cable (untried): Save to mouse writes the DPI stages, report rate, buttons and the G9's colour into the profile it runs, and its profiles can be switched. The G700 and G700s on their cable or through their receiver, which stays live only. See [docs/G9x.md](docs/G9x.md). |
-
-**G-Shift** (the G-Shift toggle in Bindings, and when binding a macro): a second set of bindings, used while the button or key bound to G-Shift is held. On the G815, G915 and G915 TKL, and on the mice above that G-Lite saves profiles to, except the G300 and the G9x family (G5, G9, G9x, G500, G500s, G700 and G700s). On the G502 X and G502 X PLUS, for the wheel too. Tried on a G Pro Wireless, experimental on the others. See [docs/g-shift.md](docs/g-shift.md).
-
-**Onboard macros** (the Onboard macros button on the mouse's or keyboard's screen): make, record and edit macros, and save them to a button, on the mice above that G-Lite saves profiles to, except the G300 and G600, and to the G815's G1–G5 (tried on a real one). Experimental on the G915's G1–G5: nobody has saved a macro to one yet, so after saving one, press the key and tell us in an issue whether it played. Recording takes keys with any of Ctrl, Shift, Alt and Win (Ctrl + Shift + S), clicks and the wheel, with a modifier too (Ctrl + Scroll down). Tried on a G Pro Wireless, the original G502, a G705 and a G9 (whose macros LGS saved show too). Experimental on the G9x, G500, G500s, G700 and G700s, which keep theirs the G9's way. Experimental on the newer mice (profile format 6, 7 or 8: the PRO X SUPERLIGHT 2, the PRO X 2 and PRO X 2 DEX mice, the PRO X2 SUPERSTRIKE, the G305 X SUPERLIGHT and others): nobody has seen a macro play on these yet, so after saving one, press the button and tell us in an issue whether it played. See [docs/macros-plan.md](docs/macros-plan.md).
+| G305 LIGHTSPEED | LIGHTSPEED | Works | DPI, status light, report rate, bindings, G-Shift, onboard macros, saving to the mouse, backups. |
+| G Pro Wireless | LIGHTSPEED | Works | DPI, lighting, report rate, bindings, G-Shift, onboard macros, saving to the mouse, backups. |
+| G9x Laser Mouse | USB | Works | DPI, colour, report rate, profiles, bindings, saving to the mouse, backups. |
+| G305 X SUPERLIGHT | LIGHTSPEED | Works | DPI stages, report rate up to 8000 Hz, bindings, G-Shift, lighting, saving to the mouse, backups. |
+| G502 HERO | USB | Works | DPI, lighting, report rate, bindings, G-Shift, onboard macros, saving to the mouse, backups. |
+| PRO X2 SUPERSTRIKE | LIGHTSPEED or USB | Works | DPI stages, report rate up to 8000 Hz, bindings, G-Shift, the clicks' actuation point, rapid trigger and haptics, saving to the mouse, backups, factory profile. |
+| PRO X SUPERLIGHT | LIGHTSPEED or USB | Works | DPI stages, report rate, bindings, G-Shift, onboard macros, saving to the mouse, backups. |
+| G705 | LIGHTSPEED, Bluetooth or USB | Works | DPI stages, report rate, bindings, G-Shift, onboard macros, lighting with Immerse, startup and shutdown effects, saving to the mouse, backups, factory profile. |
+| G502 LIGHTSPEED | LIGHTSPEED | Partial | DPI, lighting, report rate, bindings, G-Shift, onboard macros, invert scrolling, saving. |
+| G502 Proteus Core | USB | Partial | DPI, report rate, its three profiles, bindings, G-Shift, onboard macros, saving to the mouse, backups, factory profile, the logo light. |
+| G604 LIGHTSPEED | LIGHTSPEED | Untested | DPI, report rate, bindings, G-Shift, onboard macros, invert scrolling, saving to the mouse, backups. |
+| G903, G903 HERO | LIGHTSPEED or USB | Untested | DPI, report rate, lighting, bindings, G-Shift, onboard macros, saving to the mouse, backups. |
+| G303, G502 Proteus Spectrum | USB | Untested | DPI, lighting, report rate, bindings, G-Shift, onboard macros, saving to the mouse. |
+| PRO X SUPERLIGHT 2, PRO X 2 DEX | LIGHTSPEED or USB | Untested | DPI stages, report rate up to 8000 Hz, bindings, G-Shift, saving to the mouse, backups, factory profile. |
+| G502 X PLUS | LIGHTSPEED or USB | Untested | DPI stages, report rate, bindings, G-Shift, onboard macros, lighting with its factory effects, saving to the mouse, backups, factory profile. |
+| PRO X 2, G502 X and newer | LIGHTSPEED or USB | Untested | DPI, DPI stages, report rate up to 8000 Hz, bindings, G-Shift. Saving where the profile is like the SUPERLIGHT 2's. |
+| G300, G300s | USB | Untested | DPI levels, report rate, colour and bindings, saved to the mouse. |
+| G600 | USB | Untested | DPI levels, report rate, lighting, DPI Shift, bindings and G-Shift, saved to the mouse. |
+| G500, G500s | USB | Untested | DPI stages, report rate, profiles, bindings, saving to the mouse. |
+| G5, G9, G700, G700s | USB or receiver | Untested | DPI, report rate and the G9's colour, set while G-Lite runs. The G9, and the G700 and G700s on their cable, also save to the mouse and switch profiles. |
+| G203, G102 | USB | Untested | DPI, lighting, report rate, bindings, G-Shift, onboard macros, saving to the mouse, backups. The Prodigy and the LIGHTSYNC. |
 
 ### Headsets
 
 | Device | Connection | Status | What G-Lite can do |
 |---|---|---|---|
-| PRO X Wireless | Its own LIGHTSPEED receiver | Works | Sidetone, turning off when idle, battery, profiles. Equalizer: experimental. |
-| POWERPLAY (the mat, on its receiver) | LIGHTSPEED receiver | Works | The logo's lighting: Off, Static, Cycle and Breathe, colour, brightness and speed, set live and set again when G-Lite starts. Its startup effect is shown; switching it is untried. Not yet: turning charging off. |
-| A50 X, A50 Gen 5 | Its base station, USB | Untested | Volume, the game and voice mix, sidetone, headset tones, the microphone's noise gate, the headphones' and microphone's equalizers, the base station's light, turning off when idle, battery, profiles. See [docs/research/a50x.md](docs/research/a50x.md). |
-| PRO X 2 LIGHTSPEED (USB 0AF7) | Its own LIGHTSPEED receiver | Works | Sidetone, the equalizer (five bands, G HUB's presets), turning off when idle, battery, profiles. See [docs/research/prox2.md](docs/research/prox2.md). |
-| G735, G522 and other G headsets | USB | Report only | Listed in the sidebar so a report can be sent. Nothing can be changed yet. |
+| PRO X Wireless | Its own receiver | Works | Sidetone, auto-off, battery, an equalizer (experimental). |
+| PRO X 2 LIGHTSPEED | Its own receiver | Works | Sidetone, a five-band equalizer, auto-off, battery. |
+| G733 | Its own receiver | Works | Lighting, sidetone, auto-off, battery, an equalizer (experimental). |
+| A50 X, A50 Gen 5 | Base station, USB | Untested | Volume, game and voice mix, sidetone, noise gate, equalizers, the base station's light, auto-off, battery. |
 
-### Speakers
-
-| Device | Connection | Status | What G-Lite can do |
-|---|---|---|---|
-| G560 Gaming Speaker | USB | Works | Lighting effects, colour, speed, brightness and profiles, on all four zones or each one (bottom left, bottom right, top left, top right), on a picture of the speakers, and the Screen effect. Not saved to the speaker. Not yet: the audio visualizer effect, the equalizer. See [docs/G560.md](docs/G560.md). |
-
-### Lights
+### Speakers, lights, microphones and POWERPLAY
 
 | Device | Connection | Status | What G-Lite can do |
 |---|---|---|---|
-| Litra Beam LX, Beam and Glow | USB | Untested | Front light on and off, brightness and colour temperature. On the Beam LX, the back light: on and off, brightness, Static, Breathe, Cycle, Wave and the Screen effect, with a colour for all seven zones or each one, and a live picture of the light. Profiles. See [docs/Litra.md](docs/Litra.md). |
+| G560 Gaming Speaker | USB | Works | Lighting on all four zones or each one, the Screen effect, a picture of the speakers. |
+| POWERPLAY | LIGHTSPEED | Works | The logo's lighting: effect, colour, brightness, speed. |
+| Litra Beam LX, Beam, Glow | USB | Untested | Front light brightness and warmth; the Beam LX's back light and its effects. |
+| Yeti Orb, Yeti GX | USB | Untested | The light's effects and voice effects that follow your voice; the GX's mute, gain and Smart Audio Lock. |
 
-### Microphones
-
-| Device | Connection | Status | What G-Lite can do |
-|---|---|---|---|
-| Yeti Orb | USB | Untested | The light: Off, Static, Breathe and Cycle, and voice effects that follow your voice (brightness, a colour from quiet to loud, a meter across its four light zones). Set again when G-Lite starts. See [docs/microphones.md](docs/microphones.md). |
-| Yeti GX | USB | Untested | Mute, gain and Smart Audio Lock, and the light as on the Yeti Orb. See [docs/microphones.md](docs/microphones.md). |
-
-**Works** means tried on the real device. **Partial** means tried on the real device, with some of its features not done yet. **Untested** means built from documentation and reports, and not yet tried on the real device. Devices that aren't saved to are set again by G-Lite each time it starts.
-
-### Other Logitech devices
+### Other Logitech mice and keyboards
 
 | Device | Connection | Status | What G-Lite can do |
 |---|---|---|---|
-| MX Mechanical Mini | Bluetooth or Bolt receiver | Works | The backlight: on and off, automatic or a level from 0 (off) to 7, its effects (Static, Contrast, Breathing, Waves, Reaction, Random), how long before it fades, and battery saving, on a picture of the keyboard (with ISO's Enter when its layout is ISO). F1–F12 as media keys or standard keys, turning off Caps Lock, Scroll Lock, Insert or the Windows key, and Easy-Switch with each computer's name. Levels and automatic need firmware 72.03 or later (Logi Options+ updates it). Tried on a real keyboard over Bluetooth; battery saving not tried yet. |
-| MX Master, MX Anywhere, MX Keys, MX Mechanical, Craft, Signature M650, K380s, MX Creative Keypad and other Logitech devices | Bolt or Unifying receiver, or USB | Untested | Pointer speed, SmartShift and the wheel's mode, inverted scrolling, the thumb wheel's direction, a mouse's buttons swapped among those it allows, the backlight and its effects, brightness, F1–F12 as media keys, turning off keys, the Craft's crown, layout and key assignments, and switching computers (Easy-Switch), when the device has them. The MX Keys S, the MX Mechanical, the Craft and the K380s get a picture of their keys, like the MX Mechanical Mini; F1–F12 as media keys was tried on a real MX Keys S. G-Lite sets your changes again when the device comes back. Shortcuts and apps on buttons, gestures and per-app settings stay in Logi Options+. See [docs/other-devices.md](docs/other-devices.md). |
+| MX Mechanical Mini | Bluetooth or Bolt | Works | Backlight brightness, effects and fading, on a picture of the keyboard; F1–F12, disabled keys, Easy-Switch. |
+| MX Master, MX Anywhere, MX Keys, MX Mechanical, Craft, Signature M650, K380s and others | Bolt, Unifying or USB | Untested | Pointer speed, SmartShift, scrolling, bindings, backlight and its effects, F1–F12, disabled keys, the Craft's crown, Easy-Switch. A picture of the MX Keys S, the MX Mechanical, the Craft and the K380s. |
 
-Logitech devices with none of these settings show up in the sidebar with their connection, battery and firmware. Devices that could come next are listed in [#11](https://github.com/csmarvz/g-lite/issues/11).
+- **Works**: tried on the real device.
+- **Partial**: tried, with some features missing.
+- **Untested**: built from specifications and reports, not tried on a real one yet.
+
+The G735, G522 and other G headsets are listed so a report can be sent; nothing can be changed on them yet. Other Logitech devices show their connection, battery and firmware. Devices that could come next are in [#11](https://github.com/csmarvz/g-lite/issues/11).
 
 ## FAQ
 
@@ -158,7 +147,7 @@ To remove G-Lite, quit it from the tray, turn off **Run on startup** in Settings
 G-Lite never sends your data or how you use it anywhere. There are no accounts, no analytics and no tracking.
 
 - A device report stays on your PC. It only leaves when you copy it and paste it somewhere yourself. **Open GitHub issue** opens a new issue in your browser with the report filled in, and nothing is sent until you submit it.
-- The only time G-Lite goes online is to check GitHub for a new version when it starts, and to download one. You can turn that off in Settings (**Check for updates automatically**).
+- The only time G-Lite goes online is to check GitHub for a new version, when it starts and once a day, and to download one. You can turn that off in Settings (**Check for updates automatically**).
 
 ## Project status
 
@@ -196,4 +185,4 @@ Reports help the most, and need no code. To build G-Lite, add a device or send a
 
 MIT. See [LICENSE](LICENSE).
 
-G-Lite isn't made, endorsed or supported by Logitech. Logitech, Logitech G, G HUB, LIGHTSPEED and Litra are trademarks of Logitech.
+G-Lite isn't affiliated with Logitech. Logitech and its product names are trademarks of Logitech.

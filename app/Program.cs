@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.24")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.24")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.1.24-beta")]
+[assembly: System.Reflection.AssemblyVersion("0.1.25")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.25")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1.25-beta")]
 [assembly: System.Reflection.AssemblyTitle("G-Lite")]
 [assembly: System.Reflection.AssemblyProduct("G-Lite")]
 [assembly: System.Reflection.AssemblyCompany("g-lite.org")]
@@ -76,6 +76,8 @@ class MainWindow : Form
         Ui.Style(this, () => BackColor = Theme.Background);
         Ui.Font(this, 9.75f, Ui.Regular);
         FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; ToTray(); } };
+        // Windows ends a program that takes more than 5 s to close.
+        FormClosed += (s, e) => { if (e.CloseReason == CloseReason.WindowsShutDown) HandBack(3000); };
 
         side = Ui.Add(this, new Control(), 0, 0, SidebarWidth, WindowHeight);
         Ui.Style(side, () => side.BackColor = Theme.Sidebar);
@@ -138,7 +140,8 @@ class MainWindow : Form
         FitList();
 
         empty = Ui.Add(this, new EmptyPage(Rescan), SidebarWidth, 0, WindowWidth - SidebarWidth, WindowHeight);
-        rescanSoon.Tick += (s, e) => { rescanSoon.Stop(); Rescan(); };
+        // Waits for a scan that runs, which may have passed over what was just plugged in.
+        rescanSoon.Tick += (s, e) => { if (scanning) return; rescanSoon.Stop(); Rescan(); };
         sleepers.Tick += (s, e) => { if (Visible) Rescan(); };
         batteries.Tick += (s, e) => ReadBatteries();
         if (!demo) batteries.Start();
@@ -205,10 +208,14 @@ class MainWindow : Form
         var checkNow = Ui.Add(updatesBox, new FlatButton { Text = "Check for updates" }, Rows.Width - Rows.Inset - 180, 2 * rowHeight + (rowHeight - 32) / 2, 180, 32);
         checkNow.Click += (s, e) => { ShowUpdatePage(true); CheckUpdates(true); };
 
-        var start = Rows.Section(settings.Sheet, "Startup", ref sectionTop, new RoundedBox(), rowHeight);
+        var start = Rows.Section(settings.Sheet, "Startup", ref sectionTop, new RoundedBox(), 2 * rowHeight);
         Rows.Row(start, 0, "Run on startup", "");
         runToggle = Ui.Add(start, new Toggle { AccessibleName = "Run on startup" }, Rows.Width - Rows.Inset - 40, (rowHeight - 22) / 2, 40, 22);
         runToggle.Changed += () => SetStartup(runToggle.Checked);
+        Rows.Row(start, rowHeight, "Start minimized in tray", "");
+        var minimizedToggle = Rows.Toggle(start, rowHeight, "Start minimized in tray");
+        minimizedToggle.Checked = StartMinimized;
+        minimizedToggle.Changed += () => StartMinimized = minimizedToggle.Checked;
 
         var services = new ServicesBox(demo);
         // Keys Logi Options+ diverted are dead once it's gone (docs/mx-key-bindings.md).
@@ -519,7 +526,7 @@ class MainWindow : Form
             .ToList();
         var widePaths = list.Where(device => device.IsA50X).Select(device => device.Path).Distinct().OrderBy(path => path).ToList();
         var key = string.Join("|", paths.Concat(widePaths));
-        if (key == watched) return;
+        if (key == watched && (watch == null || !watch.Ended)) return;
         watched = key;
         if (watch != null) watch.Dispose();
         watch = paths.Count + widePaths.Count == 0 ? null : new DeviceWatcher(paths, widePaths, Heard);
@@ -616,11 +623,12 @@ class MainWindow : Form
         if (shown == page) { if (page is IPage) ((IPage)page).Hidden(); shown = null; }
         pages.Remove(key);
         page.Dispose();
+        Ui.Forget();
         DeviceListItem item;
         if (items.TryGetValue(key, out item)) { items.Remove(key); item.Dispose(); }
     }
 
-    void WaitAll() { foreach (var page in pages.Values.OfType<IPage>()) page.Queue.Wait(5000); }
+    void WaitAll(int milliseconds) { Task.WaitAll(pages.Values.OfType<IPage>().Select(page => page.Queue).ToArray(), milliseconds); }
 
     int S(float value) { return (int)Math.Round(value * scale); }
 
@@ -739,8 +747,16 @@ class MainWindow : Form
         if (shown is KeyboardPage) ((KeyboardPage)shown).CheckKeyboard();
     }
 
+    // For a start by hand: Windows' own (--tray) always stays in the tray, and one after an update (--restart) shows the window.
+    static bool StartMinimized
+    {
+        get { return Settings.Get("start-minimized") == "1"; }
+        set { Settings.Set("start-minimized", value ? "1" : "0"); }
+    }
+
     void SetStartup(bool on)
     {
+        if (demo) return;
         using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
             if (on) key.SetValue("GLite", "\"" + Application.ExecutablePath + "\" --tray");
             else key.DeleteValue("GLite", false);
@@ -870,13 +886,15 @@ class MainWindow : Form
             return;
         }
         HidePanel();
-        WaitAll();
+        WaitAll(5000);
         if (TrayIcons != null) TrayIcons.Hide();
         Application.Exit();
     }
 
+    // The daily check can find a version while one downloads.
     void Install(string version)
     {
+        if (updatePage.Busy) return;
         available = version;
         Log.Add("", "update", "Downloading " + version + (demo ? " (demo, nothing is downloaded)" : ""));
         ShowRow("Downloading…", "download", null);
@@ -1003,11 +1021,16 @@ class MainWindow : Form
 
     // The screen shown is left first and every device's queue finished, so what it hands back on leaving (a mouse's light control,
     // a keyboard's lighting) reaches the device: the tray's Quit didn't wait.
-    public void Quit()
+    void HandBack(int milliseconds)
     {
         HidePanel();
         foreach (var page in pages.Values.OfType<DevicePage>()) page.ToOnboard();
-        WaitAll();
+        WaitAll(milliseconds);
+    }
+
+    public void Quit()
+    {
+        HandBack(5000);
         Application.Exit();
     }
 
@@ -1035,15 +1058,37 @@ class MainWindow : Form
             LogitechSoftware.StopHosts = software => null;
         }
         using (var mutex = new Mutex(true, demo ? "GLiteDemo" : "GLite", out fresh))
+        using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, (demo ? "GLiteDemo" : "GLite") + " show"))
         {
             if (!fresh && args.Contains("--restart"))
                 try { fresh = mutex.WaitOne(15000); } catch (AbandonedMutexException) { fresh = true; }
-            if (!fresh) return;
+            // Started again while it runs in the tray: that one shows its window, which only the program just started can let it bring to
+            // the front.
+            if (!fresh)
+            {
+                if (args.Contains("--tray")) return;
+                WindowHelpers.LetOthersActivate();
+                show.Set();
+                return;
+            }
+            // The demo's files are its own. Before anything reads a setting.
+            if (demo)
+            {
+                Func<string, string> own = name => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo " + name);
+                Settings.Location = own("settings.txt");
+                MacroList.Location = own("macros.txt");
+                Backups.Root = own("backups");
+                Log.File = own("log.txt");
+            }
             Settings.Init();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Add("", "error", "G-Lite stopped: " + e.ExceptionObject);
+            Application.ThreadException += (s, e) =>
+            {
+                Log.Add("", "error", e.Exception.ToString());
+                using (var dialog = new ThreadExceptionDialog(e.Exception)) if (dialog.ShowDialog() == DialogResult.Abort) Application.Exit();
+            };
             Theme.Apply();
             Application.EnableVisualStyles();
-            if (demo) Backups.Root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo backups");
-            if (demo) Log.File = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GLite demo log.txt");
             Log.Add("", "start", "G-Lite " + Application.ProductVersion + (demo ? " demo" : "") + ", " + Report.Windows());
             if (!demo) Updater.Cleanup();
             var fake = demo ? FakeHidpp.WithKeyBindings() : null;
@@ -1146,19 +1191,28 @@ class MainWindow : Form
             SystemEvents.DisplaySettingsChanged += (s, e) => panel.RefreshIcons();
             SystemEvents.UserPreferenceChanged += (s, e) => { panel.RefreshIcons(); Theme.Apply(); };
             if (args.Contains("--restart")) panel.SetNote("Successfully updated to v" + Application.ProductVersion);
-            using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true))
+            if (!demo) using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true))
             {
                 var run = key == null ? null : key.GetValue("GLite") as string;
                 if (run != null && !run.Contains("--tray")) key.SetValue("GLite", run + " --tray");
             }
-            if (!args.Contains("--tray")) panel.ShowPanel();
+            if (!args.Contains("--tray") && (args.Contains("--restart") || !StartMinimized)) panel.ShowPanel();
             else
             {
                 var settle = new System.Windows.Forms.Timer { Interval = 15000 };
                 settle.Tick += (s, e) => { settle.Dispose(); if (!panel.Visible) WindowHelpers.Trim(); };
                 settle.Start();
             }
-            if (Updater.CheckForUpdates) panel.CheckUpdates(false);
+            Action check = () => { if (Updater.CheckForUpdates) panel.CheckUpdates(false); };
+            check();
+            var daily = new System.Windows.Forms.Timer { Interval = 24 * 60 * 60 * 1000 };
+            daily.Tick += (s, e) => check();
+            daily.Start();
+            ThreadPool.RegisterWaitForSingleObject(show, (ignored, timedOut) =>
+            {
+                try { panel.BeginInvoke((Action)panel.ShowPanel); }
+                catch (InvalidOperationException) { }
+            }, null, -1, false);
             Application.Run();
             icons.Hide();
         }

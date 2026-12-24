@@ -102,7 +102,9 @@ class ZonesPage : DevicePage
     readonly string noun;
     MouseLight[] current, sent;
     volatile List<Dictionary<int, int>> zones;
-    bool loading, screening, framing, snapping;
+    // As last read: a failed call clears zones (Lost).
+    List<Dictionary<int, int>> zonesRead;
+    bool loading, reading, screening, framing, snapping;
     int sequence, picked, selectedZone;
     List<int> segZones = new List<int>();
     // The Screen effect's colours shown (sampler.Shown) and last sent.
@@ -155,7 +157,7 @@ class ZonesPage : DevicePage
     volatile int layout = -1;
     List<int> keyZones;
 
-    internal override bool Busy { get { return debounce.Enabled; } }
+    internal override bool Busy { get { return debounce.Enabled || sampler.Capturing; } }
 
     readonly Label speedValue, brightValue, boostValue, rateValue;
     readonly SegmentedPicker zonePicker, directions;
@@ -387,16 +389,18 @@ class ZonesPage : DevicePage
             };
         if (picture != null || speakers != null)
         {
-            frameTimer.Tick += (s, e) => ShowFrame();
-            frameTimer.Start();
+            // Stopped while the window is in the tray, which doesn't raise VisibleChanged here; shown again, it does.
+            frameTimer.Tick += (s, e) => { if (Visible) ShowFrame(); else frameTimer.Stop(); };
+            VisibleChanged += (s, e) => { if (Visible) frameTimer.Start(); };
         }
         snapTimer.Tick += (s, e) => Snap();
 
         current = ZoneLighting.FromText(Settings.Get(Remembered), Count);
         if (speakerSet && Settings.Get(Active) == "1") ScreenOn();
         RefreshControls();
-        if (current != null || screening) Load();
     }
+
+    protected override bool SendsAgain { get { return base.SendsAgain || current != null || screening; } }
 
     protected override void Dispose(bool disposing)
     {
@@ -405,13 +409,14 @@ class ZonesPage : DevicePage
             debounce.Dispose();
             screenTimer.Dispose();
             snapTimer.Dispose();
-            frameTimer.Dispose();
             audioTimer.Dispose();
             if (audio != null) audio.Dispose();
             liveTimer.Dispose();
             if (animation != null) animation.Dispose();
         }
         base.Dispose(disposing);
+        // Last: closing raises VisibleChanged, which starts it.
+        if (disposing) frameTimer.Dispose();
     }
 
     // The speakers' zone names need a wider picker than the keyboards' Keys and Logo, or Zone 1 to 5.
@@ -428,7 +433,7 @@ class ZonesPage : DevicePage
     // An area showing zone 0's effect, which it can't take itself, is shown and edited as Static.
     MouseLight Own(int zone, MouseLight light)
     {
-        var listed = zones;
+        var listed = zones ?? zonesRead;
         if (light == null || zone == 0 || listed == null || zone >= listed.Count
             || !ZoneLighting.IsArea(listed[zone][ZoneLighting.Place]) || listed[zone].ContainsKey(light.Effect))
             return light;
@@ -439,7 +444,7 @@ class ZonesPage : DevicePage
 
     void Edit(Action<MouseLight> change, bool now)
     {
-        var known = zones;
+        var known = zones ?? zonesRead;
         if (loading || known == null) return;
         if (current == null) current = Enumerable.Range(0, Count).Select(i => new MouseLight()).ToArray();
         if (picked == 0)
@@ -587,7 +592,7 @@ class ZonesPage : DevicePage
                 ZoneLighting.SendKeys(hidpp, changes);
             }
             finally { framing = false; }
-        }, null, message => { sentKeys = null; liveClaimed = false; });
+        }, null, message => { framing = false; sentKeys = null; liveClaimed = false; });
     }
 
     void ShowLiveFrame(int[] frameColors)
@@ -690,7 +695,7 @@ class ZonesPage : DevicePage
                 }
             }
             finally { framing = false; }
-        }, null, message => { audioSent = -1; });
+        }, null, message => { framing = false; audioSent = -1; });
     }
 
     static int Scale(int color, double factor)
@@ -784,7 +789,7 @@ class ZonesPage : DevicePage
                 framed = frame;
             }
             finally { framing = false; }
-        }, null, message => { framed = null; });
+        }, null, message => { framing = false; framed = null; });
     }
 
     void Snap()
@@ -1034,6 +1039,8 @@ class ZonesPage : DevicePage
         var want = current.Select(zoneLight => zoneLight == null ? null : zoneLight.Clone()).ToArray();
         // Kept while the Screen effect runs too: they're the lights it goes back to, and a preset may have just set them.
         Settings.Set(Remembered, ZoneLighting.ToText(want));
+        // After a failed call the zones are read again, which sends what's shown.
+        if (zones == null && zonesRead != null && !reading) { Load(); return; }
         if (screening) return;
         var listed = zones;
         int startedAt = ++sequence;
@@ -1101,6 +1108,8 @@ class ZonesPage : DevicePage
     public override void Load()
     {
         debounce.Stop();
+        reading = true;
+        int startedAt = sequence;
         ShowStatus("Reading the " + noun + "…");
         List<Dictionary<int, int>> read = null;
         Dictionary<int, bool?> powerOnRead = null;
@@ -1121,7 +1130,10 @@ class ZonesPage : DevicePage
             if (want != null) Apply(hidpp, read, want);
         }, () =>
         {
-            zones = read;
+            reading = false;
+            // Without the zones, a change made meanwhile wasn't sent.
+            bool unsent = zones == null && startedAt != sequence;
+            zones = zonesRead = read;
             powerOn = powerOnRead;
             framed = null;
             if (picture != null) keyZones = KeyZones();
@@ -1140,7 +1152,8 @@ class ZonesPage : DevicePage
                 if (picked > segZones.Count) picked = 0;
             }
             RefreshControls();
+            if (unsent) Send();
             Loaded();
-        });
+        }, message => { reading = false; ShowStatus(message, true); });
     }
 }

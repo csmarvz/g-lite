@@ -537,7 +537,8 @@ static class MouseProtocol
     // Formats 6 to 8: only the DPI stages, the default stage, the rate for the link in use, the buttons and, on a 0x8071 mouse
     // (SavesRgbLight), the light records change; the rest stays as read. The lighting flags at 0xFC go to 0 with the records, as
     // OMM writes them for an effect per cluster (3 is one effect across both clusters, docs/research/omm).
-    public static byte[] BuildWide(byte[] old, MouseSettings want, bool wired, List<byte[]> clusters = null, bool analogButtons = false)
+    public static byte[] BuildWide(byte[] old, MouseSettings want, bool wired, List<byte[]> clusters = null, bool analogButtons = false,
+        int highestDpi = 0xFFFF)
     {
         var built = (byte[])old.Clone();
         var stages = WideStagesOf(built);
@@ -551,7 +552,7 @@ static class MouseProtocol
             int stageDpi = stage == i ? want.Dpi : want.StageDpi(stage, stages[stage]);
             int at = WideStagesAt + WideStageLength * stage, x = stages[stage], y = built[at + 2] | built[at + 3] << 8;
             if (stageDpi == x) continue;
-            int newY = y == x || y == 0 || y == 0xFFFF ? stageDpi : (int)Math.Round((double)y * stageDpi / x);
+            int newY = y == x || y == 0 || y == 0xFFFF ? stageDpi : (int)Math.Min(highestDpi, Math.Round((double)y * stageDpi / x));
             built[at] = (byte)stageDpi;
             built[at + 1] = (byte)(stageDpi >> 8);
             built[at + 2] = (byte)newY;

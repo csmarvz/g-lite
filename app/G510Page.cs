@@ -154,7 +154,16 @@ class G510Page : DevicePage
 
         for (int set = 0; set < lights.Length; set++) lights[set] = G510Settings.FromText(Settings.Get(Remembered(set)));
         RefreshControls();
-        if (lights.Any(remembered => remembered != null)) Load();
+    }
+
+    // The G keys are listened to once the keyboard was read.
+    protected override bool SendsAgain
+    {
+        get
+        {
+            return base.SendsAgain || lights.Any(light => light != null)
+                || gKeys.Any(set => set.Any(binding => !binding.SequenceEqual(G510Keys.Unbound)));
+        }
     }
 
     protected override void Dispose(bool disposing)
@@ -413,6 +422,8 @@ class G510Page : DevicePage
         RefreshControls();
     }
 
+    bool unheard;
+
     void Listen()
     {
         if (Demo || listener != null) return;
@@ -421,17 +432,25 @@ class G510Page : DevicePage
             listener = new GKeyListener(found.Path, model, GKey,
                 set => { if (IsHandleCreated) BeginInvoke((Action)(() => PickBank(set))); },
                 why => { if (IsHandleCreated) BeginInvoke((Action)(() => Unheard(why))); });
+            unheard = false;
             SyncGuard();
             Log.Add(DeviceLabel, "found", "listening to the G keys");
         }
         catch (IOException ex) { Log.Add(DeviceLabel, "error", ex.Message); }
     }
 
-    // The keyboard went away: the next load listens again.
+    // The keyboard went away: the next load listens again. Back before a scan missed it, the scan that finds it loads.
     void Unheard(string why)
     {
         Log.Add(DeviceLabel, "found", "stopped listening to the G keys: " + why);
         StopListening();
+        unheard = true;
+    }
+
+    public override void SetFound(FoundDevice device)
+    {
+        base.SetFound(device);
+        if (unheard) Load();
     }
 
     void StopListening()

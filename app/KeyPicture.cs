@@ -7,12 +7,11 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 
-class KeyPicture : DrawnControl
+class KeyPicture : MovingPicture
 {
     readonly List<RectangleF> keys = new List<RectangleF>();
     readonly List<Tuple<PointF, double>> ripples = new List<Tuple<PointF, double>>();
     readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly Timer timer = new Timer { Interval = 33 };
     readonly Random random = new Random();
     List<int> ids = new List<int>();
     List<string> names = new List<string>();
@@ -52,11 +51,9 @@ class KeyPicture : DrawnControl
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
         SetModel(layout);
-        timer.Tick += (s, e) => { if (Visible && !Picking) Invalidate(); };
-        // Not while Device pictures is off, which leaves the picture 0 high and still Visible.
-        VisibleChanged += (s, e) => timer.Enabled = Visible && Height > 0;
-        SizeChanged += (s, e) => timer.Enabled = Visible && Height > 0;
     }
+
+    protected override bool Moves { get { return !Picking; } }
 
     public void SetModel(KeyLayout layout)
     {

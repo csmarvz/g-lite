@@ -29,6 +29,7 @@ class Script : IDisposable
     readonly List<string> lines = new List<string>();
     readonly object gate = new object();
     readonly TraceHost host;
+    bool inStep;
     public readonly Control Page;
 
     public Script(Func<Control> make)
@@ -66,11 +67,15 @@ class Script : IDisposable
 
     public static bool Timing;
 
+    // A step inside another isn't written or waited for: it comes while the page still works on what the outer one started.
     public void Do(string what, Action action)
     {
+        if (inStep) { action(); return; }
         Add(what);
         var started = DateTime.UtcNow;
-        action();
+        inStep = true;
+        try { action(); }
+        finally { inStep = false; }
         Wait();
         if (Timing) Console.WriteLine("  " + what + " " + (int)(DateTime.UtcNow - started).TotalMilliseconds + " ms");
         Add("  = " + State());
@@ -225,6 +230,62 @@ class Script : IDisposable
         menu.Dispose();
     }
 
+    // Inside a step: the page works until its status line shows this.
+    public void Until(string status) { Until(() => All<StatusLine>().Any(line => line.Shown == status), "the status never was " + status); }
+
+    public void Until(Func<bool> reached, string failure)
+    {
+        var end = DateTime.UtcNow.AddSeconds(20);
+        Slower(() =>
+        {
+            while (!reached())
+            {
+                if (DateTime.UtcNow > end) throw new TimeoutException(failure);
+                Application.DoEvents();
+            }
+        });
+    }
+
+    // The fake device answers slower while the page is watched, or a whole read would pass between two looks.
+    static void Slower(Action watch)
+    {
+        int latency = Latency.Ms;
+        Latency.Ms = 2;
+        try { watch(); }
+        finally { Latency.Ms = latency; }
+    }
+
+    // Inside a step: until the page works on what was changed.
+    public void UntilWorking()
+    {
+        Slower(() => { while (((IPage)Page).Queue.IsCompleted) Application.DoEvents(); });
+    }
+
+    // Inside a step: the button is off, and stays off until the page's work is done.
+    public void StaysOff(string name)
+    {
+        var button = Find<DrawnControl>(name);
+        Slower(() =>
+        {
+            bool done;
+            do
+            {
+                done = ((IPage)Page).Queue.IsCompleted;
+                Application.DoEvents();
+                if (button.Enabled) throw new InvalidOperationException(button.Text + " came on");
+            }
+            while (!done || !((IPage)Page).Queue.IsCompleted);
+        });
+    }
+
+    // Inside a step, right after a restore: the whole screen is off until the device is read back.
+    public void OffUntilRead()
+    {
+        if (Page.Enabled) throw new InvalidOperationException("the screen is on during a restore");
+        Until(() => Page.Enabled, "the screen stayed off after a restore");
+        if (!((IPage)Page).Queue.IsCompleted) throw new InvalidOperationException("the screen came on before the device was read");
+    }
+
     static int Index(List<string> items, string item, string name)
     {
         int i = items.IndexOf(item);
@@ -260,6 +321,8 @@ class Script : IDisposable
         return found[0];
     }
 
+    // Until the page has nothing left to do: its queue is empty, no send or capture waits (Busy), and 30 ms brought no new line. Work a
+    // page does elsewhere (a timer, another thread) must show in its Busy, or it lands in the next step.
     public void Wait()
     {
         var page = Page as DevicePage;
@@ -275,7 +338,7 @@ class Script : IDisposable
             int lineCount;
             lock (gate) lineCount = lines.Count;
             if (lineCount != count || !queue.IsCompleted || (page != null && page.Busy)) { count = lineCount; still = DateTime.UtcNow; }
-            else if ((DateTime.UtcNow - still).TotalMilliseconds > 150) return;
+            else if ((DateTime.UtcNow - still).TotalMilliseconds > 30) return;
             if (DateTime.UtcNow > end) throw new TimeoutException("the screen didn't settle");
         }
     }
@@ -438,7 +501,7 @@ static class Traces
             script.Pick("Effect", "Audio");
             script.Press("Solid color");
             script.Pick("Effect", "Cycle");
-            script.Do("quit", () => page.Exiting());
+            script.Do("Windows shuts down", () => page.ToOnboard());
             return script.Text;
         }
     }
@@ -723,6 +786,12 @@ static class Traces
             {
                 if (keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key]))) return;
                 throw new InvalidOperationException("a file was written");
+            });
+            script.Pick("Effect", "Aurora");
+            script.Do("Windows shuts down while G-Lite draws the effect", () =>
+            {
+                typeof(KeyboardPage).GetField("claimed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(page, true);
+                page.ToOnboard();
             });
             script.Do("quit", () => page.Exiting());
             return script.Text;
@@ -1124,7 +1193,302 @@ static class Traces
             script.Press("Revert changes");
             text = script.Text;
         }
-        return text + Restart(found, () => new FakeLight());
+        text += Restart(found, () => new FakeLight());
+        // Only the back light's brightness set: its colours, which can't be read, are neither kept nor sent at the next start.
+        Settings.Remove("preset." + found.SettingsKey);
+        Settings.Remove("lighting." + found.SettingsKey);
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeLight())))
+        {
+            script.Slide("Back brightness", 40);
+            script.Menu("More preset actions", "Save as new preset…");
+            script.Type("Dim");
+            script.Press("Save");
+            script.Slide("Back brightness", 60);
+            script.Press("Revert changes");
+            text += "brightness only\n" + script.Text;
+        }
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeLight())))
+            return text + "restart\n" + script.Text;
+    }
+
+    // Changes made while a save or a read runs stay, not saved, and a save or a restore the device refuses leaves Save on. A
+    // profile picked meanwhile drops them, and during a restore nothing can be changed.
+    static string Edits()
+    {
+        var mouse = new FoundDevice
+        {
+            Key = "trace|editsmouse", Name = "G Pro Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
+            WirelessId = 0x4079, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 }
+        };
+        var device = FakeMouse.ProWireless();
+        DevicePage page = null;
+        string text;
+        // Not through its menu, whose line would land anywhere among the messages of a save.
+        Action restore = () => typeof(MousePage).GetMethod("Restore", BindingFlags.NonPublic | BindingFlags.Instance)
+            .Invoke(page, new object[] { null, "the factory profile" });
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(mouse).Make(mouse, device)))
+        {
+            script.Slide("Brightness", 30);
+            script.Do("press Save to P1, Color FF2020 before it's done", () => { script.Press("Save to P1"); script.Press("Color FF2020"); });
+            script.Do("press Save to P1, Revert before it's done", () => { script.Press("Save to P1"); script.Press("Revert changes"); });
+            script.Press("Revert changes");
+            script.Pick("View", "Bindings");
+            script.Pick("Left side, back", "Forward");
+            script.Do("press Save to P1, Left side, front to Back before it's done", () => { script.Press("Save to P1"); script.Pick("Left side, front", "Back"); });
+            script.Do("the mouse is read again, Left side, back to Middle click before it's done", () => { page.Load(); script.Pick("Left side, back", "Middle click"); });
+            device.RefuseWrites = true;
+            script.Press("Save to P1");
+            script.Menu("Backups", "Restore the factory profile to P1");
+            device.RefuseWrites = false;
+            script.Press("Save to P1");
+            // A new macro saved while another button changes: the next save finds it where the first one put it.
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "D", Keys.D);
+            script.Press("Stop");
+            script.Press("Onboard macros");
+            script.PickInMenu("Left side, back", "Macros", "Macro 2");
+            script.Do("press Save to P1, Left side, front to Forward before it's done", () => { script.Press("Save to P1"); script.Pick("Left side, front", "Forward"); });
+            script.Press("Save to P1");
+            text = "mouse\n" + script.Text + "P1's left side buttons: " + BitConverter.ToString(device.Sectors[1], 0x2C, 8) + "\n";
+            script.Pick("Left side, front", "Back");
+            script.Do("press Save to P1, the factory profile restored before it's done", () =>
+            {
+                script.Press("Save to P1");
+                restore();
+            });
+            script.Pick("Left side, front", "Back");
+            script.Do("the factory profile restored, the screen off until it's read", () => { restore(); script.OffUntilRead(); });
+            script.PickInMenu("Left side, back", "Macros", "Macro 2");
+            script.Do("press Save to P1, the mouse's profile event before it's done", () =>
+            {
+                script.Press("Save to P1");
+                ((MousePage)page).Heard(device.FeatureIndex(0x8100), 0);
+            });
+            script.Pick("Left side, front", "Back");
+            script.Do("press Save to P1, P2 picked while the mouse is read: Save stays off", () =>
+            {
+                script.Press("Save to P1");
+                script.Until("Reading the mouse…");
+                script.Pick("Onboard profile", "P2");
+                script.StaysOff("Save to P1");
+            });
+            text = "mouse\n" + script.Text + text.Substring(text.LastIndexOf("P1's left side buttons"));
+        }
+        // A light the mouse forgets at the save's reload is sent again, and Revert keeps it.
+        var g305 = new FoundDevice
+        {
+            Key = "trace|edits305", Name = "G305 Lightspeed Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
+            WirelessId = 0x4074, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1000, 0x1D4B, 0x2201, 0x8060, 0x8070, 0x8100 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(g305).Make(g305, FakeMouse.G305())))
+        {
+            script.Pick("Effect", "Static");
+            script.Press("Color FFD000");
+            script.Pick("DPI stage", "400");
+            script.Do("press Save to mouse, DPI stage 800 before it's done", () => { script.Press("Save to mouse"); script.Pick("DPI stage", "800"); });
+            script.Press("Revert changes");
+            script.Pick("View", "Bindings");
+            script.Do("the mouse is read again, Wheel click to Back before it's done", () => { page.Load(); script.Pick("Wheel click", "Back"); });
+            script.Press("Revert changes");
+            text += "G305\n" + script.Text + "kept light " + Settings.Get("lighting." + g305.SettingsKey) + "\n";
+        }
+        // A light picked during the save stays live: control isn't given back to the mouse, which would show the saved one.
+        var g203 = new FoundDevice
+        {
+            Key = "trace|edits203", Name = "G203 LIGHTSYNC Gaming Mouse", Kind = "mouse", Link = "USB", Index = 0xFF, Models = "USB C092",
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x2201, 0x8060, 0x8071, 0x8081, 0x8100 }
+        };
+        device = FakeMouse.G203Lightsync();
+        using (var script = Begin(() => DeviceTable.For(g203).Make(g203, device)))
+        {
+            script.Pick("Effect", "Static");
+            script.Press("Color FF2020");
+            script.Do("press Save to mouse, Color 3080FF before it's done", () => { script.Press("Save to mouse"); script.Press("Color 3080FF"); });
+            text += "G203\n" + script.Text + "control " + device.Control + "\n";
+        }
+        var g515 = new FoundDevice
+        {
+            Key = "trace|edits515", Name = "G515 LIGHTSPEED TKL", Kind = "keyboard",
+            Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B4, Features = Keyboard
+        };
+        using (var script = Begin(() => DeviceTable.For(g515).Make(g515, new FakeHidpp())))
+        {
+            script.Pick("Effect", "Static");
+            script.Do("press Save to keyboard, Effect Cycle before it's done", () => { script.Press("Save to keyboard"); script.Pick("Effect", "Cycle"); });
+            script.Do("press Save to keyboard, Revert before it's done", () => { script.Press("Save to keyboard"); script.Press("Revert changes"); });
+            script.Do("the factory reset, the screen off until its lighting and key bindings are read", () => { script.Menu("Backups", "Factory reset"); script.OffUntilRead(); });
+            text += "G515\n" + script.Text;
+        }
+        var g915 = new FoundDevice
+        {
+            Key = "trace|edits915", Name = "G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard",
+            Link = "LIGHTSPEED", Index = 1, WirelessId = 0x408E,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x8040, 0x8071, 0x8081, 0x8100 }
+        };
+        var keyboard = new FakeG915();
+        using (var script = Begin(() => DeviceTable.For(g915).Make(g915, keyboard)))
+        {
+            script.Pick("Effect", "Static");
+            keyboard.RefuseWrites = true;
+            script.Press("Save to M1");
+            script.Menu("Backups", "Restore the factory profile");
+            keyboard.RefuseWrites = false;
+            script.Do("the factory profile restored, the screen off until it's read", () => { script.Menu("Backups", "Restore the factory profile"); script.OffUntilRead(); });
+            script.Pick("Effect", "Static");
+            script.Do("press Save to M1, Effect Cycle before it's done", () => { script.Press("Save to M1"); script.Pick("Effect", "Cycle"); });
+            script.Do("press Save to M1, M2 picked before it's done: Save stays off", () =>
+            {
+                script.Press("Save to M1");
+                script.Pick("Onboard profile", "M2");
+                script.StaysOff("Save to M2");
+            });
+            text += "G915 TKL\n" + script.Text;
+        }
+        // A new macro saved while another G key changes: the next save finds it where the first one put it.
+        var g815 = new FoundDevice
+        {
+            Key = "trace|edits815", Name = "G815 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x4522, 0x4540, 0x8040, 0x8071, 0x8100 }
+        };
+        using (var script = Begin(() => DeviceTable.For(g815).Make(g815, new FakeG915())))
+        {
+            script.Press("Onboard macros");
+            script.Press("New macro");
+            script.Press("Record");
+            script.TypeKeys("Steps", "D", Keys.D);
+            script.Press("Stop");
+            script.Press("Onboard macros");
+            script.Pick("View", "Bindings");
+            script.PickInMenu("G5", "Macros", "Macro 1");
+            script.Do("press Save to M1, G4 to Disabled before it's done", () => { script.Press("Save to M1"); script.Pick("G4", "Disabled"); });
+            script.Press("Save to M1");
+            script.Pick("G4", "Back");
+            script.Do("press Save to M1, M2 picked before it's done: Save stays off", () =>
+            {
+                script.Press("Save to M1");
+                script.Pick("Onboard profile", "M2");
+                script.StaysOff("Save to M2");
+            });
+            text += "G815\n" + script.Text;
+        }
+        var litra = new FoundDevice
+        {
+            Key = "trace|editslitra", Name = "Litra Beam LX", Kind = "light", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1990, 0x8040, 0x8071, 0x8081 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(litra).Make(litra, new FakeLight())))
+        {
+            script.Do("the light is read again, Front light off before it's done", () => { page.Load(); script.Press("Front light on"); });
+            script.Slide("Front brightness", 60);
+            script.Do("the light is lost and read again, a preset with brightness 45 picked before it's done", () =>
+            {
+                Action<string, object[]> call = (name, values) => typeof(LightPage)
+                    .GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, values);
+                call("Lost", null);
+                page.Load();
+                call("ApplyPreset", new object[] { "front:1,200,4000" });
+            });
+            return text + "Litra\n" + script.Text;
+        }
+    }
+
+    // A change after a failed call is sent once the device is read again (a Litra, a G512). A gain moved while the one before is written
+    // is sent too (a Yeti GX).
+    static string LostCalls()
+    {
+        DevicePage page = null;
+        Action lose = () => typeof(DevicePage).GetMethod("Lost", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, null);
+        var litra = new FoundDevice
+        {
+            Key = "trace|lostlitra", Name = "Litra Beam LX", Kind = "light", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1990, 0x8040, 0x8071, 0x8081 }
+        };
+        string text;
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(litra).Make(litra, new FakeLight())))
+        {
+            script.Do("a call failed, Front light off", () => { lose(); script.Press("Front light on"); });
+            script.Do("a call failed, Front brightness 60", () => { lose(); script.Slide("Front brightness", 60); });
+            text = "Litra\n" + script.Text;
+        }
+        var g512 = new FoundDevice
+        {
+            Key = "trace|lost512", Name = "G512 RGB MECHANICAL GAMING KEYBOARD", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x4522, 0x0005, 0x4540, 0x8060, 0x8080, 0x8070 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(g512).Make(g512, FakeSpeaker.G512())))
+        {
+            script.Pick("Effect", "Static");
+            script.Do("a call failed, Color 30D050", () => { lose(); script.Press("Color 30D050"); });
+            script.Do("a call failed, Color FF2020 then 3080FF", () => { lose(); script.Press("Color FF2020"); script.Press("Color 3080FF"); });
+            text += "G512\n" + script.Text;
+        }
+        var g213 = new FoundDevice
+        {
+            Key = "trace|lost213", Name = "Gaming Keyboard G213", Kind = "keyboard", Link = "USB", Index = 0xFF,
+            Features = new[] { 0x0001, 0x0003, 0x4522, 0x0005, 0x4540, 0x8060, 0x8070 }
+        };
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(g213).Make(g213, new FakeSpeaker { Count = 6, G213 = true })))
+        {
+            script.Pick("Effect", "Cycle");
+            script.Pick("Zone", "Zone 2");
+            script.Do("a call failed, Color FF2020", () => { lose(); script.Press("Color FF2020"); });
+            text += "G213\n" + script.Text;
+        }
+        var yeti = DemoDevices.Scan().First(device => device.Key == "demo|yetigx");
+        using (var script = Begin(() => page = (DevicePage)DeviceTable.For(yeti).Make(yeti, DeviceTable.For(yeti).Fake(yeti))))
+        {
+            script.Do("slide Gain 60, 70 while it's written", () => { script.Slide("Gain", 60); script.UntilWorking(); script.Slide("Gain", 70); });
+            script.Do("a call failed, Gain 40", () => { lose(); script.Slide("Gain", 40); });
+            script.Do("a call failed, Effect Static", () => { lose(); script.Pick("Effect", "Static"); });
+            script.Do("a call failed, Color FF2020 then 3080FF", () => { lose(); script.Press("Color FF2020"); script.Press("Color 3080FF"); });
+            return text + "Yeti GX\n" + script.Text;
+        }
+    }
+
+    // A G915 TKL and a G515 whose saved effect G-Lite doesn't know, with idle times of their own: the brightness alone leaves nothing
+    // to save, and an effect picked is saved with those times.
+    static string UnknownLight()
+    {
+        var g915 = new FoundDevice
+        {
+            Key = "trace|unknown915", Name = "G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard",
+            Link = "LIGHTSPEED", Index = 1, WirelessId = 0x408E,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x8040, 0x8071, 0x8081, 0x8100 }
+        };
+        var keyboard = new FakeG915();
+        var profile = keyboard.Sectors[1];
+        foreach (int at in new[] { 0xD0, 0xDB, 0xE6, 0xF1 }) profile[at] = 0x77;
+        FakeHidpp.Hex("58020807").CopyTo(profile, 0x1C);
+        MouseProtocol.WriteChecksum(profile);
+        string text;
+        using (var script = Begin(() => DeviceTable.For(g915).Make(g915, keyboard)))
+        {
+            script.Slide("Brightness", 50);
+            script.Pick("Effect", "Static");
+            script.Press("Save to M1");
+            text = script.Text + "idle times " + BitConverter.ToString(keyboard.Sectors[1], 0x1C, 4) + "\n";
+        }
+        var g515 = new FoundDevice
+        {
+            Key = "trace|unknown515", Name = "G515 LIGHTSPEED TKL", Kind = "keyboard",
+            Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B4, Features = Keyboard
+        };
+        var device = new FakeHidpp();
+        profile = G515Profile.BuildProfile(device.Flash[0x0101], new Lighting { Effect = 0x01, Color = 0xFFFFFF, Dim = 50, Idle = 600, Sleep = 1800 });
+        foreach (int at in new[] { 30, 41, 52, 63 }) profile[at] = 0x77;
+        device.Flash[0x0008] = profile;
+        device.Flash[0x0000] = G515Profile.BuildDirectory(device.Flash[0x0100], profile);
+        using (var script = Begin(() => DeviceTable.For(g515).Make(g515, device)))
+        {
+            script.Slide("Brightness", 50);
+            script.Pick("Effect", "Static");
+            script.Press("Save to keyboard");
+            var times = new Lighting();
+            G515Profile.ReadIdleTimes(device.Flash[0x0008], times);
+            return text + script.Text + "idle times " + times.Idle + ", " + times.Sleep + "\n";
+        }
     }
 
     // The voice effects' frames come from the microphone, so only what picking them sends shows here; MicProtocol.Frame is checked
@@ -2248,7 +2612,8 @@ static class Traces
             Key = "trace|gproslots", Name = "G Pro Wireless Gaming Mouse", Kind = "mouse", Link = "LIGHTSPEED", Index = 1,
             WirelessId = 0x4079, Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 }
         };
-        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        MousePage page = null;
+        using (var script = Begin(() => page = (MousePage)DeviceTable.For(found).Make(found, device)))
         {
             script.Pick("Onboard profile", "P2");
             script.Do("check the directory: P1 and P2 on, P3 to P5 off, a valid CRC", () =>
@@ -2261,7 +2626,32 @@ static class Traces
             script.Press("Save to P2");
             script.Pick("Onboard profile", "P1");
             script.Pick("Onboard profile", "P2");
-            return script.Text;
+            // Changes not saved, and those made while the profile the mouse's button switched to is read, were for the one shown: dropped,
+            // not sent to it nor mixed into it.
+            var saved = (byte[])device.Sectors[1].Clone();
+            Action<int> run = sector =>
+            {
+                device.Call(device.FeatureIndex(0x8100), 3, 0x00, (byte)sector);
+                page.Load();
+            };
+            script.Slide("Brightness", 40);
+            script.Do("the mouse's button runs P1, a light not saved", () => run(1));
+            script.Do("the mouse's button runs P2, the brightness changed before it's read", () => { run(2); script.Slide("Brightness", 70); });
+            script.Do("the mouse's button runs P1, a stage picked before it's read", () => { run(1); script.Pick("DPI stage", "400"); });
+            script.Do("a preset with a rate this mouse doesn't have", () => typeof(MousePage)
+                .GetMethod("ApplyPreset", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, new object[] { "1600,1,30D050,5000,100,4000" }));
+            script.Do("check the screen matches a preset with that rate", () =>
+            {
+                Func<string, object[], object> call = (name, values) => typeof(MousePage)
+                    .GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(page, values);
+                var fields = ((string)call("Current", null)).Split(',');
+                fields[5] = "4000";
+                if (!(bool)call("Matches", new object[] { string.Join(",", fields) })) throw new InvalidOperationException("it doesn't");
+            });
+            script.Press("Save to P1");
+            var changed = Enumerable.Range(0, 253).Where(offset => device.Sectors[1][offset] != saved[offset])
+                .Select(offset => offset.ToString("X2"));
+            return script.Text + "bytes changed by the save: " + string.Join(" ", changed) + "\n";
         }
     }
 
@@ -2480,6 +2870,7 @@ static class Traces
             Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x1300, 0x2201, 0x8060, 0x8070, 0x8100, 0x8110 }
         };
         var device = FakeMouse.G903();
+        string text;
         var read = (byte[])device.Sectors[1].Clone();
         using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
         {
@@ -2489,8 +2880,17 @@ static class Traces
             script.Press("Save to P1");
             var changed = Enumerable.Range(0, 256).Where(offset => device.Sectors[1][offset] != read[offset])
                 .Select(offset => offset.ToString("X2"));
-            return script.Text + "bytes changed by the save: " + string.Join(" ", changed) + ", profile "
+            text = script.Text + "bytes changed by the save: " + string.Join(" ", changed) + ", profile "
                 + (MouseProtocol.Valid(device.Sectors[1]) ? "valid" : "damaged") + "\n";
+        }
+        // The second zone with a light of its own: the first's, shown, picked again goes to both.
+        FakeHidpp.Hex("012020FF").CopyTo(device.Sectors[1], 0xDB);
+        MouseProtocol.WriteChecksum(device.Sectors[1]);
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, device)))
+        {
+            script.Press("Color FF2020");
+            script.Press("Save to P1");
+            return text + script.Text + "zones " + BitConverter.ToString(device.Sectors[1], 0xD0, 4) + ", " + BitConverter.ToString(device.Sectors[1], 0xDB, 4) + "\n";
         }
     }
 
@@ -2728,6 +3128,17 @@ static class Traces
             script.Pick("Onboard profile", "P3");
             script.Pick("DPI up", "Middle click");
             script.Press("Save to P3");
+            // A rate picked keeps the changes not saved yet, and is saved with them.
+            script.Pick("Thumb, back", "Middle click");
+            script.Pick("View", "Settings");
+            script.Pick("Report rate", "250");
+            script.Press("Save to P3");
+            script.Do("check P3 holds 250 Hz", () =>
+            {
+                if (device.Pages[4][G9xRegisters.ReportIntervalAt] != 4) throw new InvalidOperationException("every " + device.Pages[4][G9xRegisters.ReportIntervalAt] + " ms");
+            });
+            script.Pick("Report rate", "125");
+            script.Press("Revert changes");
             return script.Text;
         }
     }
@@ -2972,6 +3383,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g515game", G515Game);
         yield return new KeyValuePair<string, Func<string>>("g515bindings", G515Bindings);
         yield return new KeyValuePair<string, Func<string>>("g515bindmacro", G515BindMacro);
+        yield return new KeyValuePair<string, Func<string>>("unknownlight", UnknownLight);
         yield return new KeyValuePair<string, Func<string>>("g915", G915);
         yield return new KeyValuePair<string, Func<string>>("g815", G815);
         yield return new KeyValuePair<string, Func<string>>("g815macro", G815Macro);
@@ -2992,6 +3404,8 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("rapid", RapidTkl);
         yield return new KeyValuePair<string, Func<string>>("rapidanalog", RapidAnalog);
         yield return new KeyValuePair<string, Func<string>>("g512xanalog", G512XAnalog);
+        yield return new KeyValuePair<string, Func<string>>("edits", Edits);
+        yield return new KeyValuePair<string, Func<string>>("lost", LostCalls);
         yield return new KeyValuePair<string, Func<string>>("litra", Litra);
         yield return new KeyValuePair<string, Func<string>>("superlight", Superlight);
         yield return new KeyValuePair<string, Func<string>>("g502xplus", G502XPlus);
@@ -3051,8 +3465,20 @@ static class Traces
         try { if (Directory.Exists(Backups.Root)) Directory.Delete(Backups.Root, true); } catch (Exception) { }
     }
 
-    public static List<string> Run(string folder, bool record)
+    // only: the traces to run by name (app/tests/<name>.txt), null for all of them.
+    public static List<string> Run(string folder, bool record, string[] only)
     {
+        var traces = All().ToList();
+        if (only != null)
+        {
+            var unknown = only.Where(name => traces.All(trace => trace.Key != name)).ToList();
+            if (only.Length == 0 || unknown.Count > 0)
+                return new List<string>
+                {
+                    "no trace named " + string.Join(", ", unknown) + ". The traces: " + string.Join(", ", traces.Select(trace => trace.Key))
+                };
+            traces = traces.Where(trace => only.Contains(trace.Key)).ToList();
+        }
         Script.Timing = Environment.GetEnvironmentVariable("GLITE_TIMING") == "1";
         Script.ShotFolder = Environment.GetEnvironmentVariable("GLITE_SHOTS");
         if (Script.ShotFolder != null) Directory.CreateDirectory(Script.ShotFolder);
@@ -3062,7 +3488,7 @@ static class Traces
         OtherDevicePage.OptionsPlusStopped = () => false;
         LogitechSoftware.Running = () => hostRunning ? LogitechSoftware.ByIds(new[] { "ghub" }) : new List<LogitechSoftware>();
         LogitechSoftware.StopHosts = software => { hostRunning = false; return null; };
-        foreach (var trace in All())
+        foreach (var trace in traces)
         {
             Fresh();
             hostRunning = false;

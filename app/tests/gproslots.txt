@@ -364,3 +364,392 @@ pick Onboard profile P2
   8100 fnB
   8070 fn0
   = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Cycle Brightness=100 Speed=63 Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+slide Brightness 40
+  8070 fn3  00 02 00 00 00 00 00 1F 40 28
+  8070 fn3  01 02 00 00 00 00 00 1F 40 28
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Cycle Brightness=40 Speed=63 Onboard profile=P2 [Revert] [Save to P2]
+the mouse's button runs P1, a light not saved
+  8100 fn3  00 01
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 (marked 400) Report rate=1k Effect=Static <Color FFFFFF> Brightness=50 Speed=63 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+the mouse's button runs P2, the brightness changed before it's read
+  8100 fn3  00 02
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 02
+  8100 fn5  00 02 00 10
+  8100 fn5  00 02 00 20
+  8100 fn5  00 02 00 30
+  8100 fn5  00 02 00 40
+  8100 fn5  00 02 00 50
+  8100 fn5  00 02 00 60
+  8100 fn5  00 02 00 70
+  8100 fn5  00 02 00 80
+  8100 fn5  00 02 00 90
+  8100 fn5  00 02 00 A0
+  8100 fn5  00 02 00 B0
+  8100 fn5  00 02 00 C0
+  8100 fn5  00 02 00 D0
+  8100 fn5  00 02 00 E0
+  8100 fn5  00 02 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=3200 (marked 400) Report rate=1k Effect=Cycle Brightness=100 Speed=63 Onboard profile=P2 [Revert (off)] [Save to P2 (off)]
+the mouse's button runs P1, a stage picked before it's read
+  8100 fn3  00 01
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Matches the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=2000 (marked 400) Report rate=1k Effect=Static <Color FFFFFF> Brightness=50 Speed=63 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+a preset with a rate this mouse doesn't have
+  2201 fn3  00 06 40
+  8070 fn3  00 01 30 D0 50
+  8070 fn3  01 01 30 D0 50
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 400) Report rate=1k Effect=Static <Color 30D050> Brightness=100 Speed=63 (off) Onboard profile=P1 [Revert] [Save to P1]
+check the screen matches a preset with that rate
+  = status "Applied to the mouse, not saved on it yet" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 400) Report rate=1k Effect=Static <Color 30D050> Brightness=100 Speed=63 (off) Onboard profile=P1 [Revert] [Save to P1]
+press Save to P1
+  8100 fn2
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  01 02 00 90 01 20 03 40 06 80 0C 00 19 FF FF FF
+  8100 fn7  FF 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  80 01 00 01 80 01 00 02 00 06 00 00 80 01 00 08
+  8100 fn7  80 01 00 10 90 05 00 00 80 01 00 08 80 01 00 10
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  44 00 65 00 66 00 61 00 75 00 6C 00 74
+  8100 fn7
+  8100 fn7
+  8100 fn7  01 30 D0 50 00 00 00 00 00 00 00 01 30 D0 50
+  8100 fn7  00 00 00 00 00 00 FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF D2 BF
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  2201 fn1
+  2201 fn2
+  8060 fn0
+  8060 fn1
+  8070 fn0
+  8070 fn1  00 FF
+  8070 fn2  00 00 FF
+  8070 fn2  00 01 FF
+  8070 fn2  00 02 FF
+  8070 fn2  00 03 FF
+  8070 fn1  01 FF
+  8070 fn2  01 00 FF
+  8070 fn2  01 01 FF
+  8070 fn2  01 02 FF
+  8070 fn2  01 03 FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5
+  8100 fn5  00 00 00 10
+  8100 fn5  00 06
+  8100 fn5  00 06 00 10
+  8100 fn5  00 06 00 20
+  8100 fn5  00 06 00 30
+  8100 fn5  00 06 00 40
+  8100 fn5  00 06 00 50
+  8100 fn5  00 06 00 60
+  8100 fn5  00 06 00 70
+  8100 fn5  00 06 00 80
+  8100 fn5  00 06 00 90
+  8100 fn5  00 06 00 A0
+  8100 fn5  00 06 00 B0
+  8100 fn5  00 06 00 C0
+  8100 fn5  00 06 00 D0
+  8100 fn5  00 06 00 E0
+  8100 fn5  00 06 00 EF
+  8100 fn5  01 01 00 10
+  8100 fnB
+  8070 fn0
+  = status "Saved to the mouse" [Report] [Backups] [Onboard macros] G-Lite preset=– [New…] […] View=Settings DPI stage=1600 (marked 400) Report rate=1k Effect=Static <Your color> Brightness=82 Speed=63 (off) Onboard profile=P1 [Revert (off)] [Save to P1 (off)]
+bytes changed by the save: 07 08 D1 D2 D3 DC DD DE

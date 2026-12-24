@@ -18,6 +18,38 @@ static class SelfTest
         return Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
     }
 
+    // Whether a screen that never showed gets its read's answer.
+    static bool ReadsHidden(FoundDevice device)
+    {
+        var support = DeviceTable.For(device);
+        using (var page = (DevicePage)support.Make(device, support.Fake != null ? support.Fake(device) : FakeHidpp.WithKeyBindings()))
+        {
+            string shown = "";
+            page.StatusShown += (text, warn) => shown = text;
+            page.LoadToSendAgain();
+            bool reading = shown.StartsWith("Reading");
+            page.Queue.Wait(5000);
+            System.Windows.Forms.Application.DoEvents();
+            return reading && !shown.StartsWith("Reading");
+        }
+    }
+
+    // The screen and its controls, by name. Its own method, so no local still holds them when they're looked for.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static List<KeyValuePair<string, WeakReference>> ClosedScreen(FoundDevice device)
+    {
+        var support = DeviceTable.For(device);
+        var page = support.Make(device, support.Fake != null ? support.Fake(device) : FakeHidpp.WithKeyBindings());
+        page.CreateControl();
+        var controls = new List<System.Windows.Forms.Control> { page };
+        for (int i = 0; i < controls.Count; i++) controls.AddRange(controls[i].Controls.Cast<System.Windows.Forms.Control>());
+        var held = controls.Select(control => new KeyValuePair<string, WeakReference>(page.GetType().Name + " " + control.GetType().Name,
+            new WeakReference(control))).ToList();
+        page.Dispose();
+        ((IPage)page).Queue.Wait(5000);
+        return held;
+    }
+
     static void Check(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL " + what); Environment.Exit(1); } }
 
     static bool Refused(Action action)
@@ -482,6 +514,59 @@ static class SelfTest
             && dpiText == "1000,1,FFFFFF,5000,100,0,,,,,,0" && MouseSettings.FromText(dpiText).ShiftDpi == 0
             && MouseSettings.FromText("1200,10,30D050,3000,70,0").ShiftStage == -1,
             "a preset keeps the DPI shift stage and DPI after the picked stage; one without them reads none");
+    }
+
+    // What a save leaves as the profile has it when it wasn't changed on the screen.
+    static void CheckKept()
+    {
+        var twoZones = new FakeMouse();
+        Hex("01FF2020000000000000").CopyTo(twoZones.Sectors[1], 0xD0);
+        Hex("012020FF000000000000").CopyTo(twoZones.Sectors[1], 0xDB);
+        MouseProtocol.WriteChecksum(twoZones.Sectors[1]);
+        var before = (byte[])twoZones.Sectors[1].Clone();
+        var driver = new HidppMouse();
+        var state = driver.Read(twoZones);
+        var want = new MouseSettings { Dpi = 800, Stage = 1, Rate = state.Rate, Light = state.Light.Clone() };
+        driver.Save(twoZones, state, before, want);
+        bool zonesKept = twoZones.Sectors[1].Skip(0xD0).Take(22).SequenceEqual(before.Skip(0xD0).Take(22)) && twoZones.Sectors[1][1] == 1;
+        want.Light.Color = 0x30D050;
+        driver.Save(twoZones, state, twoZones.Sectors[1], want);
+        Check(zonesKept && twoZones.Sectors[1].Skip(0xD1).Take(3).SequenceEqual(Hex("30D050")) && twoZones.Sectors[1].Skip(0xDC).Take(3).SequenceEqual(Hex("30D050")),
+            "a save that doesn't change the light leaves two zones with their own; one that does writes both");
+        before.CopyTo(twoZones.Sectors[1], 0);
+        want = new MouseSettings { Dpi = 800, Stage = 1, Light = state.Light.Clone(), LightPicked = true };
+        driver.Save(twoZones, state, before, want);
+        Check(twoZones.Sectors[1].Skip(0xDC).Take(3).SequenceEqual(Hex("FF2020")), "the first zone's light picked again is saved to both");
+        var fresh = FakeMouse.Hero();
+        Hex("012020FF000000000000").CopyTo(fresh.Sectors[0x0101], 0xDB);
+        var freshState = driver.Read(fresh);
+        driver.Setup(fresh, freshState, new MouseSettings { Dpi = 800, Stage = 1, Light = freshState.Light.Clone() });
+        Check(freshState.Fresh && fresh.Sectors[1].Skip(0xD0).Take(22).SequenceEqual(fresh.Sectors[0x0101].Skip(0xD0).Take(22)),
+            "a first save that doesn't change the light keeps each zone's factory one");
+
+        var page = (byte[])new FakeG9x().Pages[2].Clone();
+        page[G9xRegisters.StagesAt + 3] ^= 0x10;
+        MouseProtocol.WriteChecksum(page);
+        int saved = G9xRegisters.StagesOf(page, G9xModel.G9x)[0];
+        var apart = G9xRegisters.Build(page, new MouseSettings { Dpi = saved, Stage = 0 }, G9xModel.G9x);
+        Check(apart.Skip(G9xRegisters.StagesAt).Take(G9xRegisters.StageLength).SequenceEqual(page.Skip(G9xRegisters.StagesAt).Take(G9xRegisters.StageLength)),
+            "a G9x save keeps the picked stage's own Y while its DPI didn't change");
+
+        var wide = FakeMouse.ProX2();
+        Hex("20034006").CopyTo(wide.Sectors[1], 0x09);
+        MouseProtocol.WriteChecksum(wide.Sectors[1]);
+        var wideDriver = new HidppMouse();
+        var wideState = wideDriver.Read(wide);
+        int highest = wideState.Dpis.Max();
+        wideDriver.Save(wide, wideState, wide.Sectors[1], new MouseSettings { Dpi = highest, Stage = 1 });
+        var fast = wide.Sectors[1];
+        Check((fast[0x09] | fast[0x0A] << 8) == highest && (fast[0x0B] | fast[0x0C] << 8) == highest,
+            "a stage's Y, kept at its ratio to X, stops at the mouse's highest DPI");
+
+        var light = new LightState { BackLevel = 40, Colors = Enumerable.Repeat(-1, LightState.Zones).ToArray() };
+        var lightRead = new LightState();
+        Check(light.BackText() == "1,40,,0,5000" && lightRead.ReadBack(light.BackText()) && lightRead.Colors.All(color => color == -1) && lightRead.BackLevel == 40,
+            "a Litra's back light kept without colours reads back without them");
     }
 
     [STAThread]
@@ -1208,6 +1293,26 @@ static class SelfTest
         Check(Settings.Get("skip-version") == "0.0.3-alpha"
             && System.IO.File.ReadAllText(Settings.Location).Contains("skip-version=0.0.3-alpha"),
             "settings are written to the file");
+        using (System.IO.File.Create(Settings.Location + ".new"))
+            Settings.Set("skip-version", "0.0.4-alpha");
+        Check(Settings.Get("skip-version") == "0.0.3-alpha", "settings go to a new file first: a write that fails leaves the old one whole");
+        // A folder by that name refuses the new file as one that takes no new files does.
+        System.IO.File.Delete(Settings.Location + ".new");
+        System.IO.Directory.CreateDirectory(Settings.Location + ".new");
+        Settings.Set("skip-version", "0.0.5-alpha");
+        System.IO.Directory.Delete(Settings.Location + ".new");
+        Check(Settings.Get("skip-version") == "0.0.5-alpha", "settings are written to the file itself where a new one can't be made");
+        Settings.Set("skip-version", "0.0.3-alpha");
+        var writers = new[] { "one.", "two." }.Select(prefix => System.Threading.Tasks.Task.Run(() =>
+        {
+            for (int i = 0; i < 20; i++) Settings.Set(prefix + i, "1");
+        })).ToArray();
+        System.Threading.Tasks.Task.WaitAll(writers);
+        Check(Settings.Keys().Count(key => key.StartsWith("one.") || key.StartsWith("two.")) == 40,
+            "two threads changing settings at once keep each other's");
+        using (System.IO.File.Open(Settings.Location, System.IO.FileMode.Open))
+            Check(Settings.Writable(Settings.Location) && !Settings.Writable(System.IO.Path.Combine(Settings.Location, "settings.txt")),
+                "a settings.txt another program holds is still the one used; one that can't be made isn't");
         int setBright;
         var set = Lighting.FromText(new Lighting { Effect = 0x16, Color = 0x3080FF, Period = 2500, Direction = 6 }.ToText(40),
             out setBright);
@@ -2025,8 +2130,8 @@ static class SelfTest
         var g9xBefore = G9xRegisters.Read(g9xSaver, G9xModel.G9x);
         var g9xOtherPage = (byte[])g9xSaver.Pages[3].Clone();
         var g9xPage = G9xRegisters.Build(g9xSaver.Pages[2],
-            new MouseSettings { Dpi = 1200, Stage = 2, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
-            1000, G9xModel.G9x);
+            new MouseSettings { Dpi = 1200, Stage = 2, Rate = 1000, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
+            G9xModel.G9x);
         G9xRegisters.Store(g9xSaver, g9xBefore, g9xPage, g9xBefore.Profile);
         var g9xAfter = G9xRegisters.Read(g9xSaver, G9xModel.G9x);
         Check(g9xBefore.Writable && g9xSaver.Pages[2].SequenceEqual(g9xPage) && g9xAfter.ProfileOk
@@ -2045,7 +2150,7 @@ static class SelfTest
             new MouseSettings { Dpi = 800, Stage = 1, StageDpis = new[] { 400, 800, 2000, 3200 } }, false);
         var g9xStagesPage = new FakeG9x().Pages[2];
         var g9xTwoStages = G9xRegisters.Build(g9xStagesPage,
-            new MouseSettings { Dpi = 400, Stage = 0, StageDpis = new[] { 400, 800, 2000, 3200 } }, 0, G9xModel.G9x);
+            new MouseSettings { Dpi = 400, Stage = 0, StageDpis = new[] { 400, 800, 2000, 3200 } }, G9xModel.G9x);
         var g300TwoStages = G300Mouse.Build(g300Report, new MouseSettings
             {
                 Dpi = 2000, Stage = 1, Rate = g300.Rate, Light = g300.Light, Buttons = g300.Buttons,
@@ -2076,6 +2181,7 @@ static class SelfTest
             "a preset keeps every stage's DPI and the picked stage after the other fields; one without them reads as before and writes "
                 + "the same text; a stage at 0 (not edited, as a save passes it) is the saved one");
         CheckDpiShift(superlightBefore, g300Report, g600Report);
+        CheckKept();
         var g9xDirectory = G9xRegisters.Read(new FakeG9x(), G9xModel.G9x);
         g9xDirectory.Sector = 1;
         bool g9xRefused = false;
@@ -2089,7 +2195,7 @@ static class SelfTest
         try
         {
             G9xRegisters.Store(g9xCut, g9xCutState,
-                G9xRegisters.Build(g9xKept, new MouseSettings { Dpi = 1200, Stage = 2 }, 1000, G9xModel.G9x), g9xKept);
+                G9xRegisters.Build(g9xKept, new MouseSettings { Dpi = 1200, Stage = 2, Rate = 1000 }, G9xModel.G9x), g9xKept);
         }
         catch (System.IO.IOException ex) { g9xCutError = ex.Message; }
         Check(g9xCutError != null && g9xCutError.Contains("as it was is back")
@@ -2299,8 +2405,8 @@ static class SelfTest
         var g500sState = G9xRegisters.Read(g500s, G9xModel.G500s);
         G9xRegisters.SetDpi(g500s, 8200, G9xModel.G500s);
         var g500sPage = G9xRegisters.Build(g500s.Pages[2],
-            new MouseSettings { Dpi = 6400, Stage = 3, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
-            1000, G9xModel.G500s);
+            new MouseSettings { Dpi = 6400, Stage = 3, Rate = 1000, Light = new MouseLight { Effect = 0x01, Color = 0x00FF00, Bright = 100 } },
+            G9xModel.G500s);
         G9xRegisters.Store(g500s, g500sState, g500sPage, g500sState.Profile);
         var g500sAfter = G9xRegisters.Read(g500s, G9xModel.G500s);
         Check(g500sState.Dpi == 800 && g500sState.Light == null
@@ -2346,12 +2452,11 @@ static class SelfTest
         g9Buttons[9] = FakeHidpp.Hex("90050000");
         var g9Page = G9xRegisters.Build(g9Before, new MouseSettings
         {
-            Dpi = 3200, Stage = 2, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
-        }, 500, G9xModel.G9);
-        g9State.Rate = 500;
+            Dpi = 3200, Stage = 2, Rate = 500, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
+        }, G9xModel.G9);
         new G9xMouse(G9xModel.G9).Save(g9Mouse, g9State, g9Before, new MouseSettings
         {
-            Dpi = 3200, Stage = 2, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
+            Dpi = 3200, Stage = 2, Rate = 500, Buttons = g9Buttons, Light = new MouseLight { Effect = 0x01, Color = 0xFF0000, Bright = 100 }
         });
         var g9Changed = Enumerable.Range(0, 510).Where(offset => g9Page[offset] != g9Before[offset]).ToArray();
         Check(g9Mouse.Registers[0x63][0] == 0x90 && g9Mouse.Pages[3].SequenceEqual(g9Page) && MouseProtocol.Valid(g9Page)
@@ -2607,6 +2712,37 @@ static class SelfTest
         Check(KeyboardView.EffectColorAt(0x01, red, 0.5, 0.5, 0, 0) == System.Drawing.Color.FromArgb(255, 0, 0)
             && KeyboardView.EffectColorAt(0x00, new byte[10], 0.5, 0.5, 0, 0).ToArgb() == System.Drawing.Color.Black.ToArgb(),
             "key colors for static and off");
+        DevicePage.Manual = true;
+        // Started in the tray, no screen has a window yet: those that keep something for their device read it all the same.
+        var gKeys = Enumerable.Range(0, 18).Select(key => (byte[])G510Keys.Unbound.Clone()).ToArray();
+        gKeys[0] = new byte[] { 0x80, 0x01, 0x00, 0x10 };
+        var keeping = new Dictionary<string, Action<string>>
+        {
+            { "demo|litra", key => Settings.Set("lighting." + key, "1,80,") },
+            { "demo|g512", key => Settings.Set("lighting." + key, ZoneLighting.ToText(new[] { new MouseLight(), new MouseLight() })) },
+            { "demo|mxmaster", key => Settings.Set("device." + key, "dpi:1000") },
+            { "demo|g510", key => Settings.Set("gkeys." + key + ".m1", G510Keys.ToText(gKeys)) },
+            { "demo|g915x", key => { } }
+        };
+        foreach (var device in DemoDevices.Scan().Where(device => keeping.ContainsKey(device.Key)))
+        {
+            keeping[device.Key](device.SettingsKey);
+            Check(ReadsHidden(device), "a screen not opened yet reads its device to send again what it keeps: " + device.Name);
+        }
+        foreach (var device in DemoDevices.Scan().Where(device => device.Key == "demo|g512" || device.Key == "demo|g515"))
+        {
+            Settings.Remove("lighting." + device.SettingsKey);
+            Settings.Set("gamemode." + device.SettingsKey, GameModeKeys.ToText(new[] { 0x2B }));
+            Check(ReadsHidden(device), "a screen not opened yet sends its Game mode keys: " + device.Name);
+        }
+        var closed = DemoDevices.Scan().GroupBy(device => DeviceTable.For(device) == null ? null : DeviceTable.For(device).Screen)
+            .Where(screens => screens.Key != null).SelectMany(screens => ClosedScreen(screens.First())).ToList();
+        Ui.Forget();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        var stillHeld = closed.Where(control => control.Value.IsAlive).Select(control => control.Key).Distinct().ToList();
+        Check(stillHeld.Count == 0, "a closed screen leaves memory: " + string.Join(", ", stillHeld));
         System.IO.File.Delete(Settings.Location);
         System.IO.File.Delete(MacroList.Location);
         using (var logo = Logo.Draw(64))
@@ -2931,14 +3067,17 @@ static class SelfTest
             Check(dragged == 50 && stepped.Value == 100, "a slider with stops takes the nearest one (the G815's brightness levels)");
         }
 
+        // --only g815,headset: the checks above, and only these traces.
+        int onlyAt = Array.IndexOf(args, "--only");
+        var only = onlyAt < 0 ? null : args.Skip(onlyAt + 1).Take(1).SelectMany(names => names.Split(',')).ToArray();
         var traceFailures = Traces.Run(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\tests"),
-            args.Contains("--record"));
+            args.Contains("--record"), only);
         foreach (var failure in traceFailures) Console.WriteLine("FAIL " + failure);
         if (traceFailures.Count > 0) return 1;
         foreach (var trace in System.IO.Directory.GetFiles(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\tests"), "*.txt"))
             Check(!System.IO.File.ReadAllText(trace).Contains("\" (cut)"),
                 System.IO.Path.GetFileName(trace) + " shows no status cut short (shorten the text, or make room in the footer)");
-        Console.WriteLine("selftest ok");
+        Console.WriteLine(only == null ? "selftest ok" : "selftest ok, but of the traces only " + string.Join(", ", only) + " ran");
         return 0;
     }
 }

@@ -395,7 +395,7 @@ abstract class DevicePage : Control, IPage
 
     public virtual void Shown() { Load(); }
 
-    internal virtual bool Busy { get { return stoppingHosts; } }
+    internal virtual bool Busy { get { return stoppingHosts || !Enabled; } }
 
     public static bool Manual;
 
@@ -434,7 +434,7 @@ abstract class DevicePage : Control, IPage
     protected virtual void Opened(Hidpp hidpp) { }
     protected virtual bool ReopensWhenFound { get { return false; } }
 
-    public void SetFound(FoundDevice device)
+    public virtual void SetFound(FoundDevice device)
     {
         found = session.Found = presets.Found = device;
         ShowSub();
@@ -571,8 +571,8 @@ abstract class DevicePage : Control, IPage
 
     protected void LogUserAction(string what) { Log.Add(DeviceLabel, "you", what); }
 
-    // Whether the screen has something to send to its device after a scan: its preset, by default.
-    protected virtual bool SendsAgain { get { return presets.Picked != ""; } }
+    // Whether the screen has something to send to its device after a scan: its preset, or what Opened sends, by default.
+    protected virtual bool SendsAgain { get { return presets.Picked != "" || ReopensWhenFound; } }
 
     // A screen that didn't read its device when made, and isn't shown, reads it now, so what it keeps is sent again without opening it.
     public void LoadToSendAgain()
@@ -591,6 +591,23 @@ abstract class DevicePage : Control, IPage
         {
             if (failed == null) ShowStatusLater(ex.Message, true);
             else if (IsHandleCreated) BeginInvoke((Action)(() => failed(ex.Message)));
+        });
+    }
+
+    // As RunOnDevice, for a restore whose done reads the device again: the whole screen is off until then. A change made meanwhile was
+    // for the settings before it, and saved, it wrote them back over the restored ones.
+    protected void RunRestore(Action<Hidpp> work, Action done, Action<string> failed)
+    {
+        Enabled = false;
+        RunOnDevice(work, () => { done(); EnableAfterReads(2); }, message => { Enabled = true; failed(message); });
+    }
+
+    // Two reads: the G515's screen reads its key bindings after the rest (KeyboardPage.ReadKeyBindings).
+    void EnableAfterReads(int reads)
+    {
+        session.Queue.ContinueWith(_ =>
+        {
+            if (IsHandleCreated) BeginInvoke((Action)(() => { if (reads > 1) EnableAfterReads(reads - 1); else Enabled = true; }));
         });
     }
 

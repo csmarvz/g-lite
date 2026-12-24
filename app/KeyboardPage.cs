@@ -133,7 +133,7 @@ class KeyboardPage : DevicePage
     readonly Timer analogTimer = new Timer { Interval = 250 };
     string analogSent;
 
-    internal override bool Busy { get { return debounce.Enabled || analogTimer.Enabled || base.Busy; } }
+    internal override bool Busy { get { return debounce.Enabled || analogTimer.Enabled || sampler.Capturing || base.Busy; } }
 
     readonly Label lightHead, speedValue, brightValue;
     readonly SegmentedPicker directions;
@@ -498,7 +498,7 @@ class KeyboardPage : DevicePage
         screenTimer.Tick += (s, e) => Tick();
         snapTimer.Tick += (s, e) => Snap();
         watchTimer.Tick += (s, e) => Watch();
-        if (!Manual) watchTimer.Start();
+        if (!Manual && !live) watchTimer.Start();
         presenceChanged = () => { if (IsHandleCreated) BeginInvoke((Action)PresenceChanged); };
         Presence.Changed += presenceChanged;
         exiting = (s, e) => Exiting();
@@ -663,7 +663,6 @@ class KeyboardPage : DevicePage
         if (active == "1") { current.Effect = ScreenEffect; ScreenOn(); }
         else if (kept != null && LiveEffects.Is(kept.Effect)) { current = kept; liveSettings = true; ScreenOn(); }
         RefreshControls();
-        if (live) Load();
     }
 
     Lighting Target() { return part == 2 && bar != null ? bar : current; }
@@ -709,10 +708,14 @@ class KeyboardPage : DevicePage
         brightness = value;
         brightValue.Text = brightness + "%";
         if (bright.Value != value) { bright.Value = value; bright.Invalidate(); }
-        dirty = true;
         edits++;
+        // The brightness is the keyboard's own setting; a save writes the lighting, so one G-Lite can't read leaves nothing to save.
+        if (Known())
+        {
+            dirty = true;
+            saveButton.Enabled = !broken && !Screening && !takenOver;
+        }
         Edited();
-        saveButton.Enabled = !broken && !Screening && !takenOver;
         picture.Display(Known() ? current : null, Known() ? bar : null, brightness);
         ClearStatus();
         if (!debounce.Enabled) debounce.Start();
@@ -1119,16 +1122,19 @@ class KeyboardPage : DevicePage
         ShowLive();
     }
 
-    internal void Exiting()
+    internal void Exiting() { if (GiveBackLights()) Queue.Wait(2000); }
+
+    // Whether there was an effect G-Lite draws, or a light not saved, to give back.
+    bool GiveBackLights()
     {
         if (Screening)
         {
-            if (!claimed) return;
+            if (!claimed) return false;
             RunOnDevice(hidpp => { ReleaseLights(hidpp); claimed = false; });
         }
-        else if (live || !dirty) return;
+        else if (live || !dirty) return false;
         else Release();
-        Queue.Wait(2000);
+        return true;
     }
 
     protected override void Dispose(bool disposing)
@@ -1165,7 +1171,7 @@ class KeyboardPage : DevicePage
         get { return game != null && game.KeyCodes.Count > 0 || AnalogAgain != null; }
     }
 
-    protected override bool SendsAgain { get { return base.SendsAgain || analogKept != null; } }
+    protected override bool SendsAgain { get { return base.SendsAgain || live || analogKept != null; } }
 
     // What goes to the keyboard again when it lost it; null for nothing.
     AnalogSettings AnalogAgain
@@ -1555,8 +1561,12 @@ class KeyboardPage : DevicePage
         }
     }
 
-    // The RAPID keyboards are never sent a 0x8101 call (HostMode).
-    public override void ToOnboard() { if (!kind.NoHostMode) base.ToOnboard(); }
+    // Here too, as Exiting isn't called when Windows shuts down. The RAPID keyboards are never sent a 0x8101 call (HostMode).
+    public override void ToOnboard()
+    {
+        GiveBackLights();
+        if (!kind.NoHostMode) base.ToOnboard();
+    }
 
     public override void Hidden()
     {
@@ -2252,7 +2262,7 @@ class KeyboardPage : DevicePage
             : new Dictionary<int, bool>();
         var powerSet = new Dictionary<int, bool>();
         string powerFailed = null;
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             if (factory)
             {
@@ -2283,7 +2293,7 @@ class KeyboardPage : DevicePage
                 + (powerFailed == null ? "" : ", but the power-on settings weren't set: " + powerFailed);
             dirty = false;
             Load();
-        });
+        }, ShowFailed);
     }
 
     void FactoryReset() { Restore(null, null, true); }
@@ -2309,6 +2319,7 @@ class KeyboardPage : DevicePage
         if (stored == null) { RefreshControls(); ClearStatus(); return; }
         current = stored.Clone();
         brightness = storedBrightness;
+        edits++;
         Release();
         RefreshControls();
         ClearStatus();
@@ -2334,13 +2345,14 @@ class KeyboardPage : DevicePage
         bool repaint = leftScreen;
         leftScreen = false;
         if (live) { Apply(lighting, bar == null ? null : bar.Clone(), level, startedAt); return; }
+        bool known = Known(), wasUnknown = unknownStored;
         RunOnDevice(hidpp =>
         {
             if (startedAt != previewSequence) return;
             if (level != G515Profile.Brightness(hidpp)) G515Profile.SetBrightness(hidpp, level);
             // Not a live effect: the keyboard shows its saved lighting until a save.
             if (lighting.Effect == G515Profile.PulsarPoint) { if (claimed) { G515Profile.Release(hidpp); claimed = false; } return; }
-            if (!claimed && !repaint && lighting.Same(stored)) return;
+            if (!known || !claimed && !repaint && !wasUnknown && lighting.Same(stored)) return;
             if (!claimed) { G515Profile.Claim(hidpp); claimed = true; }
             try { G515Profile.Preview(hidpp, lighting); }
             catch (HidppError ex) { if (ex.Code != 5) throw; G515Profile.Claim(hidpp); G515Profile.Preview(hidpp, lighting); }
@@ -2375,7 +2387,7 @@ class KeyboardPage : DevicePage
                 if (owner != null) newOwners[i] = owner.Number;
             }
         }
-        int keyEditsAtStart = keyEdits;
+        int editsAtStart = edits, keyEditsAtStart = keyEdits;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
         LogUserAction("Save to keyboard");
@@ -2397,7 +2409,8 @@ class KeyboardPage : DevicePage
             {
                 stored = lighting;
                 storedBrightness = level;
-                dirty = false;
+                // On after a Revert meanwhile too: it went back to the lighting before this save.
+                dirty = editsAtStart != edits;
                 unknownStored = false;
             }
             // As SaveProfile: what was saved is what the keyboard holds at once, so Save stays off and a new macro isn't placed twice
@@ -2406,13 +2419,7 @@ class KeyboardPage : DevicePage
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);
-            // Changed again meanwhile: every key with a macro just saved takes the place it got.
-            else if (keys != null && keyActions != null)
-                for (int i = 0; i < keyActions.Length; i++)
-                {
-                    int at = Array.FindIndex(keysAtStart, binding => binding.Length >= 4 && binding[0] == 0x00 && binding.SequenceEqual(keyActions[i]));
-                    if (at >= 0) keyActions[i] = (byte[])keys[at].Clone();
-                }
+            else if (keys != null && keyActions != null) TakePlaces(keysAtStart, keys);
             RefreshControls();
             ShowStatus("Saved to the keyboard");
             if (keys != null) ReadKeyBindings(keyEditsAtStart);
@@ -2422,6 +2429,16 @@ class KeyboardPage : DevicePage
             ShowStatus("Not saved: " + message, true);
             RefreshControls();
         });
+    }
+
+    // Keys changed again during a save: every key with a macro just saved takes the place it got.
+    void TakePlaces(byte[][] keysAtStart, byte[][] keysSaved)
+    {
+        for (int i = 0; i < keyActions.Length; i++)
+        {
+            int at = Array.FindIndex(keysAtStart, binding => binding.Length >= 4 && binding[0] == 0x00 && binding.SequenceEqual(keyActions[i]));
+            if (at >= 0) keyActions[i] = (byte[])keysSaved[at].Clone();
+        }
     }
 
     string ProfileBackups { get { return found.SettingsKey; } }
@@ -2437,7 +2454,7 @@ class KeyboardPage : DevicePage
         // Only G keys changed: the lighting stays as saved, which also covers one G-Lite can't read.
         bool lightingToo = dirty;
         var keys = KeysChanged ? Bindings.Copy(keyActions) : null;
-        var keysWere = Bindings.Copy(storedKeyActions);
+        byte[][] keysWere = Bindings.Copy(storedKeyActions), keysAtStart = Bindings.Copy(keys);
         int keysSector = gKeysSector, editsAtStart = edits, keyEditsAtStart = keyEdits;
         var placedBodies = new Dictionary<int, byte[]>();
         // Each new macro's entry in the list, which remembers where the save puts it.
@@ -2476,16 +2493,26 @@ class KeyboardPage : DevicePage
                 Settings.Remove(Remembered);
                 stored = lighting;
                 unknownStored = false;
+                // Never turned on here: a profile picked meanwhile dropped the edits.
+                if (editsAtStart == edits) dirty = false;
             }
-            if (keys != null) storedKeyActions = keys;
+            // Not once another profile was picked: its keys are read next.
+            if (keys != null && running == keysSector) storedKeyActions = keys;
             foreach (var pair in placedBodies) storedMacros[Macros.Key(keys[pair.Key])] = pair.Value;
             if (keys != null && macroList != null) macroList.RememberPlaced(newOwners, keys);
             if (keys != null && keyEditsAtStart == keyEdits) keyActions = Bindings.Copy(keys);
+            else if (keys != null && keyActions != null) TakePlaces(keysAtStart, keys);
             if (savesMacros && macrosView.Visible) { macrosView.RefreshBind(); CountFree(); }
-            if (editsAtStart == edits) dirty = false;
             RefreshControls();
             ShowStatus("Saved to the keyboard");
-        });
+        }, ShowFailed);
+    }
+
+    // A save or a restore failed: what's on screen isn't saved, so Save is on again.
+    void ShowFailed(string message)
+    {
+        ShowStatus(message, true);
+        RefreshControls();
     }
 
     // Saves into the 0x8101 profile the keyboard runs (the RAPID keyboards, the G915 X), after a backup of it and of the directory,
@@ -2516,7 +2543,7 @@ class KeyboardPage : DevicePage
             if (editsAtStart == edits) dirty = false;
             RefreshControls();
             ShowStatus("Saved to the keyboard");
-        });
+        }, ShowFailed);
     }
 
     // The view's values differ from the running profile's: Save in the Analog view saves them, and only them.
@@ -2641,7 +2668,7 @@ class KeyboardPage : DevicePage
         saveButton.Enabled = false;
         ShowStatus("Restoring " + what + "…");
         LogUserAction("Restore " + what);
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             LeaveHostModeToSave(hidpp);
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength, backup);
@@ -2660,7 +2687,7 @@ class KeyboardPage : DevicePage
             Note = "Restored " + what;
             dirty = false;
             Load();
-        });
+        }, ShowFailed);
     }
 
     // The profile and, on a keyboard G-Lite saves macros to, the sectors its macros use (under Macros.BackupKey), so its restore can
@@ -2710,7 +2737,7 @@ class KeyboardPage : DevicePage
         saveButton.Enabled = false;
         ShowStatus("Restoring " + what + "…");
         LogUserAction("Restore " + what);
-        RunOnDevice(hidpp =>
+        RunRestore(hidpp =>
         {
             int now;
             var current = G915Lighting.ReadProfile(hidpp, out now);
@@ -2734,7 +2761,7 @@ class KeyboardPage : DevicePage
             Note = "Restored " + what;
             dirty = false;
             Load();
-        });
+        }, ShowFailed);
     }
 
     void Apply(Lighting lighting, Lighting others, int level, int startedAt)
@@ -2869,7 +2896,11 @@ class KeyboardPage : DevicePage
                 {
                     int sector, buttons;
                     var profile = G915Lighting.ReadProfile(hidpp, out sector, out buttons);
-                    if (lighting == null) saved = G915Lighting.Decode(profile, G915Lighting.Keys(clusters), kind.Intensity);
+                    if (lighting == null)
+                    {
+                        saved = G915Lighting.Decode(profile, G915Lighting.Keys(clusters), kind.Intensity);
+                        if (saved == null && !kind.NoIdleTimes) { savedTimes = new Lighting(); G915Lighting.ReadIdleTimes(profile, savedTimes); }
+                    }
                     if (kind.GKeys != null && (!kind.GKeysExperimental || buttons == kind.GKeys.Length + 3))
                     {
                         keysRead = G915Lighting.ReadLayers(profile, kind.GKeys.Length);
@@ -2966,7 +2997,11 @@ class KeyboardPage : DevicePage
             catch (HalfWrittenException) { half = true; level = G515Profile.Brightness(hidpp); return; }
             lighting = G515Profile.Decode(files.UserProfile ?? files.FactoryProfile);
             unknown = lighting == null;
-            if (lighting == null) lighting = new Lighting();
+            if (lighting == null)
+            {
+                lighting = new Lighting();
+                G515Profile.ReadIdleTimes(files.UserProfile ?? files.FactoryProfile, lighting);
+            }
             level = G515Profile.Brightness(hidpp);
             powerOnRead = ReadPowerOn(hidpp);
         }, () =>

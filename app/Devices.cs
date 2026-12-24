@@ -622,6 +622,8 @@ class DeviceWatcher : IDisposable
 {
     readonly List<FileStream> streams = new List<FileStream>();
     volatile bool done;
+    // A listener couldn't start, or stopped on an error, as when its device was unplugged: MainWindow.Listen then makes a new watcher.
+    public volatile bool Ended;
 
     // widePaths: the A50 X's base stations, whose events are 64-byte reports (A50XBaseStation).
     public DeviceWatcher(IEnumerable<string> paths, IEnumerable<string> widePaths, Action<string, byte[]> heard)
@@ -638,7 +640,7 @@ class DeviceWatcher : IDisposable
     void Listen(string path, string key, int size, Action<string, byte[]> heard)
     {
         var handle = Devices.Open(path);
-        if (handle.IsInvalid) return;
+        if (handle.IsInvalid) { Ended = true; return; }
         var stream = new FileStream(handle, FileAccess.ReadWrite, 1, true);
         streams.Add(stream);
         Task.Run(() =>
@@ -651,6 +653,7 @@ class DeviceWatcher : IDisposable
                 catch (Exception ex)
                 {
                     if (!done) Log.Add("G-Lite", "error", "stopped listening to a device's events: " + ex.Message);
+                    Ended = true;
                     return;
                 }
                 try { if (read >= 7) heard(key, (byte[])buffer.Clone()); }
@@ -664,7 +667,8 @@ class DeviceWatcher : IDisposable
 
 class ScanProbe : IDisposable
 {
-    const byte SoftwareId = 0x0D;
+    // 0x0D to 0x0F in turn (Hidpp takes 1 to 12), so a late reply isn't taken for the next call's.
+    static int calls;
     readonly FileStream longStream, shortStream;
     readonly byte[] longBuffer = new byte[20], shortBuffer = new byte[7];
     Task<int> longRead, shortRead;
@@ -687,9 +691,10 @@ class ScanProbe : IDisposable
         if (shortStream != null && shortRead == null) shortRead = shortStream.ReadAsync(shortBuffer, 0, 7);
         int milliseconds = (int)(end - DateTime.UtcNow).TotalMilliseconds;
         if (milliseconds <= 0) return null;
-        int which = shortStream == null ? (longRead.Wait(milliseconds) ? 0 : -1)
-            : Task.WaitAny(new Task[] { longRead, shortRead }, milliseconds);
+        var reads = shortStream == null ? new Task[] { longRead } : new Task[] { longRead, shortRead };
+        int which = Task.WaitAny(reads, milliseconds);
         if (which < 0) return null;
+        Hidpp.CheckRead(reads[which]);
         if (which == 0) { longRead = null; return (byte[])longBuffer.Clone(); }
         shortRead = null;
         var message = new byte[20];
@@ -718,7 +723,8 @@ class ScanProbe : IDisposable
     byte[] Send(byte index, byte feature, int fn, int timeout, params byte[] parameters)
     {
         var message = new byte[20];
-        message[0] = 0x11; message[1] = index; message[2] = feature; message[3] = (byte)(fn << 4 | SoftwareId);
+        int softwareId = 0x0D + (System.Threading.Interlocked.Increment(ref calls) & 0x7FFFFFFF) % 3;
+        message[0] = 0x11; message[1] = index; message[2] = feature; message[3] = (byte)(fn << 4 | softwareId);
         Array.Copy(parameters, 0, message, 4, Math.Min(parameters.Length, 16));
         longStream.Write(message, 0, 20);
         var end = DateTime.UtcNow.AddMilliseconds(timeout);
