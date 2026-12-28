@@ -18,6 +18,7 @@ Research date: **2026-11-08**. This directory is a reference-backed expansion ma
 | [PRO X 2 LIGHTSPEED](prox2.md) | The PRO X 2's Centurion bridge, features and onboard equalizer, byte by byte (from HeadsetControl and Solaar) |
 | [Webcams](webcams.md) | The C920: UVC and DirectShow controls, Logitech's extension units, settings lost on unplug |
 | [Wheels and other devices](wheels-and-other.md) | G25/G27/G29/G920/G923/PRO/RS50, POWERPLAY, G560 and flight controls |
+| [G29](g29.md) | The G29 wheel: modes, input report and commands byte by byte, what G HUB does, Windows' calibration, and what G-Lite can do without a driver |
 | [G HUB, LGS and OMM](vendor-software.md) | Official documentation, device metadata, settings formats and SDK limits |
 | [Additional reference queue](additional-reference-leads.md) | Secondary links from logirgb, explicitly not independently audited |
 | [Community leads](community.md) | Reddit, Hacker News, SourceForge, forums and issue threads, with evidence quality |
