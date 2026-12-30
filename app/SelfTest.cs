@@ -1846,6 +1846,9 @@ static class SelfTest
             { 8, Enumerable.Repeat((byte)0x43, 255).ToArray() },
             { 9, Hex("43000460000900000000").Concat(Enumerable.Repeat((byte)0x00, 245)).ToArray() },
             { 10, macroSector("430004800000FF") },
+            // Jumps alone, to each other: no step is ever added.
+            { 11, macroSector("60000C0000") },
+            { 12, macroSector("60000B0000") },
         };
         Func<int, int, string> macroText = (sector, offset) =>
         {
@@ -1855,7 +1858,7 @@ static class SelfTest
         Check(macroText(6, 0) == "A" && macroText(6, 0x0A) == "A" && macroText(4, 0) == "A, S, D"
             && macroText(7, 0) == "A, held until released" && macroText(7, 8) == "Left click (repeats while held)"
             && macroText(7, 0x13) == "Shift, Mute, Scroll up ×2" && macroText(7, 0x1C) == "Y (repeats until the profile changes)"
-            && macroText(8, 0) == null && macroText(9, 0) == null && macroText(10, 0) == null
+            && macroText(8, 0) == null && macroText(9, 0) == null && macroText(10, 0) == null && macroText(11, 0) == null
             && Macros.Describe(Hex("00060000"), new Dictionary<string, string> { { "00060000", "Macro: A" } }) == "Macro: A"
             && Macros.Describe(Hex("00060000"), null) == "Macro",
             "macros (format 1) are followed through jumps and named by what they press, and broken ones read as null");
