@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Keyboards: the Screen and live effects, and the G515's check that its lighting is still held, no longer stop for good when opening the keyboard fails, by @trevoedwards.
+
 ## [0.1.33-beta] - 2026-12-30
 
 ### Changed

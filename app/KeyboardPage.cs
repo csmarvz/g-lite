@@ -857,6 +857,15 @@ class KeyboardPage : DevicePage
         problem = "The " + runningName + " effect couldn't reach the keyboard: " + error.Message;
     }
 
+    // A send whose work never ran (opening the keyboard or Opened failed) still has sending set.
+    void SendNotRun(Exception error)
+    {
+        if (!sending) return;
+        Failed(error);
+        force = true;
+        sending = false;
+    }
+
     void Worked()
     {
         if (!failing) return;
@@ -879,7 +888,7 @@ class KeyboardPage : DevicePage
             bool release = !released;
             released = true;
             sending = true;
-            RunOnDevice(hidpp =>
+            SendOnDevice(hidpp =>
             {
                 try
                 {
@@ -890,7 +899,7 @@ class KeyboardPage : DevicePage
                 }
                 catch (Exception ex) { Failed(ex); throw; }
                 finally { sending = false; }
-            }, null, message => { });
+            }, SendNotRun);
             return;
         }
         if (released) { released = false; force = true; ClearStatus(); }
@@ -924,7 +933,7 @@ class KeyboardPage : DevicePage
         sent = (int[])sampler.Shown.Clone();
         sending = true;
         bool send = changed, readLayout = layoutCode < 0 && !live && found.Has(0x4540);
-        RunOnDevice(hidpp =>
+        SendOnDevice(hidpp =>
         {
             try
             {
@@ -941,7 +950,7 @@ class KeyboardPage : DevicePage
             }
             catch (Exception ex) { Failed(ex); throw; }
             finally { sending = false; }
-        }, null, message => { });
+        }, SendNotRun);
     }
 
     // A frame of the live effect: drawn on the picture, and the keys whose colour changed sent to the keyboard (all of them every 2 s,
@@ -1001,7 +1010,7 @@ class KeyboardPage : DevicePage
         foreach (var change in changes) lastSent[change.Key] = change.Value;
         sending = true;
         bool claimAgain = full;
-        RunOnDevice(hidpp =>
+        SendOnDevice(hidpp =>
         {
             try
             {
@@ -1017,7 +1026,7 @@ class KeyboardPage : DevicePage
             }
             catch (Exception ex) { Failed(ex); throw; }
             finally { sending = false; }
-        }, null, message => { });
+        }, SendNotRun);
     }
 
     void ShowAnimation(int[] frameColors)
@@ -3107,7 +3116,7 @@ class KeyboardPage : DevicePage
         watching = true;
         var lighting = current.Clone();
         int level = brightness;
-        RunOnDevice(hidpp =>
+        SendOnDevice(hidpp =>
         {
             try
             {
@@ -3120,7 +3129,7 @@ class KeyboardPage : DevicePage
             catch (HidppError) { }
             catch (TimeoutException) { }
             finally { watching = false; }
-        }, null, message => { });
+        }, error => { watching = false; });
     }
 
     void Idle()
