@@ -581,12 +581,13 @@ static class MouseProtocol
         }
         else if (want.Light != null && clusters != null)
         {
-            WriteRgbLight(built, clusters, want.Light);
-            if (lightFlags) built[LightFlagsAt] = 0;
+            // With no record written (Each LED, or an effect no cluster has), the flags and slot 1 stay as read.
+            bool recordsWritten = WriteRgbLight(built, clusters, want.Light);
+            if (recordsWritten && lightFlags) built[LightFlagsAt] = 0;
             // The format 5 mice (the G502 X PLUS and the G705) light their one cluster from slot 1 once the flags are 0 (libratbag's
             // G502X_PLUS quirk, docs/research/more-references.md): a G705 saved with only slot 0 written went dark, and stayed dark
             // after a restart. The light goes in both slots, and so does its power-save copy.
-            if (lightFlags && clusters.Count == 1 && want.Light.Effect != EachLed)
+            if (recordsWritten && lightFlags && clusters.Count == 1)
             {
                 Array.Copy(built, LightRecordsAt, built, LightRecordsAt + LightRecordLength, LightRecordLength);
                 Array.Copy(built, LightRecordsAt + 2 * LightRecordLength, built, LightRecordsAt + 3 * LightRecordLength, LightRecordLength);
@@ -632,11 +633,7 @@ static class MouseProtocol
         if (rate >= 0) built[wired ? WideWiredRateAt : WideRateAt] = (byte)rate;
         if (want.Buttons != null) CopyButtons(built, want.Buttons, WideButtonsAt);
         if (want.ShiftButtons != null) WriteLayer(built, want.ShiftButtons, want.ShiftWheelAt, true);
-        if (want.Light != null && clusters != null)
-        {
-            WriteRgbLight(built, clusters, want.Light);
-            built[LightFlagsAt] = 0;
-        }
+        if (want.Light != null && clusters != null && WriteRgbLight(built, clusters, want.Light)) built[LightFlagsAt] = 0;
         if (analogButtons && want.AnalogButtons != null) WriteAnalogButtons(built, want.AnalogButtons);
         WriteChecksum(built);
         return built;
@@ -1533,10 +1530,11 @@ static class MouseProtocol
 
     // Format 4 or 5 on a 0x8071 mouse, or 6 to 8 (State.SavesRgbLight): the effect id and its parameters at 0xD0 for cluster 0 (0xDB for a
     // second), and the same at half intensity, or half the colour, at 0xE6 (0xF1) for power save, where OMM's layouts have them. A cluster without the
-    // effect keeps its records. Each LED isn't saved: a record holds one colour per cluster.
-    static void WriteRgbLight(byte[] profile, List<byte[]> clusters, MouseLight light)
+    // effect keeps its records. Each LED isn't saved: a record holds one colour per cluster. True when a record was written.
+    static bool WriteRgbLight(byte[] profile, List<byte[]> clusters, MouseLight light)
     {
-        if (light.Effect == EachLed) return;
+        if (light.Effect == EachLed) return false;
+        bool written = false;
         for (int cluster = 0; cluster < Math.Min(2, clusters.Count); cluster++)
         {
             int index = RgbIndex(light.Effect, clusters[cluster]);
@@ -1548,7 +1546,9 @@ static class MouseProtocol
             parameters.CopyTo(profile, recordAt + 1);
             profile[powerSaveAt] = id;
             G915Lighting.Dimmed(id, parameters, 50).CopyTo(profile, powerSaveAt + 1);
+            written = true;
         }
+        return written;
     }
 
     // 0x8081's LED ids, page by page (fn 0 `00 <page> 00`, a bit per id from byte 2, 112 to a page), keeping those read before a page

@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Mice: saving a light effect the mouse doesn't list, which a preset may hold, leaves the profile's lighting flags as they were, by @trevoedwards (#66).
 - A damaged onboard macro whose jumps only lead to each other reads as broken instead of keeping G-Lite busy for good, by @trevoedwards (#67).
 
 ## [0.1.31-beta] - 2026-12-29
