@@ -723,16 +723,19 @@ class DeviceWatcher : IDisposable
         if (handle.IsInvalid) { Ended = true; return; }
         var stream = new FileStream(handle, FileAccess.ReadWrite, 1, true);
         streams.Add(stream);
-        Task.Run(() =>
+        // Awaited: a blocking read would hold a thread pool thread for each port watched, and the pool adds new ones slowly.
+        Task.Run(async () =>
         {
             var buffer = new byte[size];
             while (!done)
             {
                 int read;
-                try { read = stream.Read(buffer, 0, size); }
+                try { read = await stream.ReadAsync(buffer, 0, size).ConfigureAwait(false); }
                 catch (Exception ex)
                 {
-                    if (!done) Log.Add("G-Lite", "error", "stopped listening to a device's events: " + ex.Message);
+                    // Dispose closes the stream under the read: neither an error nor an end to report.
+                    if (done) return;
+                    Log.Add("G-Lite", "error", "stopped listening to a device's events: " + ex.Message);
                     Ended = true;
                     return;
                 }
