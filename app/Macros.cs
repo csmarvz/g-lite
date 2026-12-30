@@ -145,8 +145,9 @@ static class Macros
                 if (step[1] != 0x00) return null;
                 sector = step[2];
                 offset = step[3] << 8 | step[4];
-                if (!targets.Add(sector << 16 | offset)) return null;
+                // Read before the check: G515KeyFiles.Movable tells a jump by its read.
                 data = readSector(sector);
+                if (!targets.Add(sector << 16 | offset)) return null;
                 continue;
             }
             steps.Add(step);
