@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Listening to devices' events no longer holds a background thread for each port, by @trevoedwards (#68).
+
 ## [0.1.31-beta] - 2026-12-29
 
 ### Fixed
