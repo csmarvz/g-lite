@@ -2152,6 +2152,16 @@ static class SelfTest
             "a format 5 save on a 0x8071 mouse (the G502 X PLUS) writes the light's records and half copy in slots 0 and 1 (it lights "
                 + "its one cluster from slot 1, libratbag's G502X_PLUS quirk) and, told to, the flags at 0xFC to 0, as on formats 6 to 8 "
                 + "(OMM); profile 1's Off reads from 0xD0");
+        var g502xPlusPerLed = MouseProtocol.Build(g502xPlusBefore, new MouseSettings
+        {
+            Dpi = 1600, Stage = 2, Light = new MouseLight { Effect = MouseProtocol.EachLed, Leds = new[] { 0xFF0000, 0x00FF00 } }
+        }, 0, g502xPlusState.Clusters, true);
+        var g502xPlusOffOnly = MouseProtocol.Build(g502xPlusBefore, new MouseSettings { Dpi = 1600, Stage = 2, Light = g502xPlusRed }, 0,
+            new List<byte[]> { new byte[] { 0x00 } }, true);
+        Check(g502xPlusPerLed.Skip(0xD0).Take(0x2D).SequenceEqual(g502xPlusBefore.Skip(0xD0).Take(0x2D))
+            && g502xPlusOffOnly.Skip(0xD0).Take(0x2D).SequenceEqual(g502xPlusBefore.Skip(0xD0).Take(0x2D)),
+            "a format 5 save that writes no light record (Each LED, or an effect its cluster doesn't have) leaves the records and the "
+                + "flags at 0xFC as read");
         var factoryLit = FakeMouse.G502XPlus();
         factoryLit.Sectors[1] = (byte[])factoryLit.Sectors[2].Clone();
         var factoryLitBefore = (byte[])factoryLit.Sectors[1].Clone();
@@ -2302,6 +2312,12 @@ static class SelfTest
                 Zones = { { 0, new Dictionary<int, int>() } } }.SavesRgbLight,
             "a format 7 save on a 0x8071 mouse writes the light's records and half copy, and the flags at 0xFC to 0 (OMM), only when "
                 + "given the clusters; the light reads from 0xD0; a mouse with 0x8070 zones doesn't");
+        var g305xPerLed = MouseProtocol.BuildWide(g305xProfile, new MouseSettings
+        {
+            Dpi = 800, Stage = 0, Light = new MouseLight { Effect = MouseProtocol.EachLed, Leds = new[] { 0xFF0000, 0x00FF00 } }
+        }, false, g305xRead.Clusters);
+        Check(g305xPerLed.Skip(0xD0).Take(0x2D).SequenceEqual(g305xProfile.Skip(0xD0).Take(0x2D)),
+            "a format 7 save that writes no light record (Each LED) leaves the flags at 0xFC as read");
         var superstrike = FakeMouse.Superstrike();
         var superstrikeRead = MouseProtocol.Read(superstrike);
         var superstrikeProfile = (byte[])superstrike.Sectors[0x0001].Clone();
