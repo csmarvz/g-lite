@@ -1037,12 +1037,18 @@ static class SelfTest
         staleKeys[0x15] = Hex("00090000");
         Check(Refused(() => G515KeyFiles.StoreKeys(fileKeyboard, staleKeys, Bindings.Copy(manyKeys)))
             && G515KeyFiles.ReadBindings(fileKeyboard).Data.SequenceEqual(manyRead.Data), "a pointer to a macro file that moved isn't saved");
-        // A macro with a jump, or a macro record of a layout not seen: the file doesn't move, and nothing is written.
-        foreach (var odd in new[] { "0201000000000000090000", "0201000000000100090000" })
+        // A macro with a jump (forward, or back to its own start), or a macro record of a layout not seen: the file doesn't move, and
+        // nothing is written.
+        foreach (var odd in new[]
+        {
+            new[] { "0201000000000000090000", "6000090005430004440004FF" },
+            new[] { "0201000000000000090000", "4300044400046000090000FF" },
+            new[] { "0201000000000100090000", "430004440004FF" }
+        })
         {
             var jumping = new FakeHidpp();
-            var jumpMacro = odd == "0201000000000000090000" ? Hex("6000090005430004440004FF") : Hex("430004440004FF");
-            var oddBindings = Hex("0001" + odd);
+            var jumpMacro = Hex(odd[1]);
+            var oddBindings = Hex("0001" + odd[0]);
             jumping.Flash[0x0008] = Hex(boundProfileHex.Replace("0002FFFFFFFF", "0003FFFFFFFF"));
             jumping.Flash[0x0009] = jumpMacro;
             jumping.Flash[0x000A] = oddBindings;
@@ -1058,7 +1064,7 @@ static class SelfTest
             jumpKeys[0x13] = Macros.Taps(Enumerable.Range(0x04, 26).Select(usage => new byte[] { 0, (byte)usage }).ToList());
             Check(Refused(() => G515KeyFiles.StoreKeys(jumping, jumpKeys, jumpWere)) && jumping.Flash[0x0000].SequenceEqual(jumpDirectory)
                 && jumping.Flash[0x0009].SequenceEqual(jumpMacro) && jumping.Flash[0x000A].SequenceEqual(oddBindings),
-                "a macro file G-Lite can't move whole stays (" + odd + ")");
+                "a macro file G-Lite can't move whole stays (" + string.Join(", ", odd) + ")");
         }
         // A save that stops before the directory: the files it lists read as they were, and the save goes through again.
         var stopped = Bindings.Copy(manyKeys);
@@ -1846,6 +1852,9 @@ static class SelfTest
             { 8, Enumerable.Repeat((byte)0x43, 255).ToArray() },
             { 9, Hex("43000460000900000000").Concat(Enumerable.Repeat((byte)0x00, 245)).ToArray() },
             { 10, macroSector("430004800000FF") },
+            // Jumps alone, to each other: no step is ever added.
+            { 11, macroSector("60000C0000") },
+            { 12, macroSector("60000B0000") },
         };
         Func<int, int, string> macroText = (sector, offset) =>
         {
@@ -1855,7 +1864,7 @@ static class SelfTest
         Check(macroText(6, 0) == "A" && macroText(6, 0x0A) == "A" && macroText(4, 0) == "A, S, D"
             && macroText(7, 0) == "A, held until released" && macroText(7, 8) == "Left click (repeats while held)"
             && macroText(7, 0x13) == "Shift, Mute, Scroll up ×2" && macroText(7, 0x1C) == "Y (repeats until the profile changes)"
-            && macroText(8, 0) == null && macroText(9, 0) == null && macroText(10, 0) == null
+            && macroText(8, 0) == null && macroText(9, 0) == null && macroText(10, 0) == null && macroText(11, 0) == null
             && Macros.Describe(Hex("00060000"), new Dictionary<string, string> { { "00060000", "Macro: A" } }) == "Macro: A"
             && Macros.Describe(Hex("00060000"), null) == "Macro",
             "macros (format 1) are followed through jumps and named by what they press, and broken ones read as null");
@@ -2152,6 +2161,16 @@ static class SelfTest
             "a format 5 save on a 0x8071 mouse (the G502 X PLUS) writes the light's records and half copy in slots 0 and 1 (it lights "
                 + "its one cluster from slot 1, libratbag's G502X_PLUS quirk) and, told to, the flags at 0xFC to 0, as on formats 6 to 8 "
                 + "(OMM); profile 1's Off reads from 0xD0");
+        var g502xPlusPerLed = MouseProtocol.Build(g502xPlusBefore, new MouseSettings
+        {
+            Dpi = 1600, Stage = 2, Light = new MouseLight { Effect = MouseProtocol.EachLed, Leds = new[] { 0xFF0000, 0x00FF00 } }
+        }, 0, g502xPlusState.Clusters, true);
+        var g502xPlusOffOnly = MouseProtocol.Build(g502xPlusBefore, new MouseSettings { Dpi = 1600, Stage = 2, Light = g502xPlusRed }, 0,
+            new List<byte[]> { new byte[] { 0x00 } }, true);
+        Check(g502xPlusPerLed.Skip(0xD0).Take(0x2D).SequenceEqual(g502xPlusBefore.Skip(0xD0).Take(0x2D))
+            && g502xPlusOffOnly.Skip(0xD0).Take(0x2D).SequenceEqual(g502xPlusBefore.Skip(0xD0).Take(0x2D)),
+            "a format 5 save that writes no light record (Each LED, or an effect its cluster doesn't have) leaves the records and the "
+                + "flags at 0xFC as read");
         var factoryLit = FakeMouse.G502XPlus();
         factoryLit.Sectors[1] = (byte[])factoryLit.Sectors[2].Clone();
         var factoryLitBefore = (byte[])factoryLit.Sectors[1].Clone();
@@ -2302,6 +2321,12 @@ static class SelfTest
                 Zones = { { 0, new Dictionary<int, int>() } } }.SavesRgbLight,
             "a format 7 save on a 0x8071 mouse writes the light's records and half copy, and the flags at 0xFC to 0 (OMM), only when "
                 + "given the clusters; the light reads from 0xD0; a mouse with 0x8070 zones doesn't");
+        var g305xPerLed = MouseProtocol.BuildWide(g305xProfile, new MouseSettings
+        {
+            Dpi = 800, Stage = 0, Light = new MouseLight { Effect = MouseProtocol.EachLed, Leds = new[] { 0xFF0000, 0x00FF00 } }
+        }, false, g305xRead.Clusters);
+        Check(g305xPerLed.Skip(0xD0).Take(0x2D).SequenceEqual(g305xProfile.Skip(0xD0).Take(0x2D)),
+            "a format 7 save that writes no light record (Each LED) leaves the flags at 0xFC as read");
         var superstrike = FakeMouse.Superstrike();
         var superstrikeRead = MouseProtocol.Read(superstrike);
         var superstrikeProfile = (byte[])superstrike.Sectors[0x0001].Clone();

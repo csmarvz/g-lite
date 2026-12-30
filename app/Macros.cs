@@ -7,7 +7,7 @@ using System.Linq;
 // on a mouse's save. docs/macros-plan.md has the steps, checked on a G502 HERO by PeriHub (MIT) and seen in a G815's sectors.
 static class Macros
 {
-    // A macro longer than this, or a jump loop, reads as broken.
+    // A macro longer than this reads as broken.
     const int MaxSteps = 2000;
 
     // A binding 00 <sector> <offset BE16> points to a macro (G815: 00 04 00 22).
@@ -127,6 +127,8 @@ static class Macros
     public static List<byte[]> Steps(Func<int, byte[]> readSector, int sector, int offset)
     {
         var steps = new List<byte[]>();
+        // The start and each jump's target: one reached again is a loop. Jumps add no step, so MaxSteps wouldn't end one of jumps alone.
+        var targets = new HashSet<int> { sector << 16 | offset };
         var data = readSector(sector);
         while (steps.Count < MaxSteps)
         {
@@ -143,7 +145,9 @@ static class Macros
                 if (step[1] != 0x00) return null;
                 sector = step[2];
                 offset = step[3] << 8 | step[4];
+                // Read before the check: G515KeyFiles.Movable tells a jump by its read.
                 data = readSector(sector);
+                if (!targets.Add(sector << 16 | offset)) return null;
                 continue;
             }
             steps.Add(step);
