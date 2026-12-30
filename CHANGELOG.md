@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- A damaged onboard macro whose jumps only lead to each other reads as broken instead of keeping G-Lite busy for good, by @trevoedwards (#67).
+
 ## [0.1.31-beta] - 2026-12-29
 
 ### Fixed
