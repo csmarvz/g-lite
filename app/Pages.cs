@@ -601,6 +601,10 @@ abstract class DevicePage : Control, IPage
         });
     }
 
+    // failed runs on the device's queue, so also while the page has no window handle (in the tray), when RunOnDevice drops it: for a
+    // flag set before the call that must not stay set.
+    protected void SendOnDevice(Action<Hidpp> work, Action<Exception> failed) { session.Run(work, () => { }, failed); }
+
     // As RunOnDevice, for a restore whose done reads the device again: the whole screen is off until then. A change made meanwhile was
     // for the settings before it, and saved, it wrote them back over the restored ones.
     protected void RunRestore(Action<Hidpp> work, Action done, Action<string> failed)

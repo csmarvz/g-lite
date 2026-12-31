@@ -860,6 +860,14 @@ class KeyboardPage : DevicePage
         problem = "The " + runningName + " effect couldn't reach the keyboard: " + error.Message;
     }
 
+    // A send failed, or never ran because opening the keyboard or Opened failed. sending is cleared last, as the next send can start
+    // from then on.
+    void SendFailed(Exception error)
+    {
+        Failed(error);
+        sending = false;
+    }
+
     void Worked()
     {
         if (!failing) return;
@@ -882,18 +890,14 @@ class KeyboardPage : DevicePage
             bool release = !released;
             released = true;
             sending = true;
-            RunOnDevice(hidpp =>
+            SendOnDevice(hidpp =>
             {
-                try
-                {
-                    if (release && claimed) { ReleaseLights(hidpp); claimed = false; }
-                    if (readBattery) ReadBattery(hidpp);
-                    statusDirty = true;
-                    Worked();
-                }
-                catch (Exception ex) { Failed(ex); throw; }
-                finally { sending = false; }
-            }, null, message => { });
+                if (release && claimed) { ReleaseLights(hidpp); claimed = false; }
+                if (readBattery) ReadBattery(hidpp);
+                statusDirty = true;
+                Worked();
+                sending = false;
+            }, SendFailed);
             return;
         }
         if (released) { released = false; force = true; ClearStatus(); }
@@ -927,24 +931,20 @@ class KeyboardPage : DevicePage
         sent = (int[])sampler.Shown.Clone();
         sending = true;
         bool send = changed, readLayout = layoutCode < 0 && !live && found.Has(0x4540);
-        RunOnDevice(hidpp =>
+        SendOnDevice(hidpp =>
         {
-            try
+            if (readLayout) { layoutCode = KeyboardCalls.LayoutCode(hidpp); layoutDirty = true; }
+            if (send)
             {
-                if (readLayout) { layoutCode = KeyboardCalls.LayoutCode(hidpp); layoutDirty = true; }
-                if (send)
-                {
-                    if (present == null) present = KeyLights.Present(hidpp);
-                    if (!claimed || refresh) { Claim(hidpp, claimed); claimed = true; }
-                    foreach (var list in groups.Values) list.RemoveAll(id => !present.Contains(id));
-                    KeyLights.Send(hidpp, groups);
-                }
-                if (readBattery) { ReadBattery(hidpp); statusDirty = true; }
-                Worked();
+                if (present == null) present = KeyLights.Present(hidpp);
+                if (!claimed || refresh) { Claim(hidpp, claimed); claimed = true; }
+                foreach (var list in groups.Values) list.RemoveAll(id => !present.Contains(id));
+                KeyLights.Send(hidpp, groups);
             }
-            catch (Exception ex) { Failed(ex); throw; }
-            finally { sending = false; }
-        }, null, message => { });
+            if (readBattery) { ReadBattery(hidpp); statusDirty = true; }
+            Worked();
+            sending = false;
+        }, SendFailed);
     }
 
     // A frame of the live effect: drawn on the picture, and the keys whose colour changed sent to the keyboard (all of them every 2 s,
@@ -1004,23 +1004,19 @@ class KeyboardPage : DevicePage
         foreach (var change in changes) lastSent[change.Key] = change.Value;
         sending = true;
         bool claimAgain = full;
-        RunOnDevice(hidpp =>
+        SendOnDevice(hidpp =>
         {
-            try
+            if (changes.Count > 0)
             {
-                if (changes.Count > 0)
-                {
-                    if (present == null) present = KeyLights.Present(hidpp);
-                    if (!claimed || claimAgain) { Claim(hidpp, claimed); claimed = true; }
-                    var lit = changes.Where(pair => present.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
-                    KeyLights.SendColors(hidpp, lit, ref individualColors);
-                }
-                if (readBattery) { ReadBattery(hidpp); statusDirty = true; }
-                Worked();
+                if (present == null) present = KeyLights.Present(hidpp);
+                if (!claimed || claimAgain) { Claim(hidpp, claimed); claimed = true; }
+                var lit = changes.Where(pair => present.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                KeyLights.SendColors(hidpp, lit, ref individualColors);
             }
-            catch (Exception ex) { Failed(ex); throw; }
-            finally { sending = false; }
-        }, null, message => { });
+            if (readBattery) { ReadBattery(hidpp); statusDirty = true; }
+            Worked();
+            sending = false;
+        }, SendFailed);
     }
 
     void ShowAnimation(int[] frameColors)
@@ -3129,7 +3125,7 @@ class KeyboardPage : DevicePage
         watching = true;
         var lighting = current.Clone();
         int level = brightness;
-        RunOnDevice(hidpp =>
+        SendOnDevice(hidpp =>
         {
             try
             {
@@ -3142,7 +3138,7 @@ class KeyboardPage : DevicePage
             catch (HidppError) { }
             catch (TimeoutException) { }
             finally { watching = false; }
-        }, null, message => { });
+        }, error => { watching = false; });
     }
 
     void Idle()

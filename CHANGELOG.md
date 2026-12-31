@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Keyboards: the Screen and live effects no longer stop for good when opening the keyboard fails, by @trevoedwards (#70). The G515's check that its lighting is still held works again after that too, once G-Lite next takes the lighting (a change to it, or unlocking the screen).
+
 ## [0.1.34-beta] - 2026-12-31
 
 ### Added

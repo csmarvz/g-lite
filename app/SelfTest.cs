@@ -310,6 +310,72 @@ static class SelfTest
             "a joystick's messages: each byte's ends and the buttons pressed");
     }
 
+    class UnreachableKeyboard : FakeHidpp
+    {
+        public bool Unreachable;
+
+        protected override byte[] Send(byte featureIndex, int fn, byte[] parameters)
+        {
+            if (Unreachable) throw new TimeoutException("a keyboard the test can't reach");
+            return base.Send(featureIndex, fn, parameters);
+        }
+    }
+
+    // Opening times out in Opened (the Game mode keys), so a send's work never runs: the flag set for it is cleared all the same, on a
+    // page without a window handle (in the tray) too, and a later frame reaches the keyboard.
+    static void CheckKeyboardOpenFailure()
+    {
+        var device = DemoDevices.Scan().First(found => found.Key == "demo|keyboard");
+        Settings.Set("gamemode." + device.SettingsKey, GameModeKeys.ToText(new[] { 0x2B }));
+        var instance = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        Func<string, System.Reflection.FieldInfo> field = name => typeof(KeyboardPage).GetField(name, instance);
+        Func<KeyboardPage, string, object[], bool> queues = (page, name, arguments) =>
+        {
+            var before = page.Queue;
+            typeof(KeyboardPage).GetMethod(name, instance).Invoke(page, arguments);
+            bool queued = page.Queue != before;
+            page.Queue.Wait(5000);
+            return queued;
+        };
+
+        var keyboard = new UnreachableKeyboard { Unreachable = true };
+        using (var page = (KeyboardPage)DeviceTable.For(device).Make(device, keyboard))
+        {
+            ((Lighting)field("current").GetValue(page)).Effect = 0xE5;
+            Check(queues(page, "Animate", new object[] { false }) && !(bool)field("sending").GetValue(page) && !page.IsHandleCreated,
+                "a frame that couldn't open the keyboard doesn't stay marked as being sent");
+            Check(!queues(page, "Tick", new object[0]) && (DateTime)field("nextTry").GetValue(page) > DateTime.UtcNow.AddSeconds(3),
+                "the next try after that waits 5 s");
+            keyboard.Unreachable = false;
+            ((ScreenSettings)field("setup").GetValue(page)).PauseWhenLocked = false;
+            field("nextTry").SetValue(page, DateTime.MinValue);
+            Check(queues(page, "Tick", new object[0]) && keyboard.Frames > 0 && !(bool)field("sending").GetValue(page),
+                "after that wait, the timer's next frame reaches the keyboard once it answers again");
+            // As many as KeyLights tries, so the frame fails and the next one goes through.
+            keyboard.BusyFrames = 20;
+            field("sentColors").SetValue(page, null);
+            int framesBefore = keyboard.Frames;
+            Check(queues(page, "Animate", new object[] { false }) && keyboard.BusyFrames == 0 && keyboard.Frames == framesBefore
+                && !(bool)field("sending").GetValue(page) && !(bool)field("claimed").GetValue(page) && field("sentColors").GetValue(page) == null
+                && (DateTime)field("nextTry").GetValue(page) > DateTime.UtcNow.AddSeconds(3),
+                "a frame the keyboard refuses isn't left marked as being sent, and everything is sent again after the wait");
+            field("nextTry").SetValue(page, DateTime.MinValue);
+            Check(queues(page, "Tick", new object[0]) && keyboard.Frames > framesBefore, "the frame after a refused one reaches the keyboard");
+        }
+        using (var page = (KeyboardPage)DeviceTable.For(device).Make(device, new UnreachableKeyboard { Unreachable = true }))
+        {
+            var lighting = (Lighting)field("current").GetValue(page);
+            lighting.Effect = 0x01;
+            lighting.Idle = lighting.Sleep = 0;
+            field("dirty").SetValue(page, true);
+            field("claimed").SetValue(page, true);
+            field("watchTicks").SetValue(page, 5);
+            Check(queues(page, "Watch", new object[0]) && !(bool)field("watching").GetValue(page),
+                "a check of the lighting that couldn't open the keyboard doesn't stay marked as running");
+        }
+        Settings.Remove("gamemode." + device.SettingsKey);
+    }
+
     // The G515 RAPID TKL's save refuses what it can't check (docs/G515-RAPID.md), reads a directory with or without the G515's ending
     // FF, and a backup mends a save that stopped between the profile and the directory.
     static void CheckRapidSaves()
@@ -3714,6 +3780,7 @@ static class SelfTest
             && rapidReport.Contains("000B=" + string.Concat(Enumerable.Repeat("0B", 0x10)) + "\r\n") && rapidReport.Contains("state=")
             && Report.IsRead(0x8101, 6, new byte[] { 0 }) && !Report.IsRead(0x8101, 6, new byte[] { 5 }),
             "the report reads a directory of several entries whole, each file it lists and the onboard state");
+        CheckKeyboardOpenFailure();
         CheckRapidSaves();
         CheckRapidAnalog();
         CheckOwnKeys();
