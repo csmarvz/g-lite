@@ -347,8 +347,20 @@ static class SelfTest
             Check(!queues(page, "Tick", new object[0]) && (DateTime)field("nextTry").GetValue(page) > DateTime.UtcNow.AddSeconds(3),
                 "the next try after that waits 5 s");
             keyboard.Unreachable = false;
-            queues(page, "Animate", new object[] { false });
-            Check(keyboard.Frames > 0, "a frame reaches the keyboard once it answers again");
+            ((ScreenSettings)field("setup").GetValue(page)).PauseWhenLocked = false;
+            field("nextTry").SetValue(page, DateTime.MinValue);
+            Check(queues(page, "Tick", new object[0]) && keyboard.Frames > 0 && !(bool)field("sending").GetValue(page),
+                "after that wait, the timer's next frame reaches the keyboard once it answers again");
+            // As many as KeyLights tries, so the frame fails and the next one goes through.
+            keyboard.BusyFrames = 20;
+            field("sentColors").SetValue(page, null);
+            int framesBefore = keyboard.Frames;
+            Check(queues(page, "Animate", new object[] { false }) && keyboard.BusyFrames == 0 && keyboard.Frames == framesBefore
+                && !(bool)field("sending").GetValue(page) && !(bool)field("claimed").GetValue(page) && field("sentColors").GetValue(page) == null
+                && (DateTime)field("nextTry").GetValue(page) > DateTime.UtcNow.AddSeconds(3),
+                "a frame the keyboard refuses isn't left marked as being sent, and everything is sent again after the wait");
+            field("nextTry").SetValue(page, DateTime.MinValue);
+            Check(queues(page, "Tick", new object[0]) && keyboard.Frames > framesBefore, "the frame after a refused one reaches the keyboard");
         }
         using (var page = (KeyboardPage)DeviceTable.For(device).Make(device, new UnreachableKeyboard { Unreachable = true }))
         {
