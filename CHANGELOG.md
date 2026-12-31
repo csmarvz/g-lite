@@ -4,7 +4,17 @@
 
 ### Fixed
 
-- Keyboards: the Screen and live effects, and the G515's check that its lighting is still held, no longer stop for good when opening the keyboard fails, by @trevoedwards.
+- Keyboards: the Screen and live effects no longer stop for good when opening the keyboard fails, by @trevoedwards (#70). The G515's check that its lighting is still held works again after that too, once G-Lite next takes the lighting (a change to it, or unlocking the screen).
+
+## [0.1.34-beta] - 2026-12-31
+
+### Added
+
+- G515 RAPID TKL and PRO X TKL RAPID (live and saved), G512 X 75 (live): Per key in the Analog view gives the keys you click on the picture, or press after Add, their own actuation point, Rapid Trigger and distance, and shows those G HUB saved. Untested on a real one; which key is which comes from @wow-ai-awesome's G HUB test (#71).
+
+### Fixed
+
+- Game view: on a Windows keyboard layout that isn't US, Add took the key at another place (Z for Y on QWERTZ, A for Q on AZERTY) or none, and the key left of Enter on an ISO keyboard couldn't be added. After adding a key, Tab no longer gets stuck.
 
 ## [0.1.33-beta] - 2026-12-30
 

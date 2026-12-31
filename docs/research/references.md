@@ -1,6 +1,6 @@
 # Reference catalog
 
-Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio tables on 2026-12-29 (#59), and of the mouse and keyboard ones on 2026-12-30 (#65). **Deep** means source/recording files were inspected; **lead** means discovery/readme/issue evidence only. Licenses here describe inspected project notices, not permission to import every file or its dependencies. G-Lite's rule remains: no GPL/AGPL code. [Exact commits](snapshots.md) pin the 27 local reference checkouts; links below are navigational unless commit-pinned.
+Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio tables on 2026-12-29 (#59), of the mouse and keyboard ones on 2026-12-30 (#65), and of the mouse and audio ones on 2026-12-31 (#75). **Deep** means source/recording files were inspected; **lead** means discovery/readme/issue evidence only. Licenses here describe inspected project notices, not permission to import every file or its dependencies. G-Lite's rule remains: no GPL/AGPL code. [Exact commits](snapshots.md) pin the 27 local reference checkouts; links below are navigational unless commit-pinned.
 
 ## Broad protocol and device databases
 
@@ -47,6 +47,8 @@ The [USB ID registry cross-check](usb-id-registry.md) adds 79 pinned identifier/
 | [Logi-Mouse](https://github.com/AeroCrafter/Logi-Mouse) | Readme read; MIT | G304 X LIGHTSPEED C0A7 and 40BC: ids, firmware and profile format read from a real one |
 | [AetherControl](https://github.com/michael-systems/AetherControl) | Readme and capability page read; MIT | G502 X PLUS 4099 on format 5, tried on a real one: rate, DPI and lighting, and the LampArray service locking its light until the mouse is switched off and on |
 | [gshift](https://github.com/atharvrawal/gshift) | Readme read; MIT | G402 C07E, firmware 90.03: button order (`src/binding.cpp`), G-shift layer and onboard macros tried on a real one |
+| [superlight-pair](https://github.com/mirandsadriu2-hash/superlight-pair) | Pairing code read; MIT | PRO X SUPERLIGHT C094 paired with and removed from a C547 receiver, on real ones: receiver registers 0x00, 0x02, 0xB2 and 0xB5 |
+| [AltHub](https://github.com/sdigo-tech/AltHub) | HID++ code and feature page read; PolyForm Noncommercial, facts only | Macros stored on a G502 X LIGHTSPEED, key assignments on a Japanese G515 RAPID TKL, a G813's G keys and a G512 Carbon's lighting, each on a real one |
 
 ## Keyboards and legacy GamePanel
 
@@ -92,6 +94,9 @@ The [USB ID registry cross-check](usb-id-registry.md) adds 79 pinned identifier/
 | [logitech-g735-openrgb](https://github.com/hieulekmt111-cyber/logitech-g735-openrgb) | Controller code read; GPL-2.0-or-later in its source header, facts only | G735 0AD8: Centurion in 271-byte F2 reports on FF03, live colours for both sides ([g735.md](g735.md)) |
 | [TaskbarVitals](https://github.com/symNistaken/TaskbarVitals), [Wireless-Device-Battery-Monitor](https://github.com/ferloom/Wireless-Device-Battery-Monitor), [battery-hub](https://github.com/battery-hub/battery-hub) | Their G735 drivers read; GPL-3.0, GPL-3.0 and MIT, facts only | G735 0AD8: the battery, from a G HUB capture; a scan of what a real one sends ([g735.md](g735.md)) |
 | [LogiWheelHost](https://github.com/botsofcog/LogiWheelHost) | Header read; MIT | G923 PlayStation: switch to PC mode (C267, report 30, `F8 09 07 01 01`), buttons and rev lights confirmed on a C266 |
+| [g321-studio](https://github.com/gleyssonsc/g321-studio) | Battery code read; MIT | G321 0B39: the battery through its dongle |
+| [Logitech-G321](https://github.com/0707soo/Logitech-G321) | Protocol page read; no licence, facts only | G321 0B39: the battery read checked on a real one, the dongle's collections and report ids |
+| [g435-hub](https://github.com/minchiki/g435-hub) | Battery page read; MIT | G435 0ACB on a real one: the battery's voltage through its dongle's bridge mode, with a measured discharge curve. No percentage or charging state; the sound may drop for about a second while reading |
 
 ## Vendor configuration tools and research
 

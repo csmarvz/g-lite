@@ -445,7 +445,7 @@ static class SelfTest
         Analog.SetLive(keyboard, new AnalogSettings { Actuation = 200 }, Analog.Top(keyboard));
         Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 25)), "an actuation point past 0x1B08 fn 0's top is sent at the top");
 
-        Func<int, AnalogProfile> shown = entry =>
+        Func<int, AnalogSettings> shown = entry =>
         {
             keyboard.RunningEntry = entry;
             return Analog.Read(keyboard, G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength));
@@ -471,7 +471,8 @@ static class SelfTest
             bool rest = saved.Take(0x5B).SequenceEqual(before[profileFile].Take(0x5B)) && saved.Skip(0x61).SequenceEqual(before[profileFile].Skip(0x61))
                 && keyboard.Files[profileFile].SequenceEqual(saved) && G515Profile.ValidDirectory(keyboard.Files[0x0000])
                 && entries.First(candidate => candidate.File == profileFile).Checksum == G515Profile.Crc32(saved)
-                && before.Where(pair => pair.Key != 0 && pair.Key != profileFile).All(pair => keyboard.Files[pair.Key].SequenceEqual(pair.Value))
+                && OnboardEntry.Read(before[0x0000]).Where(listed => listed.File != profileFile)
+                    .All(listed => keyboard.Files[listed.File].SequenceEqual(before[listed.File]))
                 && entries.All(listed => OnboardEntry.Fits(entries.Where(candidate => candidate != listed), listed.File, listed.Length)
                     && listed.Checksum == G515Profile.Crc32(keyboard.Files[listed.File]))
                 && Analog.Read(keyboard, G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength)).Distance
@@ -487,16 +488,17 @@ static class SelfTest
         var savedThird = save(3, new AnalogSettings { Actuation = 18, RapidTrigger = true, Distance = 6 });
         Check(savedFirst != null && savedFirst.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0F01FFFF0005"))
             && savedSecond != null && savedSecond.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("0700FFFFFFFF"))
-            && savedThird != null && savedThird.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("1201FFFF0007")),
+            && savedThird != null && savedThird.Skip(0x5B).Take(6).SequenceEqual(FakeHidpp.Hex("1201FFFF0006")),
             "an analog save writes 0x5B and 0x5C, clears 0x5D, names a new distance file at 0x5F, keeps every other byte and file, and"
                 + " writes the entries' CRC32s and the directory's");
-        // The report's files take 08 to 0C and 0F to 10: P1's distances go to 0D, P3's past them, and P3's entry 04 gives way to 07.
+        // The report's files take 08 to 0C and 0F to 10: P1's distances go to 0D, and its save takes away entry 06, its per-key points;
+        // P3's then take 0F and the number 06, and its entry 04 goes.
         var listedAfter = OnboardEntry.Read(keyboard.Files[0x0000]);
-        Check(listedAfter.Select(entry => entry.Number).SequenceEqual(new[] { 1, 2, 3, 7, 6, 5 })
-            && listedAfter.First(entry => entry.Number == 5).File == 0x0D && listedAfter.First(entry => entry.Number == 7).File == 0x11
-            && keyboard.Files[0x0000].Skip(listedAfter[3].At).Take(5).SequenceEqual(FakeHidpp.Hex("071B0840BE"))
-            && keyboard.Files[0x0011].SequenceEqual(Analog.Tag(Enumerable.Range(0, 0x57).Concat(Enumerable.Range(0x64, 7)).ToList(), 6)),
-            "the distances go to free sectors, on the factory file's keys, their entry replacing the one only that profile named");
+        Check(listedAfter.Select(entry => entry.Number).SequenceEqual(new[] { 1, 2, 3, 5, 6 })
+            && listedAfter.First(entry => entry.Number == 5).File == 0x0D && listedAfter.First(entry => entry.Number == 6).File == 0x0F
+            && keyboard.Files[0x0000].Skip(listedAfter[4].At).Take(5).SequenceEqual(FakeHidpp.Hex("061B0840BE"))
+            && keyboard.Files[0x000F].SequenceEqual(Analog.Tag(Enumerable.Range(0, 0x57).Concat(Enumerable.Range(0x64, 7)).ToList(), 6)),
+            "the distances go to free sectors, on the factory file's keys, and the entries only the saved profile named are gone");
 
         // Restoring P3's backup writes its distances again, as the directory no longer lists them; without them it's refused.
         var restoring = G515Profile.ReadRunning(keyboard, 3, G515Profile.RapidLength);
@@ -508,7 +510,7 @@ static class SelfTest
         G515Profile.StoreRunning(keyboard, restoring, restored, restoredDirectory);
         var restoredRead = shown(3);
         Check(restoredRead.Actuation == 0x0F && restoredRead.RapidTrigger && restoredRead.Distance == 4
-            && OnboardEntry.Read(keyboard.Files[0x0000]).Count == 6, "a restored profile has its distance back");
+            && OnboardEntry.Read(keyboard.Files[0x0000]).Count == 5, "a restored profile has its distance back");
 
         // A link to an entry not listed, saved at the 0.4 mm it shows as: a file is written for it.
         var dangling = FakeG915.RapidTklReport();
@@ -572,6 +574,146 @@ static class SelfTest
             && Refused(() => G515Profile.ReadRunning(keyboard, 0, G515Profile.RapidLength))
             && keyboard.Files.All(file => file.Value.SequenceEqual(beforeRefused[file.Key])),
             "an analog save is refused on FN+F5, nothing written");
+    }
+
+    // Keys with their own actuation point and Rapid Trigger: what is sent live, saved to new files, read back and restored; then the file
+    // G HUB wrote for #71's keys, by its control indexes.
+    static void CheckOwnKeys()
+    {
+        Func<int, int, int, OwnKey> own = (usage, point, travel) => new OwnKey
+        {
+            Id = GameModeKeys.LightingId(usage), Actuation = point, RapidTrigger = travel > 0, Distance = travel > 0 ? travel : 4
+        };
+        const int CapsLock = 0x39, Enter = 0x28, LeftCtrl = 0xE0, PageDown = 0x4E, Right = 0x4F, Left = 0x50, Down = 0x51, Up = 0x52;
+        var keyboard = FakeG915.RapidTklReport();
+        var keys = Analog.Keys(keyboard);
+        var ids = Analog.KeyIds(keyboard);
+        // #71: Caps Lock is index 24, Enter 3C.
+        Func<int, int> pointOf = key => key == 0x24 ? 4 : key == 0x3C ? 25 : 10, travelOf = key => key == 0x24 ? 2 : key == 0x3C ? 0 : 3;
+        var settings = new AnalogSettings
+        {
+            Actuation = 10, RapidTrigger = true, Distance = 3, PerKey = true, Keys = new List<OwnKey> { own(CapsLock, 4, 2), own(Enter, 25, 0) }
+        };
+        Analog.SetLive(keyboard, settings, 25);
+        Check(keyboard.RapidTrigger && keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, pointOf))
+            && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys.Where(key => key != 0x3C).ToList(), travelOf)),
+            "keys with their own values are sent with them, one with Rapid Trigger off left out of tag 1");
+        var oneKey = new AnalogSettings { Actuation = 10, PerKey = true, Keys = new List<OwnKey> { own(CapsLock, 10, 2) } };
+        Analog.SetLive(keyboard, oneKey, 25);
+        Check(keyboard.RapidTrigger && keyboard.LiveTags[1].SequenceEqual(FakeHidpp.Hex("00012402")),
+            "Rapid Trigger on one key only: switched on, with that key alone in tag 1");
+        var hidden = settings.Clone();
+        hidden.PerKey = false;
+        Analog.SetLive(keyboard, hidden, 25);
+        Check(keyboard.LiveTags[0].SequenceEqual(Analog.Tag(keys, 10)) && keyboard.LiveTags[1].SequenceEqual(Analog.Tag(keys, 3)),
+            "with Per key off, every key follows the values for all");
+
+        Check(settings.ToText() == "10 1 3 54:4:2 37:25:0" && AnalogSettings.FromText(settings.ToText()).ToText() == settings.ToText()
+            && AnalogSettings.FromText(settings.ToText()).SameAs(settings, ids) && hidden.ToText() == "10 1 3"
+            && AnalogSettings.FromText("10 1 3 54:4") == null, "the keys' own values are kept as text, those shown as every key's left out");
+
+        Func<int, G515Profile.RunningProfile> running = entry =>
+        {
+            keyboard.RunningEntry = entry;
+            return G515Profile.ReadRunning(keyboard, entry, G515Profile.RapidLength);
+        };
+        Func<AnalogSettings, byte[]> save = saving =>
+        {
+            byte[] directory;
+            var before = running(2);
+            var profile = Analog.Prepare(keyboard, before, saving, out directory);
+            G515Profile.StoreRunning(keyboard, before, profile, directory);
+            var entries = OnboardEntry.Read(keyboard.Files[0x0000]);
+            Check(G515Profile.ValidDirectory(keyboard.Files[0x0000]) && entries.All(listed =>
+                OnboardEntry.Fits(entries.Where(candidate => candidate != listed), listed.File, listed.Length)
+                    && listed.Checksum == G515Profile.Crc32(keyboard.Files[listed.File])), "a per-key save leaves a directory whose files check");
+            return profile.Skip(0x5B).Take(6).ToArray();
+        };
+        var links = save(settings);
+        var saved = Analog.Read(keyboard, running(2));
+        var listedFiles = OnboardEntry.Read(keyboard.Files[0x0000]);
+        var pointsEntry = listedFiles.First(entry => entry.Number == links[3]);
+        Check(links[0] == 10 && links[1] == 1 && links[2] == 0 && links[4] == 0 && links[3] != links[5] && listedFiles.Count == 7
+            && keyboard.Files[0x0000][pointsEntry.At + 3] == 0x00 && keyboard.Files[pointsEntry.File].SequenceEqual(Analog.Tag(keys, pointOf)),
+            "a save writes the points and the distances to two new files, the points' with the flags G HUB gives them");
+        Check(saved.SameAs(settings, ids) && saved.PerKey && saved.Keys.Count == 2 && saved.Actuation == 10 && saved.RapidTrigger && saved.Distance == 3,
+            "saved keys read back with their own values");
+        Check(save(saved).SequenceEqual(links) && OnboardEntry.Read(keyboard.Files[0x0000]).Count == 7, "saved again unchanged, no file is written");
+
+        var backup = running(2);
+        var backupData = OnboardEntry.Read(backup.Directory).ToDictionary(entry => entry.File.ToString("X4"), entry => (byte[])keyboard.Files[entry.File].Clone());
+        backupData["0000"] = backup.Directory;
+        Check(save(new AnalogSettings { Actuation = 9 }).SequenceEqual(FakeHidpp.Hex("0900FFFF00").Concat(new[] { links[5] }))
+            && OnboardEntry.Read(keyboard.Files[0x0000]).Count == 6, "with no key of its own, the points' file is no longer named nor listed");
+        byte[] restoredDirectory;
+        var restoring = running(2);
+        var restored = Analog.PrepareRestore(keyboard, restoring, backup.Profile, backupData, out restoredDirectory);
+        G515Profile.StoreRunning(keyboard, restoring, restored, restoredDirectory);
+        Check(Analog.Read(keyboard, running(2)).SameAs(settings, ids), "a backup brings the keys' own values back");
+
+        // A save stopped before the profile and the directory leaves the keyboard as it was, and the next one goes through.
+        var stopped = keyboard.Files[0x0000];
+        Analog.Prepare(keyboard, running(2), new AnalogSettings { Actuation = 12, RapidTrigger = true, Distance = 5, PerKey = true, Keys = settings.Keys },
+            out restoredDirectory);
+        Check(keyboard.Files[0x0000].SequenceEqual(stopped) && Analog.Read(keyboard, running(2)).SameAs(settings, ids),
+            "a save stopped after its new files changes nothing the keyboard uses");
+
+        // P1's backup from before 0.1.34, without G HUB's per-key points: they stay listed, so it still restores.
+        var older = FakeG915.RapidTklReport();
+        older.RunningEntry = 1;
+        var olderRunning = G515Profile.ReadRunning(older, 1, G515Profile.RapidLength);
+        var olderBackup = new Dictionary<string, byte[]> { { "0000", olderRunning.Directory }, { "0008", olderRunning.Profile } };
+        var needed = Analog.NeededBy(olderBackup, olderRunning.Profile).ToList();
+        var flat = Analog.Prepare(older, olderRunning, new AnalogSettings { Actuation = 9 }, out restoredDirectory, null, needed);
+        G515Profile.StoreRunning(older, olderRunning, flat, restoredDirectory);
+        olderRunning = G515Profile.ReadRunning(older, 1, G515Profile.RapidLength);
+        Check(needed.Count == 1 && Analog.PrepareRestore(older, olderRunning, olderBackup["0008"], olderBackup, out restoredDirectory, needed)
+            .SequenceEqual(olderBackup["0008"]), "an older backup without the per-key points still restores after a save");
+
+        // Both links naming one entry, and a distances file that lists keys at 0.
+        var twice = (byte[])olderBackup["0008"].Clone();
+        FakeHidpp.Hex("0100060006").CopyTo(twice, 0x5C);
+        Check(Analog.NamedEntries(olderBackup["0000"], twice).Count == 1, "an entry named twice is taken once");
+        G515Profile.StoreRunning(older, olderRunning, twice);
+        olderRunning = G515Profile.ReadRunning(older, 1, G515Profile.RapidLength);
+        Analog.Prepare(older, olderRunning, new AnalogSettings { Actuation = 9, RapidTrigger = true, Distance = 2 }, out restoredDirectory);
+        Check(OnboardEntry.Read(restoredDirectory).All(entry => entry.Number != 6), "a profile naming one entry twice saves");
+        var zeros = Analog.Tag(Analog.Keys(older), key => key == 0x24 ? 3 : 0);
+        var zeroEntry = OnboardEntry.Read(older.Files[0x0000]).First(entry => entry.Number == 6);
+        older.Files[zeroEntry.File] = zeros;
+        FakeHidpp.Hex("01FFFF0006").CopyTo(twice, 0x5C);
+        older.Files[0x0000] = G515Profile.WithChecksum(older.Files[0x0000], zeroEntry, zeros);
+        olderRunning = G515Profile.ReadRunning(older, 1, G515Profile.RapidLength);
+        G515Profile.StoreRunning(older, olderRunning, twice);
+        var zeroRead = Analog.Read(older, G515Profile.ReadRunning(older, 1, G515Profile.RapidLength));
+        Check(!zeroRead.RapidTrigger && zeroRead.Distance == 4 && zeroRead.Keys.Count == 1 && zeroRead.Keys[0].Distance == 3,
+            "a key listed at 0 has Rapid Trigger off, and the distance for every key starts from the factory's");
+
+        save(oneKey);
+        saved = Analog.Read(keyboard, running(2));
+        Check(saved.SameAs(oneKey, ids) && !saved.RapidTrigger && saved.Keys.Count == 1 && saved.Keys[0].RapidTrigger,
+            "Rapid Trigger saved for one key reads back as that key's alone");
+
+        // A letter pressed after Add is the key that types it here, not the one that does on a US layout.
+        Check(Enumerable.Range(0x04, 26).All(usage =>
+        {
+            var typed = GameModeKeys.Typed(usage);
+            return typed == null || typed[0] < 'A' || typed[0] > 'Z' || GameModeKeys.Pressed((System.Windows.Forms.Keys)typed[0], false) == usage;
+        }) && GameModeKeys.Pressed(System.Windows.Forms.Keys.Divide, true) == Bindings.Usage(System.Windows.Forms.Keys.Divide),
+            "a key pressed is found where Windows' keyboard layout has it");
+
+        // #71: eight keys at 2.5 mm, the others at 1.0, the indexes with no key of the picture at 1.5.
+        var issueKeys = new[] { 0x24, 0x3C, 0x42, 0x52, 0x53, 0x54, 0x55, 0x56 };
+        var controls = GameModeKeys.Controls(keyboard);
+        var file = Analog.Tag(keys, key => issueKeys.Contains(key) ? 25 : GameModeKeys.LightingId(GameModeKeys.ControlUsage(controls[key])) < 0 ? 15 : 10);
+        var issue = running(1);
+        var issueEntry = Analog.NamedEntries(issue.Directory, issue.Profile).Single();
+        keyboard.Files[issueEntry.File] = file;
+        keyboard.Files[0x0000] = G515Profile.WithChecksum(issue.Directory, issueEntry, file);
+        var read = Analog.Read(keyboard, running(1));
+        Check(read.Actuation == 10 && !read.RapidTrigger && read.Keys.All(key => key.Actuation == 25 && !key.RapidTrigger)
+            && new HashSet<int>(read.Keys.Select(key => key.Id)).SetEquals(new[] { CapsLock, Enter, LeftCtrl, PageDown, Down, Right, Up, Left }
+                .Select(GameModeKeys.LightingId)), "G HUB's per-key points (#71) show on the keys they were set on");
     }
 
     // The G915 X's save (docs/G915X.md): the RAPID's, into the running one of its report's three profiles, with the G515's length, the
@@ -3629,6 +3771,7 @@ static class SelfTest
         CheckKeyboardOpenFailure();
         CheckRapidSaves();
         CheckRapidAnalog();
+        CheckOwnKeys();
         CheckG915XSaves();
         var g915WithMacros = new FakeG915();
         g915WithMacros.Sectors[4] = Enumerable.Repeat((byte)0xAB, 255).ToArray();

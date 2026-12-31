@@ -1141,8 +1141,13 @@ class ScrollPanel : Control
         if (ShowBar) Invalidate();
     }
 
-    // item is on the sheet.
-    public void Reveal(Control item) { Reveal(item.Bounds); }
+    // item is on the sheet, at any depth.
+    public void Reveal(Control item)
+    {
+        var area = item.Bounds;
+        for (var parent = item.Parent; parent != null && parent != Sheet; parent = parent.Parent) area.Offset(parent.Location);
+        Reveal(area);
+    }
 
     // area is in the sheet's coordinates; the view moves only as far as it takes.
     void Reveal(Rectangle area)

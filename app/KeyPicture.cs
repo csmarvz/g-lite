@@ -40,8 +40,9 @@ class KeyPicture : MovingPicture
     public Func<int, bool> CanPick;
     public Func<int, string, string> Label;
     public string GameModeKey;
-    // In Picking, every key with an id filled with this colour (the Analog view's actuation point); null for none.
-    public Color? Tint;
+    // In Picking, the colour that fills a key (the Analog view's actuation points), by its id; null for none. Marked and picked keys are
+    // then only outlined, a thin and a thick line in the text colour.
+    public Func<int, Color?> Tint;
     public event Action<int> IdPicked;
     int hovered = -1;
 
@@ -392,10 +393,12 @@ class KeyPicture : MovingPicture
                     marked = !picked && keyId >= 0 && MarkedIds.Contains(keyId);
                 var fill = picked ? Theme.Accent : marked ? Theme.AccentBackground : pickable || fixedOff || gameModeKey ? Theme.KeyOff
                     : Ui.Mix(Theme.PictureBackground, Theme.KeyOff, 0.4);
-                if (Tint != null && keyId >= 0) fill = Tint.Value;
+                var tint = Tint != null && keyId >= 0 ? Tint(keyId) : null;
+                if (tint != null) fill = tint.Value;
                 if (key == hovered) fill = Ui.Mix(fill, Theme.Text, 0.2);
                 FillKey(graphics, key, fill);
-                if (marked) using (var pen = new Pen(Theme.Accent, DpiScale)) Outline(graphics, key, pen);
+                if (marked || tint != null && picked)
+                    using (var pen = new Pen(tint != null ? Theme.Text : Theme.Accent, (picked ? 2 : 1) * DpiScale)) Outline(graphics, key, pen);
                 var cap = Cap(keys[key]);
                 if (gameModeKey)
                 {
@@ -407,15 +410,29 @@ class KeyPicture : MovingPicture
                     using (var hatch = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(120, Theme.Dim), Color.Transparent))
                     using (var path = KeyPath(key, cap))
                         graphics.FillPath(hatch, path);
-                var color = picked ? Theme.OnAccent : marked ? Theme.Accent : pickable || Tint != null ? Theme.Text : Theme.Dim;
+                var color = tint != null ? OnTint(fill) : picked ? Theme.OnAccent : marked ? Theme.Accent : pickable ? Theme.Text : Theme.Dim;
                 if (shaped.Contains(key) && (!Round(key) || DrawIcon(graphics, key, color))) continue;
                 var label = Label != null ? Label(keyId, names[key]) : names[key];
                 if (string.IsNullOrEmpty(label)) continue;
                 var font = Ui.Get(Round(key) ? 5.5f : 6.5f, Ui.Regular);
                 foreach (var points in new[] { 5.5f, 4.5f })
                     if (graphics.MeasureString(label, font, PointF.Empty, format).Width > cap.Width) font = Ui.Get(points, Ui.Regular);
-                using (var brush = new SolidBrush(color)) graphics.DrawString(label, font, brush, cap, format);
+                var lines = label.Split('\n');
+                // A second line (the Analog view's points) goes closer than the font's own spacing, which is taller than half a key.
+                if (lines.Length > 1 && 2 * font.GetHeight(graphics) > cap.Height) font = Ui.Get(5.5f, Ui.Regular);
+                float spacing = Math.Min(font.GetHeight(graphics), cap.Height / 2 - DpiScale);
+                using (var brush = new SolidBrush(color))
+                    for (int line = 0; line < lines.Length; line++)
+                        graphics.DrawString(lines[line], font, brush, new PointF(cap.X + cap.Width / 2,
+                            cap.Y + cap.Height / 2 + (line - (lines.Length - 1) / 2f) * spacing), format);
             }
+    }
+
+    // The text colour or the accent's, whichever is further from the fill: a shallow point's tint is near the accent.
+    static Color OnTint(Color fill)
+    {
+        Func<Color, double> light = color => 0.299 * color.R + 0.587 * color.G + 0.114 * color.B;
+        return Math.Abs(light(fill) - light(Theme.Text)) >= Math.Abs(light(fill) - light(Theme.OnAccent)) ? Theme.Text : Theme.OnAccent;
     }
 
     // The icons printed on the round keys, drawn in the Game view; false for a key that has none.
