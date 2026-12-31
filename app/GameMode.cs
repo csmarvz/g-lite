@@ -72,7 +72,7 @@ static class GameModeKeys
 
     public static bool OnLayout(KeyLayout keys, int code) { return keys.KeyIds().Any(id => id >= 0 && Code(id) == code); }
 
-    // The usage of a key pressed in the Game view's field, 0 for one it can't name: Bindings' keys, and the ones a keystroke binding
+    // The usage of a key pressed in the Game or Analog view's field, 0 for one it can't name: Bindings' keys, and the ones a keystroke binding
     // leaves out (the modifiers, told left from right, Windows, Menu, Caps Lock, the ISO key). extended: Windows' extended-key flag,
     // which tells keypad Enter from Enter, and with Num Lock off the keypad (without it) from the arrows and the keys above them.
     public static int Pressed(Keys key, bool extended)
@@ -115,7 +115,8 @@ static class GameModeKeys
             case Keys.MediaNextTrack: return 0x9D;
             case Keys.MediaPreviousTrack: return 0x9E;
         }
-        return Bindings.Usage(key);
+        int typed = TypedBy(key);
+        return typed != 0 ? typed : Bindings.Usage(key);
     }
 
     // Lighting ids are USB usages minus 3 (KeyLayout.Iso), except the modifiers, 0x68-0x6F for usages E0-E7.
@@ -295,6 +296,20 @@ static class GameModeKeys
     [DllImport("user32.dll")]
     static extern IntPtr GetKeyboardLayout(uint thread);
 
+    // The usage of the key where Windows' keyboard layout has this virtual key: Z is where US has Y on a German one. 0 for one that
+    // isn't among ScanCodes; mapped back, since the volume and keypad / keys share a scan code with a letter or /.
+    static int TypedBy(Keys key)
+    {
+        try
+        {
+            var layout = GetKeyboardLayout(0);
+            uint scanCode = MapVirtualKeyEx((uint)key, 0, layout);
+            return scanCode == 0 || MapVirtualKeyEx(scanCode, 1, layout) != (uint)key ? 0
+                : ScanCodes.FirstOrDefault(pair => pair.Value == scanCode).Key;
+        }
+        catch (Exception) { return 0; }
+    }
+
     public static string Typed(int usage)
     {
         uint scanCode;
@@ -310,7 +325,7 @@ static class GameModeKeys
     }
 }
 
-// While the Game view waits for a key: a low-level keyboard hook takes every key before Windows acts on it, so the Windows key, Menu
+// While the Game or Analog view waits for a key: a low-level keyboard hook takes every key before Windows acts on it, so the Windows key, Menu
 // and Print Screen are added instead of opening Start, the menu or the snipping tool (and Print Screen's key down, which a key event
 // never shows, is seen). Every key down and up is swallowed while it's on; it ends (Finish) once the keys held are released, so
 // Windows never sees a key come up it didn't see go down. AltGr's made-up Left Ctrl (scan code 0x21D) is left out.
@@ -411,7 +426,7 @@ sealed class KeyCatcher : IDisposable
     }
 }
 
-// While the Game view waits for a key: a click anywhere but its field cancels (every key is taken, Esc too). Most of the window takes
+// While the Game or Analog view waits for a key: a click anywhere but its field cancels (every key is taken, Esc too). Most of the window takes
 // no focus (labels, the picture, blank space), so the field wouldn't lose it.
 sealed class ClickOutside : IMessageFilter
 {
@@ -432,6 +447,99 @@ sealed class ClickOutside : IMessageFilter
     }
 }
 
+// An Add button that turns into a field waiting for a key (the Game and Analog views), until one it accepts is pressed, a click
+// elsewhere, or the window or the view is left.
+sealed class AddKeyButton
+{
+    readonly Control page;
+    readonly FlatButton add;
+    readonly TextField keyField;
+    // Whether a USB usage has a place in the list; any other key is ignored, and the wait goes on.
+    readonly Func<int, bool> accepts;
+    KeyCatcher catcher;
+    ClickOutside clicks;
+    Form watchedForm;
+
+    public bool Recording { get; private set; }
+
+    // The wait began or ended: the section shows itself again.
+    public event Action RecordingChanged;
+    // The usage of the key pressed.
+    public event Action<int> Added;
+
+    public AddKeyButton(Control page, Control box, string accessibleName, int left, int top, Func<int, bool> accepts)
+    {
+        this.page = page;
+        this.accepts = accepts;
+        add = Ui.Add(box, new FlatButton { Text = "Add", AccessibleName = accessibleName }, left, top, Rows.ButtonWidth, Rows.ControlHeight);
+        add.Click += (s, e) => Record(true);
+        keyField = Ui.Add(box, new TextField { Visible = false }, left, top, Rows.ButtonWidth, Rows.ControlHeight);
+        keyField.Box.AccessibleName = accessibleName;
+        // Hidden after a wait, the field can keep the focus: Tab then has to leave it.
+        keyField.Box.PreviewKeyDown += (s, e) => { if (Recording) e.IsInputKey = true; };
+        // Only if the hook didn't start, which takes every key first.
+        keyField.Box.KeyDown += (s, e) =>
+        {
+            if (!Recording) return;
+            e.Handled = e.SuppressKeyPress = true;
+            KeyPressed(e.KeyCode, true);
+        };
+        keyField.Box.LostFocus += (s, e) => EndWait();
+        // Another view: the wait ends. Hiding the page or the window raises nothing here, so the page calls EndWait from Hidden.
+        box.VisibleChanged += (s, e) => { if (!box.Visible) EndWait(); };
+        box.Disposed += (s, e) => EndCatch();
+    }
+
+    // top in the page's pixels.
+    public int Top { set { add.Top = keyField.Top = value; } }
+
+    public void Show(bool visible, bool enabled)
+    {
+        add.Visible = visible && !Recording;
+        add.Enabled = enabled;
+        keyField.Visible = visible && Recording;
+    }
+
+    void Record(bool on)
+    {
+        Recording = on;
+        EndCatch();
+        RecordingChanged();
+        if (!on) return;
+        keyField.Box.Text = "";
+        keyField.Box.Focus();
+        catcher = new KeyCatcher((key, extended) => page.BeginInvoke((Action)(() => KeyPressed(key, extended))));
+        clicks = new ClickOutside(() => page.BeginInvoke((Action)EndWait), keyField.Box);
+        Application.AddMessageFilter(clicks);
+        watchedForm = page.FindForm();
+        if (watchedForm != null) watchedForm.Deactivate += WindowLeft;
+    }
+
+    void EndCatch()
+    {
+        if (catcher != null) { catcher.Finish(); catcher = null; }
+        if (clicks != null) { Application.RemoveMessageFilter(clicks); clicks = null; }
+        if (watchedForm != null) { watchedForm.Deactivate -= WindowLeft; watchedForm = null; }
+    }
+
+    void WindowLeft(object sender, EventArgs e) { EndWait(); }
+
+    public void EndWait() { if (Recording) Record(false); }
+
+    void KeyPressed(Keys key, bool extended)
+    {
+        if (!Recording) return;
+        int usage = GameModeKeys.Pressed(key, extended);
+        // One scan code: \ on an ANSI keyboard, the key left of Enter on an ISO one.
+        if (usage == 0x31 && !accepts(usage)) usage = 0x32;
+        if (usage == 0 || !accepts(usage)) return;
+        bool focused = keyField.Box.Focused;
+        Record(false);
+        if (focused && add.CanFocus) add.Focus();
+        Added(usage);
+    }
+}
+
 // The Game view of the keyboard screens (KeyboardPage, ZonesPage): the picture to pick keys on, in the sticky picture's place, and the
 // Game mode section: the note, Keys turned off with Add and Clear all, a row per key with Remove, and a toggle per key with no usage.
 // The list is kept as gamemode.<device> in settings.txt; the page sends it (Changed), keeps it in presets and shows the view (Shown).
@@ -446,8 +554,8 @@ sealed class GameModeSection
     readonly Label heading;
     readonly RoundedBox box;
     readonly RowText keysTitle;
-    readonly FlatButton add, clear;
-    readonly TextField keyField;
+    readonly FlatButton clear;
+    readonly AddKeyButton add;
     readonly RowText[] keyNames = new RowText[RowsMax];
     readonly FlatButton[] removes = new FlatButton[RowsMax];
     // The G and media keys, a toggle each (GameModeKeys.Untyped); the rows list the other keys (typed).
@@ -459,11 +567,6 @@ sealed class GameModeSection
     List<int> typed = new List<int>();
     // Replaced, never changed in place, since the page reads it on its queue.
     volatile List<int> keys;
-    // Add turned into the field, waiting for a key.
-    bool recording;
-    KeyCatcher catcher;
-    ClickOutside clicks;
-    Form watchedForm;
 
     // After a change, from the section or a preset: the page sends the list and marks its preset edited.
     public event Action<List<int>> Changed;
@@ -522,17 +625,11 @@ sealed class GameModeSection
         }
         // Add on the first row, left of Clear all, so it's there however many keys are listed; the field takes its place.
         int addLeft = Rows.Width - Rows.Inset - 2 * Rows.ButtonWidth - 8, addTop = noteHeight + (rowHeight - Rows.ControlHeight) / 2;
-        add = Ui.Add(box, new FlatButton { Text = "Add", AccessibleName = "Add a key to turn off" }, addLeft, addTop, Rows.ButtonWidth,
-            Rows.ControlHeight);
-        add.Click += (s, e) => Record(true);
-        keyField = Ui.Add(box, new TextField { Visible = false }, addLeft, addTop, Rows.ButtonWidth, Rows.ControlHeight);
-        keyField.Box.PreviewKeyDown += (s, e) => e.IsInputKey = true;
-        // Only if the hook didn't start, which takes every key first.
-        keyField.Box.KeyDown += (s, e) => { e.Handled = e.SuppressKeyPress = true; KeyPressed(e.KeyCode, true); };
-        keyField.Box.LostFocus += (s, e) => { if (recording) Record(false); };
-        // Another view: the wait ends. Hiding the page or the window raises nothing here, so the page calls EndWait from Hidden.
-        box.VisibleChanged += (s, e) => { if (!box.Visible) EndWait(); };
-        box.Disposed += (s, e) => EndCatch();
+        // A key of another keyboard, or one this layout lacks, has no place in its list.
+        add = new AddKeyButton(page, box, "Add a key to turn off", addLeft, addTop,
+            usage => GameModeKeys.CanPick(usage, controlBitmap) && GameModeKeys.OnLayout(layout, usage));
+        add.RecordingChanged += Show;
+        add.Added += usage => Set(keys.Concat(new[] { usage }));
     }
 
     public List<int> KeyCodes { get { return keys; } }
@@ -588,10 +685,8 @@ sealed class GameModeSection
             keyNames[i].Title.Text = GameModeKeys.Name(typed[i]);
             removes[i].AccessibleName = "Remove " + keyNames[i].Title.Text;
         }
-        keysTitle.Title.Text = recording ? "Press the key" : "Keys turned off";
-        add.Visible = !recording;
-        add.Enabled = shown < RowsMax;
-        keyField.Visible = recording;
+        keysTitle.Title.Text = add.Recording ? "Press the key" : "Keys turned off";
+        add.Show(true, shown < RowsMax);
         for (int i = 0; i < toggles.Count; i++)
         {
             int rowTop = rowsTop + (shown + i) * Ui.RowHeight;
@@ -606,39 +701,5 @@ sealed class GameModeSection
         if (HeightChanged != null) HeightChanged();
     }
 
-    void Record(bool on)
-    {
-        recording = on;
-        EndCatch();
-        Show();
-        if (!on) return;
-        keyField.Box.Text = "";
-        keyField.Box.Focus();
-        catcher = new KeyCatcher((key, extended) => page.BeginInvoke((Action)(() => KeyPressed(key, extended))));
-        clicks = new ClickOutside(() => page.BeginInvoke((Action)(() => { if (recording) Record(false); })), keyField.Box);
-        Application.AddMessageFilter(clicks);
-        watchedForm = page.FindForm();
-        if (watchedForm != null) watchedForm.Deactivate += WindowLeft;
-    }
-
-    void EndCatch()
-    {
-        if (catcher != null) { catcher.Finish(); catcher = null; }
-        if (clicks != null) { Application.RemoveMessageFilter(clicks); clicks = null; }
-        if (watchedForm != null) { watchedForm.Deactivate -= WindowLeft; watchedForm = null; }
-    }
-
-    void WindowLeft(object sender, EventArgs e) { EndWait(); }
-
-    public void EndWait() { if (recording) Record(false); }
-
-    void KeyPressed(Keys key, bool extended)
-    {
-        if (!recording) return;
-        int usage = GameModeKeys.Pressed(key, extended);
-        // A key of another keyboard, or one this layout lacks, has no place in its list.
-        if (usage == 0 || !GameModeKeys.CanPick(usage, controlBitmap) || !GameModeKeys.OnLayout(layout, usage)) return;
-        Record(false);
-        Set(keys.Concat(new[] { usage }));
-    }
+    public void EndWait() { add.EndWait(); }
 }

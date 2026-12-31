@@ -21,14 +21,6 @@ open
   8101 fnC
   8101 fn8  00 00 00 41
   1B08 fn0
-  8040 fn1
-  8071 fn0  FF FF
-  = status "" [Report] G-Lite preset=– [New…] […] View=Settings Lighting per zone=off (off) Part=- (off) Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) [Revert (off)] Intensity=100 (off) Pause when screen off or locked=on (off) Pause on low battery=off (off)
-pick View Analog
-  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Revert (off)]
-check nothing sent
-  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Revert (off)]
-slide Actuation point 35
   1B10 fn0
   1B10 fn1
   1B10 fn1  08
@@ -46,6 +38,14 @@ slide Actuation point 35
   1B10 fn1  68
   1B10 fn1  70
   1B10 fn1  78
+  8040 fn1
+  8071 fn0  FF FF
+  = status "" [Report] G-Lite preset=– [New…] […] View=Settings Lighting per zone=off (off) Part=- (off) Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) [Revert (off)] Intensity=100 (off) Pause when screen off or locked=on (off) Pause on low battery=off (off)
+pick View Analog
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off Per key=off [Revert (off)]
+check nothing sent
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off Per key=off [Revert (off)]
+slide Actuation point 35
   1B08 fn2
   8101 fn2  00 C2
   8101 fn3  00 60 00 23 01 23 02 23 03 23 04 23 05 23 06 23
@@ -79,7 +79,7 @@ slide Actuation point 35
   8101 fn3
   8101 fnC
   8101 fn9  1B 08 01 02 00 00 02 41 D9 12 FF
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=off [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=off Per key=off [Revert (off)]
 press Rapid Trigger
   1B08 fn2  01
   8101 fn2  00 C2
@@ -138,7 +138,7 @@ press Rapid Trigger
   8101 fnC  00 B0
   8101 fnC  00 C0
   8101 fn9  1B 08 01 02 00 00 C2 0E B6 6E 7B
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=4 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=4 Per key=off [Revert (off)]
 slide Distance 6
   1B08 fn2  01
   8101 fn2  00 C2
@@ -197,9 +197,9 @@ slide Distance 6
   8101 fnC  00 B0
   8101 fnC  00 C0
   8101 fn9  1B 08 01 02 00 00 C2 F5 3B 0E BE
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 check them sent
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 a switch scan ends
   1B08 fn0
   1B08 fn2  01
@@ -259,9 +259,9 @@ a switch scan ends
   8101 fnC  00 B0
   8101 fnC  00 C0
   8101 fn9  1B 08 01 02 00 00 C2 F5 3B 0E BE
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 check them sent again
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 another screen for the keyboard, not shown, reads it to send them again
   1B08 fn0
   1B08 fn2  01
@@ -345,11 +345,11 @@ another screen for the keyboard, not shown, reads it to send them again
   1B08 fn0
   8040 fn1
   8071 fn0  FF FF
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 check the hidden screen sent them
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 quit
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 open
   1B08 fn0
   1B08 fn2  01
@@ -437,7 +437,7 @@ open
 check them sent on connecting
   = status "" [Report] G-Lite preset=– [New…] […] View=Settings Lighting per zone=off (off) Part=- (off) Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) [Revert (off)] Intensity=100 (off) Pause when screen off or locked=on (off) Pause on low battery=off (off)
 pick View Analog
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=on Distance=6 Per key=off [Revert (off)]
 press Rapid Trigger
   1B08 fn2
   8101 fn2  00 C2
@@ -472,7 +472,7 @@ press Rapid Trigger
   8101 fn3
   8101 fnC
   8101 fn9  1B 08 01 02 00 00 02 41 D9 12 FF
-  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=off [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=35 Rapid Trigger=off Per key=off [Revert (off)]
 slide Actuation point 20
   1B08 fn2
   8101 fn2  00 C2
@@ -507,8 +507,148 @@ slide Actuation point 20
   8101 fn3
   8101 fnC
   8101 fn9  1B 08 01 02 00 00 02 41 D9 12 FF
-  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Revert (off)]
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off Per key=off [Revert (off)]
 check nothing kept at the defaults
-  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Revert (off)]
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off Per key=off [Revert (off)]
+press Per key
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Add] Per key=on [Revert (off)]
+click Caps
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=Caps Actuation point=20 Rapid Trigger=off [Add] Per key=on Caps Lock actuation point=20 Caps Lock Rapid Trigger=off [Revert (off)]
+slide Caps Lock actuation point 4
+  1B08 fn2
+  8101 fn2  00 C2
+  8101 fn3  00 60 00 14 01 14 02 14 03 14 04 14 05 14 06 14
+  8101 fn3  07 14 08 14 09 14 0A 14 0B 14 0C 14 0D 14 0E 14
+  8101 fn3  0F 14 10 14 11 14 12 14 13 14 14 14 15 14 16 14
+  8101 fn3  17 14 18 14 19 14 1A 14 1B 14 1C 14 1D 14 1E 14
+  8101 fn3  1F 14 20 14 21 14 22 14 23 14 24 14 25 14 26 14
+  8101 fn3  27 14 28 04 29 14 2A 14 2B 14 2C 14 2D 14 2E 14
+  8101 fn3  2F 14 30 14 31 14 32 14 33 14 34 14 35 14 36 14
+  8101 fn3  37 14 38 14 39 14 3A 14 3B 14 3C 14 3D 14 3E 14
+  8101 fn3  3F 14 41 14 42 14 43 14 44 14 45 14 46 14 47 14
+  8101 fn3  48 14 49 14 4A 14 4B 14 4C 14 4D 14 4E 14 4F 14
+  8101 fn3  51 14 52 14 53 14 54 14 55 14 56 14 57 14 58 14
+  8101 fn3  59 14 5A 14 5B 14 5C 14 5D 14 5E 14 62 14 71 14
+  8101 fn3  72 14
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fnC  00 70
+  8101 fnC  00 80
+  8101 fnC  00 90
+  8101 fnC  00 A0
+  8101 fnC  00 B0
+  8101 fnC  00 C0
+  8101 fn9  1B 08 00 02 00 00 C2 62 B8 50 BB
+  8101 fn2  00 02
+  8101 fn3
+  8101 fnC
+  8101 fn9  1B 08 01 02 00 00 02 41 D9 12 FF
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=Caps Actuation point=20 Rapid Trigger=off [Add] Per key=on Caps Lock actuation point=4 Caps Lock Rapid Trigger=off [Revert (off)]
 quit
-  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Revert (off)]
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=Caps Actuation point=20 Rapid Trigger=off [Add] Per key=on Caps Lock actuation point=4 Caps Lock Rapid Trigger=off [Revert (off)]
+open
+  1B08 fn0
+  1B08 fn2
+  8101 fn2  00 C2
+  8101 fn3  00 60 00 14 01 14 02 14 03 14 04 14 05 14 06 14
+  8101 fn3  07 14 08 14 09 14 0A 14 0B 14 0C 14 0D 14 0E 14
+  8101 fn3  0F 14 10 14 11 14 12 14 13 14 14 14 15 14 16 14
+  8101 fn3  17 14 18 14 19 14 1A 14 1B 14 1C 14 1D 14 1E 14
+  8101 fn3  1F 14 20 14 21 14 22 14 23 14 24 14 25 14 26 14
+  8101 fn3  27 14 28 04 29 14 2A 14 2B 14 2C 14 2D 14 2E 14
+  8101 fn3  2F 14 30 14 31 14 32 14 33 14 34 14 35 14 36 14
+  8101 fn3  37 14 38 14 39 14 3A 14 3B 14 3C 14 3D 14 3E 14
+  8101 fn3  3F 14 41 14 42 14 43 14 44 14 45 14 46 14 47 14
+  8101 fn3  48 14 49 14 4A 14 4B 14 4C 14 4D 14 4E 14 4F 14
+  8101 fn3  51 14 52 14 53 14 54 14 55 14 56 14 57 14 58 14
+  8101 fn3  59 14 5A 14 5B 14 5C 14 5D 14 5E 14 62 14 71 14
+  8101 fn3  72 14
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fnC  00 70
+  8101 fnC  00 80
+  8101 fnC  00 90
+  8101 fnC  00 A0
+  8101 fnC  00 B0
+  8101 fnC  00 C0
+  8101 fn9  1B 08 00 02 00 00 C2 62 B8 50 BB
+  8101 fn2  00 02
+  8101 fn3
+  8101 fnC
+  8101 fn9  1B 08 01 02 00 00 02 41 D9 12 FF
+  4540 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  00 07
+  8071 fn0  01
+  8071 fn0  01 01
+  8071 fn0  01 02
+  8071 fn0  01 03
+  8071 fn0  01 04
+  8071 fn0  01 05
+  8071 fn0  01 06
+  8071 fn0  02
+  8101 fn6
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn8  00 00 00 41
+  1B08 fn0
+  8040 fn1
+  8071 fn0  FF FF
+  = status "" [Report] G-Lite preset=– [New…] […] View=Settings Lighting per zone=off (off) Part=- (off) Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) [Revert (off)] Intensity=100 (off) Pause when screen off or locked=on (off) Pause on low battery=off (off)
+check Caps Lock's own point sent on connecting
+  = status "" [Report] G-Lite preset=– [New…] […] View=Settings Lighting per zone=off (off) Part=- (off) Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) [Revert (off)] Intensity=100 (off) Pause when screen off or locked=on (off) Pause on low battery=off (off)
+pick View Analog
+  = status "Set by G-Lite, not saved to the keyboard" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Add] Per key=on Caps Lock actuation point=4 Caps Lock Rapid Trigger=off [Revert (off)]
+press Remove Caps Lock
+  1B08 fn2
+  8101 fn2  00 C2
+  8101 fn3  00 60 00 14 01 14 02 14 03 14 04 14 05 14 06 14
+  8101 fn3  07 14 08 14 09 14 0A 14 0B 14 0C 14 0D 14 0E 14
+  8101 fn3  0F 14 10 14 11 14 12 14 13 14 14 14 15 14 16 14
+  8101 fn3  17 14 18 14 19 14 1A 14 1B 14 1C 14 1D 14 1E 14
+  8101 fn3  1F 14 20 14 21 14 22 14 23 14 24 14 25 14 26 14
+  8101 fn3  27 14 28 14 29 14 2A 14 2B 14 2C 14 2D 14 2E 14
+  8101 fn3  2F 14 30 14 31 14 32 14 33 14 34 14 35 14 36 14
+  8101 fn3  37 14 38 14 39 14 3A 14 3B 14 3C 14 3D 14 3E 14
+  8101 fn3  3F 14 41 14 42 14 43 14 44 14 45 14 46 14 47 14
+  8101 fn3  48 14 49 14 4A 14 4B 14 4C 14 4D 14 4E 14 4F 14
+  8101 fn3  51 14 52 14 53 14 54 14 55 14 56 14 57 14 58 14
+  8101 fn3  59 14 5A 14 5B 14 5C 14 5D 14 5E 14 62 14 71 14
+  8101 fn3  72 14
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fnC  00 70
+  8101 fnC  00 80
+  8101 fnC  00 90
+  8101 fnC  00 A0
+  8101 fnC  00 B0
+  8101 fnC  00 C0
+  8101 fn9  1B 08 00 02 00 00 C2 BF 19 71 57
+  8101 fn2  00 02
+  8101 fn3
+  8101 fnC
+  8101 fn9  1B 08 01 02 00 00 02 41 D9 12 FF
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Add] Per key=on [Revert (off)]
+quit
+  = status "" [Report] G-Lite preset=– [New…] […] View=Analog Actuation points=- Actuation point=20 Rapid Trigger=off [Add] Per key=on [Revert (off)]

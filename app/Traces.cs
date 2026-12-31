@@ -769,6 +769,23 @@ static class Traces
             {
                 if (Settings.Get("analog." + found.SettingsKey) != "") throw new InvalidOperationException("the defaults are kept");
             });
+            script.Press("Per key");
+            script.Click("Caps");
+            script.Slide("Caps Lock actuation point", 4);
+            script.Do("quit", () => page.Exiting());
+            text += script.Text;
+        }
+        forget();
+        using (var script = Begin(() => page = (KeyboardPage)DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Do("check Caps Lock's own point sent on connecting", () =>
+            {
+                var ids = GameModeKeys.Controls(keyboard).Select(GameModeKeys.ControlUsage).ToArray();
+                if (!keyboard.LiveTags[0].SequenceEqual(Analog.Tag(Analog.Keys(keyboard), key => ids[key] == 0x39 ? 4 : 20)))
+                    throw new InvalidOperationException("the keyboard holds other points");
+            });
+            script.Pick("View", "Analog");
+            script.Press("Remove Caps Lock");
             script.Do("quit", () => page.Exiting());
             return text + script.Text;
         }
@@ -917,6 +934,49 @@ static class Traces
             {
                 nothingSent();
                 if (!analogBytes(0x08).SequenceEqual(FakeHidpp.Hex("0A00FFFFFFFF"))) throw new InvalidOperationException("P1 holds other bytes");
+            });
+            script.Press("Per key");
+            script.Do("check nothing sent with no key picked", nothingSent);
+            // K: in the same place on every Windows layout.
+            script.Do("press K after Add", () =>
+            {
+                script.Press("Add a key with its own settings");
+                script.PressKeys("Add a key with its own settings", "K", Keys.K);
+            });
+            script.Press("Remove K");
+            script.Click("Caps");
+            script.Do("check nothing sent for a key with every key's values", nothingSent);
+            script.Slide("Caps Lock actuation point", 4);
+            script.Click("Enter");
+            script.Press("Enter Rapid Trigger");
+            script.Slide("Enter distance", 2);
+            Action<int, int> ownKeys = (actuation, enterPoint) =>
+            {
+                if (!keyboard.RapidTrigger || !keyboard.LiveTags[0].SequenceEqual(Analog.Tag(Analog.Keys(keyboard),
+                        key => key == 0x24 ? 4 : key == 0x3C ? enterPoint : actuation))
+                    || !keyboard.LiveTags[1].SequenceEqual(FakeHidpp.Hex("00013C02")))
+                    throw new InvalidOperationException("the keyboard holds other per-key settings");
+            };
+            script.Do("check the keys' own values sent", () => ownKeys(10, 10));
+            script.Slide("Actuation point", 14);
+            script.Do("check the other keys follow", () => ownKeys(14, 10));
+            script.Press("Per key");
+            script.Do("check every key follows", () => live(false, 14, 4));
+            script.Press("Per key");
+            script.Press("Save to P1");
+            script.Do("check P1's keys", () =>
+            {
+                ownKeys(14, 10);
+                keyboard.RunningEntry = 1;
+                var read = Analog.Read(keyboard, G515Profile.ReadRunning(keyboard, 1, G515Profile.RapidLength));
+                if (read.ToText() != "14 0 4 54:4:0 37:10:2" && read.ToText() != "14 0 4 37:10:2 54:4:0")
+                    throw new InvalidOperationException("P1's keys read " + read.ToText());
+            });
+            script.Press("Remove Enter");
+            script.Do("check Enter follows and Rapid Trigger is off", () =>
+            {
+                if (keyboard.RapidTrigger || !keyboard.LiveTags[0].SequenceEqual(Analog.Tag(Analog.Keys(keyboard), key => key == 0x24 ? 4 : 14)))
+                    throw new InvalidOperationException("Enter still has its own settings");
             });
             script.Do("quit", () => page.Exiting());
             return script.Text;

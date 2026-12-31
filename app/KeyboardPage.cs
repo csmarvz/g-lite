@@ -173,7 +173,9 @@ class KeyboardPage : DevicePage
     // keyboard switches profiles; analogProfile is what the running profile holds (null until read, or on FN+F5), analogTop the deepest
     // actuation point.
     readonly AnalogSection analog;
-    AnalogProfile analogProfile;
+    AnalogSettings analogProfile;
+    // The keys the keyboard can set (Analog.KeyIds); replaced, never changed in place.
+    HashSet<int> analogKeyIds = new HashSet<int>();
     // On a keyboard that stores none (the G512 X): what was set here, kept in settings.txt and sent on each connection; null for none.
     volatile AnalogSettings analogKept;
     string AnalogKey { get { return "analog." + found.SettingsKey; } }
@@ -593,6 +595,7 @@ class KeyboardPage : DevicePage
             if (!kind.SavesRunningProfile) analogKept = AnalogSettings.FromText(Settings.Get(AnalogKey));
             analog = new AnalogSection(this, sheet, kind.Keys, BodyTop, PictureHeight);
             analog.HeightChanged += () => { if (openView == AnalogView) FitBody(analog.Height); };
+            analog.RowPicked += row => Body.Reveal(row);
             analogSent = analog.Settings.ToText();
             analog.ValuesChanged += sliding =>
             {
@@ -1227,9 +1230,9 @@ class KeyboardPage : DevicePage
         if (!kind.SavesRunningProfile)
         {
             // Back at the defaults, nothing is kept: sent again, they would replace what G HUB set.
-            analogKept = settings.SameAs(new AnalogSettings().AsProfile()) ? null : settings;
+            analogKept = settings.SameAs(new AnalogSettings(), analog.KeyIds) ? null : settings;
             if (analogKept == null) Settings.Remove(AnalogKey); else Settings.Set(AnalogKey, analogSent);
-            analogProfile = settings.AsProfile();
+            analogProfile = settings;
             RefreshControls();
             ClearStatus();
         }
@@ -1552,7 +1555,7 @@ class KeyboardPage : DevicePage
         }
         if (game != null) game.Show();
         // The profile's own values were never sent from here: only one that differs from them is.
-        if (analog != null && openView == AnalogView && analog.Show(analogProfile, analogTop, runningFile == Analog.Customizable))
+        if (analog != null && openView == AnalogView && analog.Show(analogProfile, analogTop, runningFile == Analog.Customizable, analogKeyIds))
             analogSent = analog.Settings.ToText();
         if (macrosButton != null)
         {
@@ -1571,6 +1574,7 @@ class KeyboardPage : DevicePage
     public override void Hidden()
     {
         if (game != null) game.EndWait();
+        if (analog != null) analog.EndWait();
         if (macrosView != null) macrosView.Close();
         placingBody = null;
         if (buttonRows != null) buttonRows.ShiftOff();
@@ -2565,13 +2569,13 @@ class KeyboardPage : DevicePage
         return (AnalogSavable ? "Set live, not saved to " : "Saved in ") + name;
     }
 
-    // As SaveRunning, with only the analog bytes changed (Analog.Build: a per-key file the profile names, G HUB's, is no longer named,
-    // after the backup) and a changed distance in a new file (Analog.Prepare); FN+F5's profile, in no directory, is refused by
-    // ReadRunning.
+    // As SaveRunning, with only the analog bytes changed, and the keys' own points and changed distances in new files (Analog.Prepare);
+    // FN+F5's profile, in no directory, is refused by ReadRunning.
     void SaveAnalog()
     {
         var settings = analog.Settings.Within(analogTop);
         if (analogProfile == null) return;
+        var keyIds = analog.KeyIds;
         int expected = runningFile;
         saveButton.Enabled = false;
         ShowStatus("Saving…");
@@ -2581,7 +2585,7 @@ class KeyboardPage : DevicePage
             var runningProfile = G515Profile.ReadRunning(hidpp, expected, kind.RunningLength);
             BackUpRunning(hidpp, runningProfile);
             byte[] directory;
-            var built = Analog.Prepare(hidpp, runningProfile, settings, out directory);
+            var built = Analog.Prepare(hidpp, runningProfile, settings, out directory, keyIds, FilesBackupsNeed());
             StoreRunningProfile(hidpp, runningProfile, built, directory);
         }, () =>
         {
@@ -2612,17 +2616,29 @@ class KeyboardPage : DevicePage
     }
 
     // Before a save into the running profile: the directory and the profile, which the save changes both, and on the analog keyboards
-    // the file of Rapid Trigger's distance the profile names, whose entry a later save can replace.
+    // the files the profile names (its actuation points and distances), whose entries the save can replace.
     void BackUpRunning(Hidpp hidpp, G515Profile.RunningProfile running)
     {
         var data = new Dictionary<string, byte[]>
         {
             { "0000", running.Directory }, { running.Entry.File.ToString("X4"), running.Profile }
         };
-        var rapid = analog == null ? null : Analog.RapidEntry(running.Directory, running.Profile);
-        var rapidFile = rapid == null ? null : G515Profile.ReadFile(hidpp, rapid.File, rapid.Length);
-        if (rapidFile != null) data[rapid.File.ToString("X4")] = rapidFile;
+        if (analog != null)
+            foreach (var named in Analog.NamedEntries(running.Directory, running.Profile))
+            {
+                var file = G515Profile.ReadFile(hidpp, named.File, named.Length);
+                if (file != null) data[named.File.ToString("X4")] = file;
+            }
         Backups.Save(ProfileBackups, data, DeviceLabel);
+    }
+
+    HashSet<uint> FilesBackupsNeed()
+    {
+        return new HashSet<uint>(Backups.List(ProfileBackups).SelectMany(entry =>
+        {
+            var held = BackupProfile(entry);
+            return held == null ? new uint[0] : Analog.NeededBy(entry.Data, entry.Data[held.File.ToString("X4")]);
+        }));
     }
 
     // The profile a backup of BackUpRunning holds: the one its directory lists, with its CRC32; null when damaged.
@@ -2676,7 +2692,7 @@ class KeyboardPage : DevicePage
                 throw new RefusedException("The keyboard runs another profile than the one in this backup");
             // Restoring a backup takes none: each restore would add one, and push older ones out.
             byte[] directory = null;
-            var restored = analog == null ? backup : Analog.PrepareRestore(hidpp, runningProfile, backup, entry.Data, out directory);
+            var restored = analog == null ? backup : Analog.PrepareRestore(hidpp, runningProfile, backup, entry.Data, out directory, FilesBackupsNeed());
             G515Profile.StoreRunning(hidpp, runningProfile, restored, directory);
             claimed = false;
             SetIdleTimes(hidpp, backup);
@@ -2841,7 +2857,8 @@ class KeyboardPage : DevicePage
         bool macrosTaken = false;
         int sectorSizeRead = 0;
         Dictionary<int, bool?> powerOnRead = null;
-        AnalogProfile analogRead = null;
+        AnalogSettings analogRead = null;
+        var analogKeysRead = analogKeyIds;
         int analogTopRead = analogTop;
         RunOnDevice(hidpp =>
         {
@@ -2877,7 +2894,11 @@ class KeyboardPage : DevicePage
             // so any failure leaves the screen on live lighting as before.
             // A keyboard whose idle times are saved (the G915 X) shows the profile's, even under an effect G-Lite can't read or a
             // remembered lighting, so a save doesn't write the defaults over them.
-            if (analog != null) analogTopRead = Analog.Top(hidpp);
+            if (analog != null)
+            {
+                analogTopRead = Analog.Top(hidpp);
+                try { analogKeysRead = Analog.KeyIds(hidpp); } catch (HidppError) { }
+            }
             if (analog != null && found.Has(0x1B20)) scanFeature = hidpp.FeatureIndex(0x8071);
             if (kind.SavesRunningProfile && (lighting == null || !kind.NoIdleTimes || analog != null))
                 try
@@ -2929,8 +2950,9 @@ class KeyboardPage : DevicePage
             running = runningRead;
             profileFiles = filesRead;
             runningFile = runningFileRead;
-            analogProfile = analog == null || kind.SavesRunningProfile ? analogRead : (analogKept ?? new AnalogSettings()).AsProfile();
+            analogProfile = analog == null || kind.SavesRunningProfile ? analogRead : analogKept ?? new AnalogSettings { Entry = 0 };
             analogTop = analogTopRead;
+            analogKeyIds = analogKeysRead;
             takenOver = hostRead;
             takenBy = hostRead && takenByRead != null && takenByRead.Count > 0 ? takenByRead : null;
             if (switched && !hostRead) Note = BackOnboard;

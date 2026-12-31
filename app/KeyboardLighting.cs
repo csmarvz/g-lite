@@ -99,6 +99,15 @@ class OnboardEntry
         return changed;
     }
 
+    // The directory without this entry, which can have moved since it was read; its CRC32 left to the caller.
+    public static byte[] Removed(byte[] directory, OnboardEntry removed)
+    {
+        int at = Read(directory).First(entry => entry.Number == removed.Number && entry.Feature == removed.Feature).At;
+        var changed = directory.Take(at).Concat(directory.Skip(at + 10)).ToArray();
+        changed[4]--;
+        return changed;
+    }
+
     public static List<OnboardEntry> Read(byte[] directory)
     {
         var entries = new List<OnboardEntry>();
@@ -685,11 +694,12 @@ static class G515Profile
     }
 
     // Writes the profile into the running entry's file, then the directory with only that entry's CRC32 and its own changed, then
-    // runs it: the other files (profiles, analog settings) aren't touched. newDirectory: the directory with another entry changed too
-    // (Analog.WithRapidFile), the running one where it was.
+    // runs it: the other files (profiles, analog settings) aren't touched. newDirectory: the directory with other entries added or
+    // taken away (Analog.Prepare).
     public static void StoreRunning(Hidpp hidpp, RunningProfile running, byte[] profile, byte[] newDirectory = null)
     {
-        var directory = WithChecksum(newDirectory ?? running.Directory, running.Entry, profile);
+        var directory = newDirectory ?? running.Directory;
+        directory = WithChecksum(directory, OnboardEntry.Read(directory).First(entry => entry.IsProfile && entry.Number == running.Entry.Number), profile);
         if (!profile.SequenceEqual(running.Profile)) SaveFile(hidpp, running.Entry.File, profile, Crc32(profile));
         if (!directory.SequenceEqual(running.Directory)) SaveFile(hidpp, UserDirFile, directory, Crc32(directory.Skip(4).ToArray()));
         Select(hidpp, running.Entry.Number, running.Entry.Length, Crc32(profile));

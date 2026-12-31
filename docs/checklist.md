@@ -12,6 +12,7 @@ The first three sections matter most: those bugs wrote wrong data to a device or
 - [ ] **Check that the device still runs the profile shown**, right before writing: its own button may have switched it, or G HUB taken it. Refuse, and keep the changes. (`09a2795`, `ac72f58`, `e8ea1b5`)
 - [ ] **A write can stop halfway.** Order: backup, new data to a free place, then what points to it, read back. On a failure put the old bytes back, and make sure restoring the backup mends a half-written device, also when the profile no longer reads. (`f6af813`, `91d5a2f`, `9621420`, `ceebe3e`)
 - [ ] **"Free" memory is proven free**: it reads empty or holds something known that nothing points to, in any profile or in the bindings about to be saved. Files that can grow have their real size checked. (`a7cc9b8`, `c9dad67`, `05400f4`)
+- [ ] **Older backups still restore.** What a save removes from the device, or no longer names, may be missing from the backups of earlier versions: restore one of those after the new save.
 - [ ] **A failure after a write that took** (a timeout on the last call) isn't reported as a failed save. (`8cfadcc`, `3b240e3`)
 - [ ] **After a save, a restore or a switch, send again what the device drops**: live-only light, analog values, click settings. Some devices run the old copy until made to read the profile again. (`fb504c2`, `2cd71cb`, `e2179a1`)
 
@@ -66,6 +67,9 @@ A page's work runs later, on its queue, and its result comes later still. In bet
 - [ ] **`Visible` reads false on a hidden page or in the tray**: keep the choice in a field or local, don't read it back from the control. (`0d44826`, `50530d8`)
 - [ ] **A drag** ends when the capture is lost, only follows the left button, and a click that changes nothing sends nothing. New sliders send when let go. (`9920866`, `3db0d16`, `ceebe3e`)
 - [ ] **Keyboard**: Tab order and focus, Esc, arrow keys, the wheel over a control that isn't focused. (`5d81896`, `29dc9d7`)
+- [ ] **A key has one name on the screen**: the picture, the rows and the screen reader names all follow what it types (`GameModeKeys.Typed`). Try a Windows layout that isn't US.
+- [ ] **A key pressed is matched by its place**, not by its virtual key: on QWERTZ and AZERTY, letters and punctuation are elsewhere (`GameModeKeys.Pressed`).
+- [ ] **Hiding a focused control doesn't move the focus**: give it to what takes its place, or Tab is stuck.
 - [ ] **Names for screen readers** on controls that show only a picture or an icon. (`9178ada`)
 - [ ] **What's created is disposed**: timers, event handlers on long-lived objects, hooks, listeners, menus. A closed screen must leave memory (`SelfTest.ClosedScreen`), and timers stop while hidden or in the tray. (`dbdf447`)
 

@@ -44,7 +44,7 @@ What each one can do in detail, with G-Shift and onboard macros: [docs/devices.m
 | G815 | USB | Works | Lighting, brightness, the Screen and live effects, M1–M3, G1–G5 bindings, G-Shift and onboard macros, the Game mode keys, and saving to the keyboard. |
 | G413 | USB | Works | Static and Breathe at the level you pick (one colour), an Audio effect, a live picture, Game mode keys. Set again at each start. |
 | G515 LIGHTSPEED TKL | LIGHTSPEED or USB | Works | Lighting, idle dimming, saving to the keyboard, backups, factory reset, bindings, onboard macros, Game mode keys. |
-| G515 RAPID TKL | USB | Works | Lighting, brightness, the Screen and live effects, its onboard profiles, saving the lighting to the running one, with backups, and the actuation point and Rapid Trigger, live and saved. |
+| G515 RAPID TKL | USB | Works | Lighting, brightness, the Screen and live effects, its onboard profiles, saving the lighting to the running one, with backups, and the actuation point and Rapid Trigger, live and saved, for all keys or key by key (untested). |
 | G512 X 75 | USB | Partial | Lighting on the keys and the light bar, together or apart, the Screen and live effects, and Game mode keys, the actuation point and Rapid Trigger (experimental). Not yet: saving to the keyboard, and the knobs. |
 | G512, G513 | USB | Untested | The keyboard's effects, a live picture, and live effects drawn key by key and Game mode keys, experimental. |
 | G915 | LIGHTSPEED | Untested | Lighting, brightness, the Screen and live effects, idle dimming, and saving to the keyboard. G1–G5 bindings, G-Shift, onboard macros and Game mode keys, experimental. |
