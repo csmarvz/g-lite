@@ -14,6 +14,8 @@ static class Latency
 // In-memory G515 that answers the HID++ calls the app makes, for running without the keyboard.
 class FakeHidpp : Hidpp
 {
+    // The ids of 0x8071's effects for all the lights (cluster FF), from a G515's report (docs/reports/g515-40b4-20270101-2328.txt).
+    public byte[] AllLights = { 0x0C, 0x13, 0x16, 0x17, 0x18, 0x19 };
     static readonly Dictionary<int, byte> Index = new Dictionary<int, byte>
     {
         { 0x8071, 9 }, { 0x8040, 14 }, { 0x8101, 15 }, { 0x8081, 16 }, { 0x4540, 17 }, { 0x1004, 18 }, { 0x1B10, 11 }, { 0x4523, 12 }
@@ -97,9 +99,10 @@ class FakeHidpp : Hidpp
     {
         bright = brightness;
         var live = Live;
-        if (mode == 0 && live[1] < EffectIds.Length && live.Length == 12)
+        var listed = live[0] == 0xFF ? AllLights : EffectIds;
+        if (mode == 0 && live[1] < listed.Length && live.Length == 12)
         {
-            id = EffectIds[live[1]]; parameters = live.Skip(2).ToArray(); return;
+            id = listed[live[1]]; parameters = live.Skip(2).ToArray(); return;
         }
         byte[] profile;
         if (!Flash.TryGetValue(0x0008, out profile)) profile = Flash[0x0101];
@@ -127,6 +130,11 @@ class FakeHidpp : Hidpp
         {
             if (fn == 0)
             {
+                if (parameters[0] == 0xFF)
+                {
+                    if (parameters[1] == 0xFF) return Hex("FF000100000000" + AllLights.Length.ToString("X2") + "0000000000000000");
+                    if (parameters[1] < AllLights.Length) return new byte[] { 0xFF, parameters[1], 0, AllLights[parameters[1]], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+                }
                 // One cluster, its Wave with the capabilities of the G515's report (DC E1: Up and Down among them).
                 if (parameters[0] > 0 || parameters[1] >= EffectIds.Length) throw new HidppError(2, "invalid argument");
                 reply[1] = parameters[1]; reply[3] = EffectIds[parameters[1]];
@@ -2854,6 +2862,8 @@ class FakeHeadset : Hidpp
     public bool NoAutoOff;
     // One that leaves the call unanswered.
     public bool SilentAutoOff;
+    // Its dongle then refuses each call, as OpenLogi captured of a G733 (docs/research/dvize.md).
+    public bool Off;
     static readonly int[] Frequencies = { 32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
     // The G733's lights (0x8070 at index 4, with Lights), from its report: zone 0 the logo (location FF 02), 1 the strips (FF 01),
     // each with Off, Static, Breathe and Cycle as these fn 2 replies, fn 14 readable, the startup effect on. Each zone runs Cycle at
@@ -2893,6 +2903,7 @@ class FakeHeadset : Hidpp
             int id = parameters[0] << 8 | parameters[1];
             reply[0] = (byte)(id == 0x8300 ? 1 : id == 0x1F20 ? 2 : id == 0x8310 ? 3 : id == 0x8070 && Lights ? 4 : 0);
         }
+        else if (Off) throw new HidppError(5, "internal error");
         else if (featureIndex == 4)
         {
             int zone = parameters.Length > 0 ? parameters[0] : 0;
@@ -3287,7 +3298,7 @@ static class DemoDevices
                 Link = "LIGHTSPEED", WirelessId = 0x40B4, Battery = 82, Firmware = "MPK 25.02, build 0016",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x1B05, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
             new FoundDevice { Key = "demo|g915full", Name = "G915 LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard",
-                Link = "LIGHTSPEED", Index = 2, WirelessId = 0x407C, Battery = 46, BatteryFromVoltage = true, Millivolts = 3780,
+                Link = "LIGHTSPEED", Index = 2, WirelessId = 0x407C, Battery = 40, BatteryFromVoltage = true, Millivolts = 3780,
                 Firmware = "MPK 12.01, build 0019",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x4522, 0x8040, 0x8071, 0x8081, 0x8100 } },
             new FoundDevice { Key = "demo|g915", Name = "G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard", Kind = "keyboard",
@@ -3355,7 +3366,7 @@ static class DemoDevices
             new FoundDevice { Key = "demo|g710", Name = "G710 Gaming Keyboard", Kind = "keyboard",
                 Link = "USB", Index = 0xFF, PlainHid = true, HasVendorCollection = true, Path = @"\\?\hid#vid_046d&pid_c24d&mi_01&col03" },
             new FoundDevice { Key = "demo|mouse", Name = "G Pro Wireless Gaming Mouse", Kind = "mouse",
-                Link = "LIGHTSPEED", Index = 1, WirelessId = 0x4079, Battery = 54, BatteryFromVoltage = true, Millivolts = 3824,
+                Link = "LIGHTSPEED", Index = 1, WirelessId = 0x4079, Battery = 52, BatteryFromVoltage = true, Millivolts = 3824,
                 Firmware = "MPM 15.02, build 0017",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 } },
             new FoundDevice { Key = "demo|superlight", Name = "PRO X SUPERLIGHT", Kind = "mouse",
@@ -3374,15 +3385,15 @@ static class DemoDevices
                 Link = "LIGHTSPEED", Index = 4, WirelessId = 0x40A9, Battery = 63, Firmware = "MPM 31.01, build 0018",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x2202, 0x8061, 0x8100 } },
             new FoundDevice { Key = "demo|g903original", Name = "Logitech G903 Wired/Wireless Gaming Mouse", Kind = "mouse",
-                Link = "LIGHTSPEED", Index = 10, WirelessId = 0x4067, Battery = 93, BatteryFromVoltage = true, Millivolts = 4135,
+                Link = "LIGHTSPEED", Index = 10, WirelessId = 0x4067, Battery = 95, BatteryFromVoltage = true, Millivolts = 4135,
                 Firmware = "MPM 07.02, build 0013", Models = "USB C086",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x1300, 0x2201, 0x8060, 0x8070, 0x8100, 0x8110 } },
             new FoundDevice { Key = "demo|g703", Name = "G703 Wired/Wireless Gaming Mouse", Kind = "mouse",
-                Link = "LIGHTSPEED", Index = 11, WirelessId = 0x4070, Battery = 55, BatteryFromVoltage = true, Millivolts = 3807,
+                Link = "LIGHTSPEED", Index = 11, WirelessId = 0x4070, Battery = 48, BatteryFromVoltage = true, Millivolts = 3807,
                 Firmware = "MPM 14.02, build 0007",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x2230, 0x8060, 0x8070, 0x8100, 0x8110 } },
             new FoundDevice { Key = "demo|g903", Name = "G903 LIGHTSPEED Wireless Gaming Mouse w/ HERO", Kind = "mouse",
-                Link = "LIGHTSPEED", Index = 9, WirelessId = 0x4087, Battery = 90, BatteryFromVoltage = true, Millivolts = 4079,
+                Link = "LIGHTSPEED", Index = 9, WirelessId = 0x4087, Battery = 91, BatteryFromVoltage = true, Millivolts = 4079,
                 Firmware = "MPM 23.01, build 0013",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x1D4B, 0x2121, 0x2201, 0x8060, 0x8071, 0x8100, 0x8110 } },
             new FoundDevice { Key = "demo|g305x", Name = "G305 X SUPERLIGHT", Kind = "mouse",
@@ -3457,7 +3468,7 @@ static class DemoDevices
                 Link = "LIGHTSPEED", Index = 6, WirelessId = 0x4074, Battery = 90, BatteryLevels = 4, Firmware = "RQM 68.02, build 0021",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1000, 0x1D4B, 0x2201, 0x8060, 0x8070, 0x8100 } },
             new FoundDevice { Key = "demo|g502", Name = "G502 LIGHTSPEED Wireless Gaming Mouse", Kind = "mouse",
-                Link = "LIGHTSPEED", Index = 3, WirelessId = 0x407F, Battery = 88, BatteryFromVoltage = true, Millivolts = 4020,
+                Link = "LIGHTSPEED", Index = 3, WirelessId = 0x407F, Battery = 83, BatteryFromVoltage = true, Millivolts = 4020,
                 Firmware = "MPM 16.01, build 0020",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1001, 0x2201, 0x8060, 0x8070, 0x8100 } },
             new FoundDevice { Key = "demo|g9", Name = "G9 Laser Mouse", Kind = "mouse",

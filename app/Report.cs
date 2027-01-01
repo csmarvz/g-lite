@@ -716,14 +716,12 @@ static class Report
                 }
             case 0x8071:
                 int clusters = 8;
-                {
-                    var device = reader.Show("device", id, 0, 0xFF, 0xFF, 0);
-                    if (device != null)
-                        foreach (int setting in Advertised(device[3] << 8 | device[4]))
-                            reader.Show(NvSettings[setting], id, 3, 0, (byte)(setting >> 8), (byte)setting);
-                    // Byte 2 counts the clusters: the Yeti Orb answers for clusters past its four too (#36).
-                    if (device != null && device[2] > 0) clusters = Math.Min(8, (int)device[2]);
-                }
+                var device = reader.Show("device", id, 0, 0xFF, 0xFF, 0);
+                if (device != null)
+                    foreach (int setting in Advertised(device[3] << 8 | device[4]))
+                        reader.Show(NvSettings[setting], id, 3, 0, (byte)(setting >> 8), (byte)setting);
+                // Byte 2 counts the clusters: the Yeti Orb answers for clusters past its four too (#36).
+                if (device != null && device[2] > 0) clusters = Math.Min(8, (int)device[2]);
                 for (int cluster = 0; cluster < clusters; cluster++)
                 {
                     var where = reader.ReadOnlyCall(id, 0, (byte)cluster, 0xFF, 0);
@@ -738,6 +736,9 @@ static class Report
                     }
                     if (effects == 0) break;
                 }
+                // Cluster FF, the effects for all the lights at once: counted in byte 7.
+                for (int effect = 0; device != null && effect < Math.Min(32, (int)device[7]); effect++)
+                    reader.Show("all lights effect " + effect, id, 0, 0xFF, (byte)effect, 0);
                 reader.Show("control", id, 5, 0, 0, 0);
                 reader.Show("power settings", id, 7, 0, 0, 0);
                 reader.Show("power mode", id, 8, 0, 0, 0);
@@ -840,9 +841,8 @@ static class Report
     {
         var reply = reader.ReadOnlyCall(0x1F20, 0);
         if (reply == null) return "–";
-        int millivolts = reply[0] << 8 | reply[1];
-        return "~" + (reply[2] == 3 ? FoundDevice.FromChargingVolts(millivolts) : FoundDevice.FromVolts(millivolts))
-            + "%, " + millivolts + " mV" + (reply[2] == 3 ? ", charging" : "");
+        int level = Devices.HeadsetLevel(reply);
+        return level < 0 ? "–" : "~" + level + "%, " + (reply[0] << 8 | reply[1]) + " mV" + (Devices.HeadsetCharging(reply) ? ", charging" : "");
     }
 
     static void Profiles(Reader reader, bool mouse)

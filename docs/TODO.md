@@ -36,6 +36,19 @@ Ranked on 2026-12-02 by how many people own them, how many models one piece of w
 
 Items 3 to 5 need reports more than code: ask for them in [#11](https://github.com/csmarvz/g-lite/issues/11).
 
+## From DviZe.Logitech and deskgear (#80)
+
+Facts and sources in [research/dvize.md](research/dvize.md) and [research/prox2.md](research/prox2.md). Tried on real devices: a PRO X Wireless switched off and on with G-Lite open, and the G515's live Pulsar Point.
+
+- Battery fixes of 2027-01-01, to try: a headset full on its cable; an MX Master or Craft charging; a G Pro Wireless's percentage near empty against G HUB's. The headsets keep the straight line from voltage to percent: Solaar's curve fits the G535 and G733 (0AB5) better, the others worse.
+- Headsets: a preset picked on the screen while the headset is off isn't sent once it's on, and its name then shows over the headset's own values (`DevicePage.PickSet`).
+- PRO X3 SUPERSTRIKE through its receiver (C54F, 0x1895): probably not found. Needs a report from an owner first.
+- PRO X 2 and G522: the headset's on/off notice ([research/prox2.md](research/prox2.md)), which would show it at once instead of within 60 s.
+- 0x8071's effects for all the lights (cluster `FF`): reports list them since 2027-01-01. The G515's Pulsar Point plays live since then. With a report of each, add the G705's Color wave, the G502 X PLUS's Wave, and the Litra Beam LX's Try effect with `FF`.
+- G203 LIGHTSYNC: Wave (0x04) and Blend (0x0E). G512 X 75: its three signature effects (0x18).
+- G515 watch: whether an idle keyboard's unsaved lights go off and on, which setting the idle times (fn 7) before fn 8 would stop. Try on the real one.
+- Effects in step across devices: possible on 0x8071 while G-Lite holds the lights. Later.
+
 ## Every device screen
 
 - Hide settings that can't be set instead of greying them out. Hide a row when the device doesn't have the setting (Pause stream effect on low battery on a wired keyboard, the Other device toggles it doesn't answer, sidetone or idle turn-off on a headset, a mouse without report rates) and probably when the current effect doesn't use it (Speed for Static, Direction outside Wave, Intensity, Colour for Cycle, the pause rows outside stream effects, Dim to when Dim after is Never), though then rows move as the effect changes. Keep greyed out: a screen still reading or held by G HUB (the mouse's `live`, `ready` elsewhere: hiding would empty it, then pop rows in), settings blocked while an effect runs (Per zone during Screen), and buttons (Save, Revert, Update preset, Flat, Clear, Reset, Add zone). Greyed dropdown items (Ripple on the G512 X's light bar) could go too, which needs index mapping in `Dropdown`.

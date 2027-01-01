@@ -1,6 +1,7 @@
 open
   = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=– [New… (off)] […] Sidetone=0 (off) [Test (off)] Turn off after=- (off) [Try again] [Revert (off)]
 the headset turns on
+  0104 fn0
   0604 fn0
   0604 fn2
   0108 fn0
@@ -46,9 +47,19 @@ the headset turns on and refuses the light
   0600 fn5  01
   0634 fn1  01
   0104 fn0
+  0104 fn0
   0604 fn0
   0604 fn2
   0108 fn0
   = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=4 [Test] Effect=Headset's own Turn off after=30 min [Revert (off)]
 check the headset runs its own light
+  = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=4 [Test] Effect=Headset's own Turn off after=30 min [Revert (off)]
+the headset turns off and the screen is read again
+  0104 fn0
+  = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=– [New…] […] Sidetone=4 [Test] Effect=Headset's own Turn off after=30 min [Try again] [Revert (off)]
+the headset turns on
+  0104 fn0
+  0604 fn0
+  0604 fn2
+  0108 fn0
   = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=4 [Test] Effect=Headset's own Turn off after=30 min [Revert (off)]

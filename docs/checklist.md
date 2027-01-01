@@ -43,6 +43,7 @@ A page's work runs later, on its queue, and its result comes later still. In bet
 - [ ] **In the tray a page has no window handle**, and `RunOnDevice` callbacks are dropped. What G-Lite keeps for a device is sent through `SendsAgain`, not by a `Load` in the constructor. (`dbdf447`)
 - [ ] **Control taken is given back** on every way out: failure, screen hidden or closed, quit, Windows shutdown. At quit use `RunIfOpen`, so a sleeping device doesn't hold it up. (`de49d05`, `14d538d`, `dbfe9b8`)
 - [ ] **"Never changed" and "not known, a write failed" are two values**: with one for both, what G-Lite took isn't given back after a failed write (the G710+'s G keys).
+- [ ] **Whether a device is there is shown by a call it answers**, not by a feature index: that stays known from an earlier read, and a dongle may refuse calls while its headset is off, which reads as a headset with no settings (the G735).
 - [ ] **No reload loop**: a load that opens the connection must not queue another one through `Opened`. (`f6af813`)
 - [ ] **Polling and events**: doesn't keep a wireless device awake, isn't logged each time (`CallUnlogged`), and stops when the screen is hidden. (`1d8389b`, `a3d6679`)
 

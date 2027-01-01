@@ -182,6 +182,7 @@ static class HeadsetProtocol
     public class State
     {
         public bool HasSidetone, HasOff, Charging;
+        // 0 while the headset is off.
         public int Millivolts;
         public HeadsetSettings Set = new HeadsetSettings();
         // The equalizer (0x8310), when the headset has one: each band's frequency in Hz, and the most dB a band goes up or down.
@@ -209,8 +210,8 @@ static class HeadsetProtocol
         try
         {
             var reply = hidpp.Call(hidpp.FeatureIndex(0x1F20), 0);
-            state.Millivolts = reply[0] << 8 | reply[1];
-            state.Charging = reply[2] == 3;
+            if (Devices.HeadsetLevel(reply) >= 0) state.Millivolts = reply[0] << 8 | reply[1];
+            state.Charging = Devices.HeadsetCharging(reply);
         }
         catch (NotSupportedException) { }
         catch (HidppError) { }

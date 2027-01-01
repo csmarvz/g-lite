@@ -1,6 +1,6 @@
 # Reference catalog
 
-Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio tables on 2026-12-29 (#59), of the mouse and keyboard ones on 2026-12-30 (#65), and of the mouse and audio ones on 2026-12-31 (#75). **Deep** means source/recording files were inspected; **lead** means discovery/readme/issue evidence only. Licenses here describe inspected project notices, not permission to import every file or its dependencies. G-Lite's rule remains: no GPL/AGPL code. [Exact commits](snapshots.md) pin the 27 local reference checkouts; links below are navigational unless commit-pinned.
+Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio tables on 2026-12-29 (#59), of the mouse and keyboard ones on 2026-12-30 (#65), of the mouse and audio ones on 2026-12-31 (#75), and of the broad and audio ones on 2027-01-01 (#80). **Deep** means source/recording files were inspected; **lead** means discovery/readme/issue evidence only. Licenses here describe inspected project notices, not permission to import every file or its dependencies. G-Lite's rule remains: no GPL/AGPL code. [Exact commits](snapshots.md) pin the 27 local reference checkouts; links below are navigational unless commit-pinned.
 
 ## Broad protocol and device databases
 
@@ -16,6 +16,7 @@ Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio ta
 | [Logitech protocol files at Lekensteyn](https://lekensteyn.nl/files/logitech/) | Public specification references | HID++ 1.0 receiver excerpt and HID++ 2.0 draft |
 | [Solaar HID++ document pointer](https://github.com/pwr-Solaar/Solaar/blob/e7304c4c451cc9bb4f206a914844525e67856a28/docs/hidpp-documentation.txt) | Deep | Points to the public Logitech feature-document Drive folder |
 | [logirgb research](https://github.com/mevdschee/logirgb/tree/4282d82e00ffb5bd79f96088500a930ca32bc05f/research) | Deep; project MIT, vendor PDFs separate | 8040/8070/8071 specs, G515/G502 hardware logs |
+| [DviZe.Logitech](https://github.com/kwerty/DviZe.Logitech) | Battery, lighting and device table code read; GPL-3.0, facts only | C# library: 0x1F20's flags and link event, keeping effects in step across devices as G HUB does, ids of about 200 devices, quirks of some (G915 and G915 TKL zones swapped in effect events). Doesn't say what was tried on real devices |
 
 The [USB ID registry cross-check](usb-id-registry.md) adds 79 pinned identifier/name records, including legacy component/mode IDs. It is community identifier evidence, not an official Logitech capability list.
 
@@ -100,6 +101,7 @@ The [USB ID registry cross-check](usb-id-registry.md) adds 79 pinned identifier/
 | [g321-studio](https://github.com/gleyssonsc/g321-studio) | Battery code read; MIT | G321 0B39: the battery through its dongle |
 | [Logitech-G321](https://github.com/0707soo/Logitech-G321) | Protocol page read; no licence, facts only | G321 0B39: the battery read checked on a real one, the dongle's collections and report ids |
 | [g435-hub](https://github.com/minchiki/g435-hub) | Battery page read; MIT | G435 0ACB on a real one: the battery's voltage through its dongle's bridge mode, with a measured discharge curve. No percentage or charging state; the sound may drop for about a second while reading |
+| [deskgear](https://github.com/Cristianperezd/deskgear) | Protocol page read; MIT | PRO X 2 LIGHTSPEED 0AF7 on a real one: feature table with fn 0 replies, how the battery percentage behaves after charging, and the mute button, which reports nothing but leaves exact silence on the microphone |
 
 ## Vendor configuration tools and research
 

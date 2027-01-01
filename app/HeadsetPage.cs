@@ -509,10 +509,12 @@ class HeadsetPage : DevicePage
         else if (!debounce.Enabled) debounce.Start();
     }
 
+    bool Unanswered { get { return !state.HasSidetone && !state.HasOff && state.Millivolts == 0; } }
+
     protected override void ClearStatus()
     {
         if (sidetoneTest != null && sidetoneTest.Running) return;
-        if (state != null && !state.HasSidetone && !state.HasOff && state.Millivolts == 0)
+        if (state != null && Unanswered)
         {
             ShowStatus("The headset didn't answer. Is it on?", true, Load, "Try again");
             return;
@@ -558,6 +560,7 @@ class HeadsetPage : DevicePage
     {
         debounce.Stop();
         ShowStatus("Reading the headset…");
+        awaitingAnswer = true;
         HeadsetProtocol.State read = null;
         int startedAt = sequence;
         bool autoOff = Demo || found.HasAutoOff;
@@ -572,6 +575,7 @@ class HeadsetPage : DevicePage
         }, () =>
         {
             state = read;
+            awaitingAnswer = Unanswered;
             stored = read.Set.Clone();
             if (startedAt == sequence)
             {

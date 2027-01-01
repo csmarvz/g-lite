@@ -1364,7 +1364,7 @@ class KeyboardPage : DevicePage
         effects.Index = known ? effectIds.IndexOf(view.Effect) : -1;
         // With nothing known, the dropdown is blank: the row says what runs instead.
         effectText.Hint.Text = screening ? ""
-            : known && view.Effect == G515Profile.PulsarPoint && (stored == null || stored.Effect != G515Profile.PulsarPoint)
+            : known && pulsarSavedOnly && view.Effect == G515Profile.PulsarPoint && (stored == null || stored.Effect != G515Profile.PulsarPoint)
                 ? "Plays once saved to the keyboard"
             : known ? ""
             : broken ? "Half written on the keyboard"
@@ -2367,6 +2367,9 @@ class KeyboardPage : DevicePage
         ClearStatus();
     }
 
+    // This keyboard doesn't list Pulsar Point as a live effect.
+    bool pulsarSavedOnly;
+
     void Preview()
     {
         if (Screening)
@@ -2392,13 +2395,23 @@ class KeyboardPage : DevicePage
         {
             if (startedAt != previewSequence) return;
             if (level != G515Profile.Brightness(hidpp)) G515Profile.SetBrightness(hidpp, level);
-            // Not a live effect: the keyboard shows its saved lighting until a save.
-            if (lighting.Effect == G515Profile.PulsarPoint) { if (claimed) { G515Profile.Release(hidpp); claimed = false; } return; }
             if (!known || !claimed && !repaint && !wasUnknown && lighting.Same(stored)) return;
+            // Without it as a live effect, the keyboard shows its saved lighting until a save.
+            if (lighting.Effect == G515Profile.PulsarPoint && !G515Profile.PlaysLive(hidpp, lighting.Effect))
+            {
+                pulsarSavedOnly = true;
+                if (claimed) { G515Profile.Release(hidpp); claimed = false; }
+                return;
+            }
             if (!claimed) { G515Profile.Claim(hidpp); claimed = true; }
             try { G515Profile.Preview(hidpp, lighting); }
             catch (HidppError ex) { if (ex.Code != 5) throw; G515Profile.Claim(hidpp); G515Profile.Preview(hidpp, lighting); }
-        }, () => { if (startedAt == previewSequence) ClearStatus(); });
+        }, () =>
+        {
+            if (startedAt != previewSequence) return;
+            if (pulsarSavedOnly) RefreshControls();
+            ClearStatus();
+        });
     }
 
     void Save()
@@ -3229,7 +3242,6 @@ class KeyboardPage : DevicePage
 
     static void Show(Hidpp hidpp, Lighting lighting, int level)
     {
-        if (lighting.Effect == G515Profile.PulsarPoint) return;
         if (level == 2) G515Profile.Preview(hidpp, new Lighting { Effect = 0 });
         else G515Profile.Preview(hidpp, lighting, level == 1 ? lighting.Dim : 100);
     }
@@ -3256,6 +3268,7 @@ class KeyboardPage : DevicePage
             if (level >= 0) G515Profile.SetBrightness(hidpp, level);
             if (!claimed && !repaint) return;
             if (!claimed) G515Profile.Claim(hidpp);
+            // Given back, the keyboard plays a saved Pulsar Point itself.
             try { if (back != null && back.Effect != G515Profile.PulsarPoint) G515Profile.Preview(hidpp, back); }
             catch (HidppError ex) { if (ex.Code != 5) throw; }
             G515Profile.Release(hidpp);

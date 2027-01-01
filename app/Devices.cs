@@ -302,7 +302,7 @@ static class Devices
         all.RemoveAll(device => device.Asleep && device.WirelessId != 0
             && all.Any(other => !other.Asleep && (other.WirelessId == device.WirelessId
                 || Regex.IsMatch(other.Models, @"\b" + device.WirelessId.ToString("X4") + @"\b"))));
-        foreach (var device in all.Where(device => !device.Asleep && device.BatteryFromVoltage && device.Battery >= 0))
+        foreach (var device in all.Where(device => !device.Asleep && device.BatteryFromVoltage))
             Remember(device, DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
         foreach (var device in all.Where(device => Others.ContainsKey(device.WirelessId)))
         {
@@ -331,6 +331,7 @@ static class Devices
 
     public static void Remember(FoundDevice device, long minute)
     {
+        if (device.Battery < 0) return;
         var key = "battery." + device.SettingsKey;
         var saved = Settings.Get(key).Split('|');
         int level, wasCharging;
@@ -606,7 +607,8 @@ static class Devices
                 reply = probe.Call(device.Index, device.BatteryFeature, device.BatteryId == 0x1004 ? 1 : 0);
         }
         catch (Exception) { return null; }
-        if (reply == null) return null;
+        // A headset that's off: a rescan wouldn't find more, and it's read again on the next turn.
+        if (reply == null) return device.BatteryId == 0x1F20 ? copy : null;
         Decode(copy, reply);
         if (copy.BatteryFromVoltage) Remember(copy, DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
         return copy;
@@ -675,9 +677,11 @@ static class Devices
             var featureIndex = featureIndexOf(id);
             if (featureIndex == 0) continue;
             var reply = probe.Call(device.Index, featureIndex, id == 0x1004 ? 1 : 0);
-            if (reply == null) continue;
+            // A headset that's off may answer nothing or an error: its battery is still read and heard once it's on.
+            if (reply == null && id != 0x1F20) continue;
             device.BatteryFeature = featureIndex;
             device.BatteryId = id;
+            if (reply == null) return;
             Decode(device, reply);
             var capability = id == 0x1000 ? probe.Call(device.Index, featureIndex, 1) : null;
             if (capability != null) device.BatteryLevels = capability[0];
@@ -706,19 +710,39 @@ static class Devices
         }
         if (device.BatteryId == 0x1000)
         {
-            device.Battery = reply[0];
+            // Status 0 is on the battery, 3 full. A level of 0 in another state means not known (the Linux driver, OpenLogi).
+            device.Battery = reply[2] == 3 ? 100 : reply[0] == 0 && reply[2] != 0 ? -1 : reply[0];
             device.Charging = reply[2] == 1 || reply[2] == 2 || reply[2] == 4;
             return;
         }
         device.Millivolts = reply[0] << 8 | reply[1];
         device.BatteryFromVoltage = true;
+        if (device.BatteryId == 0x1F20)
+        {
+            device.ExternalPower = (reply[2] & 0x06) != 0;
+            device.Charging = HeadsetCharging(reply);
+            device.Battery = HeadsetLevel(reply);
+            return;
+        }
         // 0x1001 on external power (bit 7), bits 0 to 2: 0 charging, 1 full, 2 not charging (the Linux driver, OpenMouse).
         int chargeState = reply[2] & 0x07;
-        device.ExternalPower = device.BatteryId == 0x1001 ? (reply[2] & 0x80) != 0 : reply[2] == 3;
-        device.Charging = device.ExternalPower && (device.BatteryId != 0x1001 || chargeState == 0);
+        device.ExternalPower = (reply[2] & 0x80) != 0;
+        device.Charging = device.ExternalPower && chargeState == 0;
         device.Battery = !device.ExternalPower ? FoundDevice.FromVolts(device.Millivolts)
-            : device.BatteryId == 0x1001 && chargeState == 1 ? 100
+            : chargeState == 1 ? 100
             : FoundDevice.FromChargingVolts(device.Millivolts);
+    }
+
+    // 0x1F20 fn 0 and its event: millivolts, then bit 0 the headset is on, bit 1 charging, bit 2 full (docs/research/dvize.md).
+    public static bool HeadsetCharging(byte[] reply) { return (reply[2] & 0x07) == 0x03; }
+
+    // -1 for a headset that's off.
+    public static int HeadsetLevel(byte[] reply)
+    {
+        int millivolts = reply[0] << 8 | reply[1];
+        return (reply[2] & 0x01) == 0 ? -1
+            : (reply[2] & 0x04) != 0 ? 100
+            : HeadsetCharging(reply) ? FoundDevice.FromChargingVolts(millivolts) : FoundDevice.FromHeadsetVolts(millivolts);
     }
 }
 

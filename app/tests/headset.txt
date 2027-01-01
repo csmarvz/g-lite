@@ -39,3 +39,41 @@ pick G-Lite preset –
   8300 fn1  1E
   8310 fn3  01 00 00 00 00 00 01 03 05 06 06
   = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min 32 Hz=12 [Revert (off)] 64 Hz=12 125 Hz=12 250 Hz=12 500 Hz=12 1 kHz=13 2 kHz=15 4 kHz=17 8 kHz=18 16 kHz=18 [Flat]
+the headset turns off and the screen is read again
+  8300 fn0
+  1F20 fn0
+  8310 fn0
+  1F20 fn1
+  = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=– [New…] […] [Try again] [Revert (off)]
+the headset turns on
+  8300 fn0
+  1F20 fn0
+  8310 fn0
+  8310 fn1
+  8310 fn1  07
+  8310 fn2
+  1F20 fn1
+  = status "Matches the headset" [Report] G-Lite preset=– [New…] […] Sidetone=30 [Test] Turn off after=30 min 32 Hz=12 [Revert (off)] 64 Hz=12 125 Hz=12 250 Hz=12 500 Hz=12 1 kHz=13 2 kHz=15 4 kHz=17 8 kHz=18 16 kHz=18 [Flat]
+pick G-Lite preset Calls
+  8300 fn1  28
+  8310 fn3  01
+  = status "Applied to the headset" [Report] G-Lite preset=Calls [Update (off)] […] Sidetone=40 [Test] Turn off after=30 min 32 Hz=12 [Revert (off)] 64 Hz=12 125 Hz=12 250 Hz=12 500 Hz=12 1 kHz=12 2 kHz=12 4 kHz=12 8 kHz=12 16 kHz=12 [Flat (off)]
+
+off when G-Lite starts
+open
+  8300 fn0
+  1F20 fn0
+  8310 fn0
+  1F20 fn1
+  = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=– [New…] […] [Try again] [Revert (off)]
+the headset turns on
+  8300 fn0
+  1F20 fn0
+  8310 fn0
+  8310 fn1
+  8310 fn1  07
+  8310 fn2
+  1F20 fn1
+  8300 fn1  28
+  8310 fn3  01
+  = status "Applied to the headset" [Report] G-Lite preset=Calls [Update (off)] […] Sidetone=40 [Test] Turn off after=30 min 32 Hz=12 [Revert (off)] 64 Hz=12 125 Hz=12 250 Hz=12 500 Hz=12 1 kHz=12 2 kHz=12 4 kHz=12 8 kHz=12 16 kHz=12 [Flat (off)]

@@ -9,11 +9,18 @@
 
 ### Changed
 
+- Device reports list the effects a device has for all its lights at once.
+- G515: Pulsar Point shows on the keyboard as soon as it's picked, not only once saved.
 - PRO X TKL LIGHTSPEED and G715: the Brightness slider stops at the levels the keyboard keeps (0, 12, 25, 50 and 100%).
 
 ### Fixed
 
 - G915, G915 TKL and G815: a saved Dim to no longer reads back about 1% lower each time, which could make a preset show as not saved.
+- Battery of the mice and keyboards that give only a voltage (G502 LIGHTSPEED, G Pro Wireless, G703, G915): it read too high when low, about 35% at 20%. The curve is Solaar's.
+- G533, G535, G733, G933, G935 and PRO X Wireless headsets: switched off, no longer shown at 0%; switched on again, the battery comes back and the screen is read again; full on the cable shows 100%. Found in DviZe.Logitech (#80).
+- MX Master, Craft and others with the older battery feature: a level they don't give while charging no longer shows as 0%, and charged shows 100%.
+- PRO X 2 LIGHTSPEED, G522 and G735: a screen opened while the headset was off is read once it's on.
+- Headsets: a preset picked before is sent once the headset is on, when it was off as G-Lite started.
 - Battery: a device that answers 0% but gives a level (a PRO X TKL did, nearly empty) shows the battery icon at that level, without a percentage, instead of 0% (#73). A tray battery icon set to a number shows a rough one.
 - Keyboards: the Screen and live effects no longer stop for good when opening the keyboard fails, by @trevoedwards (#70). The G515's check that its lighting is still held works again after that too, once G-Lite next takes the lighting (a change to it, or unlocking the screen).
 

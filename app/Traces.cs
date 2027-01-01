@@ -520,7 +520,29 @@ static class Traces
             script.Press("Solid color");
             script.Pick("Effect", "Cycle");
             script.Do("Windows shuts down", () => page.ToOnboard());
-            return script.Text;
+            // Pulsar Point live over a saved Cycle, then on a keyboard that doesn't list it: the saved lighting until a save.
+            script.Press("Save to keyboard");
+            script.Pick("Effect", "Pulsar Point");
+            script.Slide("Brightness", 60);
+            script.Do("idle 70 s", () => { WindowHelpers.TestIdle = 70; page.Watch(); });
+            script.Do("back", () => { WindowHelpers.TestIdle = 0; page.Watch(); });
+            script.Pick("Effect", "Static");
+            script.Pick("Effect", "Pulsar Point");
+            script.Press("Save to keyboard");
+            return script.Text + UnlistedPulsarPoint(found);
+        }
+    }
+
+    static string UnlistedPulsarPoint(FoundDevice found)
+    {
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, new FakeHidpp { AllLights = new byte[0] })))
+        {
+            script.Pick("Effect", "Static");
+            script.Press("Save to keyboard");
+            script.Pick("Effect", "Breathe");
+            script.Pick("Effect", "Pulsar Point");
+            script.Press("Save to keyboard");
+            return "\nwithout Pulsar Point in the list\n" + script.Text;
         }
     }
 
@@ -3852,7 +3874,22 @@ static class Traces
             script.Slide("Sidetone", 10);
             script.Press("Revert changes");
             script.Pick("G-Lite preset", "–");
-            return script.Text;
+            script.Do("the headset turns off and the screen is read again", () => { headset.Off = true; ((DevicePage)script.Page).Load(); });
+            script.Do("the headset turns on", () => { headset.Off = false; found.Battery = 71; ((DevicePage)script.Page).SetFound(found); });
+            script.Pick("G-Lite preset", "Calls");
+            return script.Text + HeadsetOffAtStart(found);
+        }
+    }
+
+    // The preset picked last goes to the headset once it's on.
+    static string HeadsetOffAtStart(FoundDevice found)
+    {
+        var headset = new FakeHeadset { Off = true };
+        found.Battery = -1;
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, headset)))
+        {
+            script.Do("the headset turns on", () => { headset.Off = false; found.Battery = 71; ((DevicePage)script.Page).SetFound(found); });
+            return "\noff when G-Lite starts\n" + script.Text;
         }
     }
 
@@ -4291,6 +4328,7 @@ static class Traces
                     throw new InvalidOperationException("sidetone " + headset.Sidetone + ", gains " + string.Join(" ", headset.Gains));
             });
             script.Do("the headset turns off and the screen is read again", () => { headset.Off = true; ((DevicePage)script.Page).Load(); });
+            script.Do("the headset turns on", () => { headset.Off = false; found.Battery = 97; ((DevicePage)script.Page).SetFound(found); });
             return script.Text;
         }
     }
@@ -4450,6 +4488,8 @@ static class Traces
             script.Do("the headset turns off", () => turn(false));
             script.Do("the headset turns on and refuses the light", () => { headset.Refusing = 0x0635; turn(true); });
             script.Do("check the headset runs its own light", () => { if (headset.HostMode || headset.Controlled) throw new InvalidOperationException("still held"); });
+            script.Do("the headset turns off and the screen is read again", () => { turn(false); ((DevicePage)script.Page).Load(); });
+            script.Do("the headset turns on", () => turn(true));
             return script.Text;
         }
     }

@@ -166,8 +166,8 @@ static class G515Profile
         new EffectInfo { Id = PulsarPoint, Name = "Pulsar Point" },
     };
 
-    // The G515's factory effect, G HUB's Pulsar Point: saved only, as the keys' cluster doesn't list it for 0x8071 (its reports list
-    // 0x00 to 0x17). Its parameters: two colours, two bytes (00 32 from G HUB, 00 00 in the factory profile), the intensity.
+    // The G515's factory effect, G HUB's Pulsar Point: 0x8071 lists it for all the lights (cluster FF), not on the keys' cluster
+    // (docs/reports/g515-40b4-20270101-2328.txt). Its parameters: two colours, two bytes (00 32 from G HUB, 00 00 in the factory profile), the intensity.
     public const byte PulsarPoint = 0x18;
     // The factory profile's (docs/G515.md), for a profile that doesn't hold Pulsar Point yet.
     static readonly byte[] FactoryPulsar = { 0xFF, 0x00, 0x81, 0x80, 0xAA, 0xFF, 0x00, 0x00 };
@@ -283,13 +283,18 @@ static class G515Profile
         // Pulsar Point keeps the colours it has (G HUB lets them be picked), else the factory's.
         if (lighting.Effect == PulsarPoint)
         {
-            int heldAt = LightRecordAt(baseProfile);
-            var held = baseProfile[heldAt] == PulsarPoint ? baseProfile.Skip(heldAt + 1).Take(8).ToArray() : FactoryPulsar;
+            var held = HeldPulsar(baseProfile);
             Array.Copy(held, 0, profile, recordAt + 1, 8);
             Array.Copy(held, 0, profile, dimAt + 1, 8);
         }
         profile[RecordChoiceAt] = (byte)(first ? 3 : 0);
         return profile;
+    }
+
+    static byte[] HeldPulsar(byte[] profile)
+    {
+        int heldAt = LightRecordAt(profile);
+        return profile[heldAt] == PulsarPoint ? profile.Skip(heldAt + 1).Take(8).ToArray() : FactoryPulsar;
     }
 
     public static byte[] BuildDirectory(byte[] factoryDir, byte[] profile)
@@ -466,26 +471,44 @@ static class G515Profile
 
     public static void Preview(Hidpp hidpp, Lighting lighting) { Preview(hidpp, lighting, 100); }
 
-    // Each effect's index on the keys' cluster, looked up once per connection: a preview runs every 120 ms during a slider drag, and
+    // Each effect's index on its cluster, looked up once per connection: a preview runs every 120 ms during a slider drag, and
     // the lookup took up to 16 calls each time.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Hidpp, Dictionary<byte, int>> EffectIndexes =
         new System.Runtime.CompilerServices.ConditionalWeakTable<Hidpp, Dictionary<byte, int>>();
 
-    public static void Preview(Hidpp hidpp, Lighting lighting, int level)
+    const byte AllLights = 0xFF;
+    static byte ClusterOf(byte effect) { return effect == PulsarPoint ? AllLights : (byte)0; }
+
+    public static bool PlaysLive(Hidpp hidpp, byte effect) { return EffectIndex(hidpp, effect) >= 0; }
+
+    static int EffectIndex(Hidpp hidpp, byte effect)
     {
-        byte feature = hidpp.FeatureIndex(0x8071);
+        byte feature = hidpp.FeatureIndex(0x8071), cluster = ClusterOf(effect);
         var known = EffectIndexes.GetOrCreateValue(hidpp);
         int index;
         lock (known)
-            if (!known.TryGetValue(lighting.Effect, out index))
+            if (!known.TryGetValue(effect, out index))
             {
                 index = -1;
-                for (int effectIndex = 0; effectIndex < 16 && index < 0; effectIndex++)
-                    if (hidpp.Call(feature, 0, 0, (byte)effectIndex, 0)[3] == lighting.Effect) index = effectIndex;
-                if (index >= 0) known[lighting.Effect] = index;
+                int count = cluster == AllLights ? hidpp.Call(feature, 0, AllLights, 0xFF, 0)[7] : 16;
+                for (int effectIndex = 0; effectIndex < count && index < 0; effectIndex++)
+                    if (hidpp.Call(feature, 0, cluster, (byte)effectIndex, 0)[3] == effect) index = effectIndex;
+                if (index >= 0) known[effect] = index;
             }
+        return index;
+    }
+
+    public static void Preview(Hidpp hidpp, Lighting lighting, int level)
+    {
+        int index = EffectIndex(hidpp, lighting.Effect);
         if (index < 0) throw new NotSupportedException("Effect not supported by this keyboard");
-        hidpp.Call(feature, 1, new byte[] { 0, (byte)index }.Concat(Encode(lighting, level)).Concat(new byte[] { 0x01 }).ToArray());
+        var parameters = Encode(lighting, level);
+        // In the colours a save would keep.
+        if (lighting.Effect == PulsarPoint)
+            Array.Copy(HeldPulsar(ReadFile(hidpp, UserProfileFile, ProfileLength) ?? ReadFile(hidpp, FactoryProfileFile, ProfileLength)),
+                parameters, 8);
+        hidpp.Call(hidpp.FeatureIndex(0x8071), 1,
+            new byte[] { ClusterOf(lighting.Effect), (byte)index }.Concat(parameters).Concat(new byte[] { 0x01 }).ToArray());
     }
 
     public static void Store(Hidpp hidpp, Lighting lighting) { Store(hidpp, Snapshot(hidpp), lighting); }

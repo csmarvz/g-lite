@@ -404,8 +404,8 @@ class MainWindow : Form
     {
         if (demo || (DateTime.UtcNow - batteriesRead).TotalSeconds < 5) return;
         var due = found
-            .Where(device => !device.Asleep && (device.Battery >= 0 || device.IsBridgedHeadset || device.IsG735) && device.Path != null && !device.Hidpp10
-                && (!device.PlainHid && device.BatteryFeature != 0 || device.IsA50X || device.IsBridgedHeadset || device.IsG735))
+            .Where(device => !device.Asleep && device.Path != null && !device.Hidpp10
+                && (!device.PlainHid && device.BatteryFeature != 0 || device.IsA50X && device.Battery >= 0 || device.IsBridgedHeadset || device.IsG735))
             .ToList();
         if (scanning || reading || due.Count == 0) return;
         reading = true;
@@ -431,9 +431,11 @@ class MainWindow : Form
     void ShowBattery(FoundDevice device, FoundDevice reading)
     {
         if (!found.Contains(device)) return;
-        device.Battery = reading.Battery;
+        // A 0x1000 device may not give its level while it charges: the last one stays.
+        if (reading.Battery >= 0 || !reading.Charging) device.Battery = reading.Battery;
         device.Charging = reading.Charging;
         device.Millivolts = reading.Millivolts;
+        device.BatteryFromVoltage = reading.BatteryFromVoltage;
         // 0x1004 says with each reading whether it's only a level; 0x1000's count is read once, by the scan.
         if (device.BatteryId == 0x1004) device.BatteryLevels = reading.BatteryLevels;
         DeviceListItem item;
@@ -527,6 +529,8 @@ class MainWindow : Form
             }
             var now = new FoundDevice { Name = device.Name, BatteryId = device.BatteryId };
             Devices.Decode(now, report.Skip(4).ToArray());
+            // A headset just switched on may not answer yet: the scan shows its battery, and its screen is read then (DevicePage.SetFound).
+            if (now.BatteryId == 0x1F20 && device.Battery < 0 && now.Battery >= 0) { RescanSoon(); return; }
             if (now.BatteryFromVoltage) Devices.Remember(now, DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
             ShowBattery(device, now);
         }));
@@ -563,6 +567,9 @@ class MainWindow : Form
                 device.Link + device.Slot + (device.WirelessId != 0 ? ", ID " + device.WirelessId.ToString("X4") : "")
                     + (device.Asleep ? ", asleep" : ""));
         foreach (var device in found.Where(device => !keys.Contains(device.Key))) Log.Add(DeviceLabel(device), "lost", device.Link);
+        // As in ShowBattery.
+        foreach (var device in list.Where(device => device.Battery < 0 && device.Charging))
+            device.Battery = found.Where(known => known.Key == device.Key).Select(known => known.Battery).DefaultIfEmpty(-1).First();
         found = list;
         // Heard since the scan began.
         foreach (var device in list.Where(device => device.IsA30 && !demo))

@@ -342,3 +342,365 @@ Windows shuts down
   8071 fn5  01
   8101 fn6  03
   = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Save to keyboard
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8071 fn0  FF FF
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Cycle Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick Effect Pulsar Point
+  8040 fn1
+  8071 fn0  FF FF
+  8071 fn0  FF
+  8071 fn0  FF 01
+  8071 fn0  FF 02
+  8071 fn0  FF 03
+  8071 fn0  FF 04
+  8101 fn6  05
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8071 fn1  FF 04 FF 00 81 80 AA FF 00 00 64 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+slide Brightness 60
+  8040 fn1
+  8040 fn2  00 3C
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8071 fn1  FF 04 FF 00 81 80 AA FF 00 00 64 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=60 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+idle 70 s
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8071 fn1  FF 04 FF 00 81 80 AA FF 00 00 32 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=60 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+back
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8071 fn1  FF 04 FF 00 81 80 AA FF 00 00 64 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=60 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick Effect Static
+  8040 fn1
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=60 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick Effect Pulsar Point
+  8040 fn1
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8071 fn1  FF 04 FF 00 81 80 AA FF 00 00 64 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=60 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Save to keyboard
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8071 fn0  FF FF
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn2  00 63
+  8101 fn3  01 01 00 3C 01 2C FF FF FF FF FF FF FF FF FF FF
+  8101 fn3  FF FF FF FF FF FF FF FF FF FF FF FF FF FF 18 FF
+  8101 fn3  00 81 80 AA FF 00 00 64
+  8101 fn3  00 00 00 00 18 FF 00 81 80 AA FF 00 00 32
+  8101 fn3  00 00 00 00 00 00 00 00 00 00 03
+  8101 fn3  00 00 00 00 10 00 01 04 00 02 00 FF FF FF FF FF
+  8101 fn3  FF FF FF
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn7  00 08 00 63 EF 5C 4C BB
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn2  00 10
+  8101 fn3  4B 62 AF 45 01 01 81 01 40 63 EF 5C 4C BB 08 FF
+  8101 fnC
+  8101 fn7  00 00 00 10 4B 62 AF 45
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8071 fn5  01
+  8101 fn6  0B
+  8101 fn9  81 01 01 00 01 00 63 EF 5C 4C BB
+  8101 fn6
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=60 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+
+without Pulsar Point in the list
+open
+  4540 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fn8  00 00 00 10
+  8040 fn1
+  8071 fn0  FF FF
+  = status "Matches the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick Effect Static
+  8040 fn1
+  8101 fn6  05
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Save to keyboard
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fn8  00 00 00 10
+  8071 fn0  FF FF
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fn8  00 00 00 10
+  8101 fn2  00 63
+  8101 fn3  01 01 00 3C 01 2C FF FF FF FF FF FF FF FF FF FF
+  8101 fn3  FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8101 fn3  00 00 00 00 00 00 00 00 00 01 FF FF FF 02
+  8101 fn3  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01
+  8101 fn3  7F 7F 7F 02
+  8101 fn3  00 00 00 00 10 00 01 04 00 02 00 FF FF FF FF FF
+  8101 fn3  FF FF FF
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn7  00 08 00 63 A1 84 89 AA
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn2  00 10
+  8101 fn3  9B C2 27 B2 01 01 81 01 40 63 A1 84 89 AA 08 FF
+  8101 fnC
+  8101 fn7  00 00 00 10 9B C2 27 B2
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8071 fn5  01
+  8101 fn6  0B
+  8101 fn9  81 01 01 00 01 00 63 A1 84 89 AA
+  8101 fn6
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick Effect Breathe
+  8040 fn1
+  8101 fn6  05
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn1  00 02 FF FF FF 13 88 00 64 00 00 00 01
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Breathe <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+pick Effect Pulsar Point
+  8040 fn1
+  8071 fn0  FF FF
+  8071 fn5  01
+  8101 fn6  03
+  = status "Not saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min
+press Save to keyboard
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8071 fn0  FF FF
+  8101 fn8  01 01 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  01 00 00 10
+  8101 fnC
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8101 fn2  00 63
+  8101 fn3  01 01 00 3C 01 2C FF FF FF FF FF FF FF FF FF FF
+  8101 fn3  FF FF FF FF FF FF FF FF FF FF FF FF FF FF 18 FF
+  8101 fn3  00 81 80 AA FF 00 00 64
+  8101 fn3  00 00 00 00 18 FF 00 81 80 AA FF 00 00 32
+  8101 fn3  00 00 00 00 00 00 00 00 00 00 03
+  8101 fn3  00 00 00 00 10 00 01 04 00 02 00 FF FF FF FF FF
+  8101 fn3  FF FF FF
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn7  00 08 00 63 EF 5C 4C BB
+  8101 fn8  00 08 00 63
+  8101 fnC
+  8101 fnC  00 10
+  8101 fnC  00 20
+  8101 fnC  00 30
+  8101 fnC  00 40
+  8101 fnC  00 50
+  8101 fnC  00 60
+  8101 fn2  00 10
+  8101 fn3  4B 62 AF 45 01 01 81 01 40 63 EF 5C 4C BB 08 FF
+  8101 fnC
+  8101 fn7  00 00 00 10 4B 62 AF 45
+  8101 fn8  00 00 00 10
+  8101 fnC
+  8071 fn5  01
+  8101 fn6  0B
+  8101 fn9  81 01 01 00 01 00 63 EF 5C 4C BB
+  8101 fn6
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=Night • [Update] […] Effect=Pulsar Point Solid color=off (off) Direction=- (off) Brightness=100 Speed=79 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Dim after=1 min Dim to=50% Turn off after=5 min

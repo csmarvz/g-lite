@@ -19,12 +19,10 @@ class G735Page : CenturionPage<G735Settings, G735State>
     // The light the headset last took, null while it runs its own. Read and written on the device's queue; ReopensWhenFound only reads it.
     volatile G735Light shownLight;
     volatile bool connectionLost;
-    bool wasOff;
 
     public G735Page(FoundDevice found, Hidpp fake)
         : base(found, fake, "The headset's settings read in a way G-Lite doesn't know yet. A report helps.", "Reading the headset…")
     {
-        wasOff = found.Battery < 0;
         Label heading;
         sound = rows.Section("Sound", out heading);
         sidetone = AddBand(sound, "Sidetone", 100, value => { current.Sidetone = value; return true; }, out sideText, out sideValue);
@@ -121,14 +119,10 @@ class G735Page : CenturionPage<G735Settings, G735State>
 
     public override void SetFound(FoundDevice device)
     {
-        // Lost, the connection is opened again by base.SetFound, which sends the light.
+        // Lost, the connection is opened again by base.SetFound, which sends the light; not read yet, the screen is read there too.
         bool turnedOn = wasOff && device.Battery >= 0, opensAgain = connectionLost && shownLight != null;
-        wasOff = device.Battery < 0;
         base.SetFound(device);
-        if (!turnedOn || !IsHandleCreated) return;
-        // Off when it was first read: read now, which applies the picked preset.
-        if (state == null) Load();
-        else if (!opensAgain) Reconnected();
+        if (turnedOn && IsHandleCreated && state != null && !opensAgain) Reconnected();
     }
 
     public override void ToOnboard()

@@ -288,13 +288,21 @@ class FoundDevice
             + ", build " + info[6].ToString("X2") + info[7].ToString("X2")).Trim();
     }
 
-    public static int FromVolts(int millivolts) { return Math.Max(0, Math.Min(100, (millivolts - 3500) * 100 / 600)); }
+    // Solaar's measured curve (from OpenLogi, docs/research/dvize.md), for the mice and keyboards. By DviZe's curves it's worse than a
+    // line on most headsets.
+    static readonly int[] DischargingCurve = { 3500, 0, 3579, 2, 3646, 5, 3671, 10, 3717, 20, 3751, 30, 3778, 40, 3811, 50, 3859, 60, 3922, 70,
+        3989, 80, 4067, 90, 4186, 100 };
+
+    public static int FromVolts(int millivolts) { return OnCurve(DischargingCurve, millivolts); }
+
+    public static int FromHeadsetVolts(int millivolts) { return Math.Max(0, Math.Min(100, (millivolts - 3500) * 100 / 600)); }
 
     static readonly int[] ChargingCurve = { 3270, 2, 3670, 3, 3790, 5, 3910, 8, 4000, 20, 4050, 33, 4100, 46, 4150, 57, 4200, 68 };
 
-    public static int FromChargingVolts(int millivolts)
+    public static int FromChargingVolts(int millivolts) { return OnCurve(ChargingCurve, millivolts); }
+
+    static int OnCurve(int[] curve, int millivolts)
     {
-        var curve = ChargingCurve;
         if (millivolts <= curve[0]) return curve[1];
         for (int i = 2; i < curve.Length; i += 2)
             if (millivolts <= curve[i])

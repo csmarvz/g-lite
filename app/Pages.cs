@@ -53,6 +53,7 @@ abstract class DevicePage : Control, IPage
     protected DevicePage(FoundDevice device, Hidpp fake, string title, string noun, string prefix)
     {
         found = device;
+        wasOff = device.Battery < 0;
         session = new DeviceSession(device, fake, hidpp => Opened(hidpp), () => Lost());
         LogitechSoftware.Stopped += SoftwareStopped;
         presets = new Presets(prefix, device);
@@ -439,10 +440,16 @@ abstract class DevicePage : Control, IPage
 
     public virtual void SetFound(FoundDevice device)
     {
+        bool turnedOn = wasOff && device.Battery >= 0;
+        wasOff = device.Battery < 0;
         found = session.Found = presets.Found = device;
         ShowSub();
         if (session.IsLost && ReopensWhenFound) RunOnDevice(hidpp => { });
+        if (turnedOn && awaitingAnswer && IsHandleCreated) Load();
     }
+
+    // awaitingAnswer: a headset's screen that got no answer, which is read again once its battery is (wasOff: it wasn't at the last look).
+    protected bool awaitingAnswer, wasOff;
 
     // The receiver says the device connected again (0x41), which a scan misses when it was off only for a moment. A device just
     // connected may not answer yet: the failure stays off the status line, since the lost connection reopens at the next scan.
@@ -731,7 +738,8 @@ abstract class DevicePage : Control, IPage
     // Once per run, after the first load: a device that saves (G515, mice) comes back on its onboard lighting, not the unsaved preview.
     void RestorePreset()
     {
-        if (!restoring) return;
+        // A headset that's off gets its preset once it answers.
+        if (!restoring || awaitingAnswer) return;
         restoring = false;
         remembered = presets.Picked;
         var parts = remembered.Split('=');

@@ -190,10 +190,12 @@ abstract class CenturionPage<TSettings, TState> : DevicePage
     {
         debounce.Stop();
         ShowStatus(reading);
+        awaitingAnswer = true;
         TState read = null;
         int startedAt = sequence;
         RunOnDevice(hidpp => read = ReadDevice(hidpp), () =>
         {
+            awaitingAnswer = false;
             state = read;
             stored = SettingsOf(read).Clone();
             if (startedAt == sequence && !moving)

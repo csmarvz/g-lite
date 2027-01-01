@@ -1,4 +1,5 @@
 open
+  0104 fn0
   0604 fn0
   0604 fn2
   0108 fn0
@@ -72,6 +73,7 @@ the headset turns on
 check the light was sent again
   = status "Applied to the headset" [Report] G-Lite preset=Red and blue [Update (off)] […] Sidetone=9 [Test] Effect=Static <Zone 1 color FF2020> <Zone 2 color 3080FF> Turn off after=15 min [Revert (off)]
 the screen is read again
+  0104 fn0
   0604 fn0
   0604 fn2
   0108 fn0
@@ -96,6 +98,7 @@ G-Lite quits
 check the light was given back
   = status "Applied to the headset" [Report] G-Lite preset=Red and blue • [Update] […] Sidetone=9 [Test] Effect=Static <Zone 1 color FFFFFF> <Zone 2 color FFFFFF> Turn off after=15 min [Revert]
 the screen is read again
+  0104 fn0
   0604 fn0
   0604 fn2
   0108 fn0
@@ -114,5 +117,5 @@ pick Effect Static
 check the light was given back
   = status "Centurion error 0x0b (feature 14, fn 1)" (red) [Report] G-Lite preset=Red and blue • [Update] […] Sidetone=9 [Test] Effect=Headset's own Turn off after=15 min [Revert]
 the headset turns off and the screen is read again
-  0604 fn0
+  0104 fn0
   = status "The headset didn't answer. Is it on?" [Report] G-Lite preset=Red and blue • [Update] […] Sidetone=9 [Test] Effect=Headset's own Turn off after=15 min [Try again] [Revert]

@@ -136,8 +136,9 @@ static class G735Protocol
     // with nothing after it.
     public static G735State Read(Hidpp hidpp)
     {
-        // The headset off, its dongle may refuse a lookup rather than stay silent (TaskbarVitals); every G735 has the battery.
-        try { hidpp.FeatureIndex(Battery); }
+        // The headset off, its dongle may refuse calls rather than stay silent (TaskbarVitals); every G735 has the battery. Called, not
+        // only looked up: the index stays known from an earlier read.
+        try { hidpp.CallUnlogged(hidpp.FeatureIndex(Battery), 0); }
         catch (HidppError) { throw new TimeoutException("The headset didn't answer. Is it on?"); }
         catch (NotSupportedException) { throw new TimeoutException("The headset didn't answer. Is it on?"); }
         var state = new G735State();

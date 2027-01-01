@@ -81,6 +81,16 @@ Look the indexes up through the bridge's root anyway (HeadsetControl does, by id
 - Equalizer fn 2 was taken and heard (2026-12-11): G HUB's presets written to slot 0, then slot `80`, each acknowledged, with Q 2 written back. The headset kept it after a power cycle.
 - Auto sleep fn 1 `05` was taken (2026-12-11): left idle (not worn, nothing playing), the headset turned off by itself within the next 7 minutes, and read `05` again once turned back on. It turned off the same way with G-Lite reading its battery (0x0104 fn 0 through the bridge) every 60 s, so that read doesn't keep it awake.
 
+## deskgear's measurements
+
+[deskgear](https://github.com/Cristianperezd/deskgear) (MIT, `docs/PROTOCOLS.md`, 9fa42a8, read 2027-01-01, #80), on one real headset; its feature table and fn 0 replies match ours.
+
+- Battery request `51 08 00 03 1A 00 03 00 04 0A`, acknowledged by `51 03 00 03 1A`. Charging at 34%: `51 0B 00 03 10 00 06 00 04 0A 22 22 02`; discharging at 39%: `... 27 27 00`.
+- The percentage is off around a charge: 34% for a while once plugged in, 100% within about 5 minutes; unplugged, 100, 97, 92, 88 and 86% over 5 minutes, then steady. G-Lite shows it as sent.
+- Errors: `51 0A 00 03 10 00 05 00 FF <index> <fn/swid> <code>`. fn 0 of 0x0101 answers 0B, of 0x010A 03.
+- On or off: `51 05 00 <bridge> 00 00 <0 off, else on>`; it reads the battery 1.5 s after on. In its code and HeadsetControl's, without a capture.
+- The mute button sends nothing and Windows' mute stays off, but the microphone then gives exact silence: a peak of 0.0, against 1e-7 to 1e-3 live, 13 toggles of 13. Seen only while another program records.
+
 ## Not known yet
 
 - What the dongle sends when the battery changes.

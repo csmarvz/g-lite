@@ -1155,6 +1155,16 @@ static class SelfTest
         G515Profile.Claim(fake);
         G515Profile.Preview(fake, blue);
         Check(fake.Live[1] == 2 && fake.Live[2] == 0x30, "preview sends breathe at effect index 2");
+        G515Profile.Preview(fake, pulsar, 50);
+        bool factoryColors = fake.Live.SequenceEqual(Hex("FF04FF008180AAFF00003200"));
+        var ghubKeyboard = new FakeHidpp();
+        ghubKeyboard.Flash[0x0008] = ghubPulsar;
+        G515Profile.Preview(ghubKeyboard, pulsar);
+        Check(factoryColors && ghubKeyboard.Live.SequenceEqual(Hex("FF04FF00AB00B8FC00326400")),
+            "Pulsar Point plays live on all the lights, in the colours the profile holds, else the factory's");
+        Check(G515Profile.PlaysLive(fake, G515Profile.PulsarPoint)
+            && !G515Profile.PlaysLive(new FakeHidpp { AllLights = new byte[0] }, G515Profile.PulsarPoint),
+            "Pulsar Point is live only on a keyboard that lists it");
         G515Profile.Store(fake, blue);
         Check(G515Profile.Decode(G515Profile.Snapshot(fake).UserProfile).Same(blue), "store then read back");
         G515Profile.Store(fake, white);
@@ -2162,6 +2172,17 @@ static class SelfTest
             && !notCharging.Charging && notCharging.ExternalPower && notCharging.Battery == 68
             && !unplugged.Charging && !unplugged.ExternalPower && unplugged.Battery == 66 && unplugged.Millivolts == 3900,
             "battery voltage flags: charging, full, not charging, unplugged");
+        // 0FF401 and 10CF03 from a G733's and a PRO X Wireless's reports.
+        Func<int, string, string> decoded = (id, reply) =>
+        {
+            var device = new FoundDevice { BatteryId = id };
+            Devices.Decode(device, Hex(reply));
+            return device.Battery + (device.Charging ? " charging" : "");
+        };
+        Check(decoded(0x1F20, "0FF401") == "97" && decoded(0x1F20, "10CF03") == "68 charging" && decoded(0x1F20, "0FA707") == "100"
+            && decoded(0x1F20, "000000") == "-1", "0x1F20: on the battery, charging, full, and off without a level");
+        Check(decoded(0x1000, "321400") == "50" && decoded(0x1000, "000000") == "0" && decoded(0x1000, "000001") == "-1 charging"
+            && decoded(0x1000, "000003") == "100" && decoded(0x1000, "500001") == "80 charging", "0x1000: a level of 0 while it charges isn't known, and charged is 100");
         Func<string, FoundDevice> unified = reply =>
         {
             var device = new FoundDevice { BatteryId = 0x1004 };
@@ -2216,8 +2237,8 @@ static class SelfTest
             "G devices are told from other Logitech devices");
         Check(new FoundDevice { Name = "G Pro Wireless Gaming Mouse" }.ShortName == "G Pro Wireless"
             && new FoundDevice { Name = "G515 LIGHTSPEED TKL" }.ShortName == "G515 TKL", "short device names");
-        Check(FoundDevice.FromVolts(4200) == 100 && FoundDevice.FromVolts(3300) == 0 && FoundDevice.FromVolts(3800) == 50,
-            "battery estimate from the voltage");
+        Check(FoundDevice.FromVolts(4200) == 100 && FoundDevice.FromVolts(3300) == 0 && FoundDevice.FromVolts(3800) == 46
+            && FoundDevice.FromVolts(3717) == 20 && FoundDevice.FromHeadsetVolts(3800) == 50, "battery estimate from the voltage");
         Check(FoundDevice.FromChargingVolts(4096) == 44 && FoundDevice.FromChargingVolts(4200) == 68
             && FoundDevice.FromChargingVolts(4300) == 68 && FoundDevice.FromChargingVolts(3000) == 2,
             "battery estimate from the charging voltage");
@@ -3853,6 +3874,7 @@ static class SelfTest
             }, "KeyboardPage");
         Check(keyboardReport.Contains("lit ids=01 02 03") && keyboardReport.Contains(" 4F 61 62") && keyboardReport.Contains("layout=0D")
             && keyboardReport.Contains("0008=") && keyboardReport.Contains("0101=") && keyboardReport.Contains("cluster 0 effect 1=")
+            && keyboardReport.Contains("all lights effect 5=FF 05 00 19") && !keyboardReport.Contains("all lights effect 6")
             && keyboardReport.Contains("control=") && keyboardReport.Contains("power mode=")
             && keyboardReport.Contains("controls 00=01 4C 00 EF") && keyboardReport.Contains("controls 78=")
             && keyboardSpy.Calls.All(call => Report.IsRead(call.Item1, call.Item2, call.Item3)),

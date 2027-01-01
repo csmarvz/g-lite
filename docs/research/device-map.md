@@ -51,7 +51,7 @@ USB/WPID separation uses labeled capture IDs where available. R-only 40xx select
 | PRO X SUPERLIGHT 2 DEX | C0A0 | 40B8 | Receiver C547 in logi-cli | [Solaar #2836](https://github.com/pwr-Solaar/Solaar/issues/2836), [logi-cli](https://github.com/meech-io/logi-cli); capture + focused implementation |
 | PRO X SUPERLIGHT 2c | C09F | Unknown here | Receiver identity needs checking | [libratbag #1813](https://github.com/libratbag/libratbag/issues/1813), lead |
 | PRO X 2 SUPERSTRIKE | C0A8 | 40BD | Receiver C54D | [S], [linux-superstrike](https://github.com/mclol0/linux-superstrike); 2202/8061/1B0C, separate profile format |
-| PRO X 3 SUPERSTRIKE | C0A9, reference-reported | Unknown here | Unknown here | [OpenMouse profile doc](https://github.com/OpenMouse-Project/mouse-protocol/blob/b62a1cce2b63698ac00595efdb0067ecd54e34a0/docs/logitech-onboard-profiles.md), lead only; require independent identity/capture |
+| PRO X 3 SUPERSTRIKE | C0A9, reference-reported | 40BE (G HUB's descriptor) | C54F (DviZe, [dvize.md](dvize.md)) | [OpenMouse profile doc](https://github.com/OpenMouse-Project/mouse-protocol/blob/b62a1cce2b63698ac00595efdb0067ecd54e34a0/docs/logitech-onboard-profiles.md), lead only; require independent identity/capture |
 | MX518 HERO / Legendary | C08E | — | — | [R]; separate from original MX518 |
 
 Per-product feature capabilities beyond the named captures remain unverified. Use [mouse protocol notes](mice.md), not a single “all G mice” branch.

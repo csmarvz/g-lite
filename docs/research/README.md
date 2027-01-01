@@ -35,6 +35,7 @@ Research date: **2026-11-08**. This directory is a reference-backed expansion ma
 | [USB ID registry cross-check](usb-id-registry.md) | 79 identifier/name records, including legacy component and mode IDs; no protocol claims |
 | [Pinned reference snapshots](snapshots.md) | Exact commits for 27 inspected reference checkouts |
 | [More references](more-references.md) | Second pass: the G9x flash write, profile formats 1–5, headset EQ, Centurion, G560, G600 |
+| [DviZe.Logitech](dvize.md) | Battery flags and curves, the 0x1895 receivers, 0x8071's effects for all the lights, effects in step across devices, ids (#80) |
 | [GitHub search results](github-search.md) | 260 more repos from model and topic searches, unread, with licence and activity |
 | [OMM 2.7.4428](omm/README.md) | Read from the binary: profile layouts of formats 1–10, OMM's read, save and restore, effect parameters; the scripts that extract them |
 | [App device facts](app-device-descriptors.md) | What LGS, G HUB and Options+ know about every device they support: ids, capabilities, lighting, onboard support; the G HUB receivers table. From the installed apps' descriptors (150 G HUB, 191 Options+, 48 LGS) |
