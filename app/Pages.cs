@@ -534,8 +534,6 @@ abstract class DevicePage : Control, IPage
 
     protected void ShowStatusLater(string text, bool warn) { if (IsHandleCreated) BeginInvoke((Action)(() => ShowStatus(text, warn))); }
 
-    protected static void SetDimmed(Label label, bool on) { label.ForeColor = on ? Theme.Dim : Ui.Off; }
-
     protected static Label Value(Control parent, int x, int y, int width)
     {
         var label = Ui.Text(parent, "", x, y, () => Theme.Dim, 9f);

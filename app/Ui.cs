@@ -264,10 +264,9 @@ static class Ui
         graphics.PixelOffsetMode = PixelOffsetMode.Half;
         using (var path = Round(bounds, radius))
         using (var brush = new SolidBrush(fill))
-        using (var pen = new Pen(edge))
         {
             graphics.FillPath(brush, path);
-            if (edge != fill) graphics.DrawPath(pen, path);
+            if (edge != fill) using (var pen = new Pen(edge)) graphics.DrawPath(pen, path);
         }
         graphics.PixelOffsetMode = offset;
     }

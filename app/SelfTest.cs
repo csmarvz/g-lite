@@ -2147,6 +2147,11 @@ static class SelfTest
         System.Threading.Tasks.Task.WaitAll(writers);
         Check(Settings.Keys().Count(key => key.StartsWith("one.") || key.StartsWith("two.")) == 40,
             "two threads changing settings at once keep each other's");
+        System.IO.File.AppendAllText(Settings.Location, "one.20=by hand" + Environment.NewLine);
+        bool readAgain = Settings.Get("one.20") == "by hand";
+        Settings.Set("two.20", "1");
+        Check(readAgain && Settings.Get("one.20") == "by hand" && Settings.Get("two.20") == "1" && Settings.Get("one.0") == "1",
+            "settings.txt changed by another program is read again, and the next change keeps it");
         using (System.IO.File.Open(Settings.Location, System.IO.FileMode.Open))
             Check(Settings.Writable(Settings.Location) && !Settings.Writable(System.IO.Path.Combine(Settings.Location, "settings.txt")),
                 "a settings.txt another program holds is still the one used; one that can't be made isn't");
@@ -2842,7 +2847,7 @@ static class SelfTest
                 + "the mouse's range, and isn't offered when the mouse has no factory profile");
         var g300Report = new FakeG300().Profiles[1];
         var g300 = G300Mouse.Decode(g300Report);
-        Check(!g300.ReadOnly && g300.SaveOnly && g300.Writable && g300.Stages.SequenceEqual(new[] { 1000, 2000, 2500, 2000 })
+        Check(g300.SaveOnly && g300.Writable && g300.Stages.SequenceEqual(new[] { 1000, 2000, 2500, 2000 })
             && g300.Stage == 1 && g300.Dpi == 2000 && g300.Rate == 500 && g300.Light.Effect == 0x01 && g300.Light.Color == 0x0000FF
             && g300.Buttons.Length == 9 && g300.Buttons[5].SequenceEqual(FakeHidpp.Hex("80020106"))
             && g300.Buttons[8].SequenceEqual(FakeHidpp.Hex("90070000")) && new G300Mouse().DefaultStage(g300Report) == 1
@@ -2885,7 +2890,7 @@ static class SelfTest
         Check(otherProfileRefused, "G300: Save refuses when the mouse's profile button moved it off the profile shown");
         var g600Report = new FakeG600().Modes[2];
         var g600 = G600Mouse.Decode(g600Report);
-        Check(!g600.ReadOnly && g600.SaveOnly && g600.Writable && g600.Stages.SequenceEqual(new[] { 400, 1200, 2000, 3200 })
+        Check(g600.SaveOnly && g600.Writable && g600.Stages.SequenceEqual(new[] { 400, 1200, 2000, 3200 })
             && g600.Stage == 1 && g600.Dpi == 1200 && g600.Rate == 1000 && g600.Light.Effect == 0x0A && g600.Light.Color == 0x00FF00
             && g600.Light.Period == 4000 && g600.Buttons.Length == 20 && new G600Mouse().DefaultStage(g600Report) == 1
             && G600Mouse.Binding(FakeHidpp.Hex("070000"), 0).SequenceEqual(FakeHidpp.Hex("80010040"))
@@ -3701,6 +3706,11 @@ static class SelfTest
         Check(KeyboardView.EffectColorAt(0x01, red, 0.5, 0.5, 0, 0) == System.Drawing.Color.FromArgb(255, 0, 0)
             && KeyboardView.EffectColorAt(0x00, new byte[10], 0.5, 0.5, 0, 0).ToArgb() == System.Drawing.Color.Black.ToArgb(),
             "key colors for static and off");
+        var moving = G515Profile.Encode(new Lighting { Effect = 0x16, Color = 0x3080FF, Period = 5000, Direction = 6 }, 100);
+        Check(Enumerable.Range(0, 256).All(id => KeyboardView.Moves((byte)id) == Enumerable.Range(1, 20).Any(step =>
+                KeyboardView.EffectColorAt((byte)id, moving, 0.3, 0.5, step * 0.1, step * 0.05)
+                    != KeyboardView.EffectColorAt((byte)id, moving, 0.3, 0.5, 0, 0))),
+            "the key picture is drawn again by itself for every effect that moves, and no other");
         DevicePage.Manual = true;
         // Started in the tray, no screen has a window yet: those that keep something for their device read it all the same.
         var gKeys = Enumerable.Range(0, 18).Select(key => (byte[])G510Keys.Unbound.Clone()).ToArray();

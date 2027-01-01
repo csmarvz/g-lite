@@ -18,6 +18,11 @@ class MousePicture : MovingPicture
     // The mouse's own shape (MouseShape.For), drawn with its light.
     public MouseShape Shape = new PlainShape();
 
+    // The glow last painted: the picture is drawn again by itself only when it changed.
+    Color painted;
+
+    protected override bool Moves { get { return Glow(clock.Elapsed.TotalSeconds) != painted; } }
+
     public MousePicture()
     {
         Cursor = Cursors.Default;
@@ -68,7 +73,7 @@ class MousePicture : MovingPicture
         var body = new RectangleF(x, y, width, height);
         Shape.Draw(graphics, body);
 
-        var color = Glow(clock.Elapsed.TotalSeconds);
+        var color = painted = Glow(clock.Elapsed.TotalSeconds);
         int max = Math.Max(color.R, Math.Max(color.G, color.B));
         float radius = width * Shape.LightRadius, centerX = x + width * Shape.LightAt.X, centerY = y + height * Shape.LightAt.Y;
         var fill = Shape.Unlit;
@@ -616,7 +621,6 @@ class MousePage : DevicePage
 
     protected override void ApplyPreset(string text)
     {
-        if (state != null && state.ReadOnly) return;
         var settings = MouseSettings.FromText(text);
         // A mouse G-Lite doesn't save to keeps its bindings: the preset's could never get there.
         if (state != null && !state.Writable)
@@ -761,7 +765,7 @@ class MousePage : DevicePage
         bool ready = state != null;
         var light = current.Light;
         var effect = light == null ? null : Effects.FirstOrDefault(info => info.Id == light.Effect);
-        bool lit = ready && state.HasLight, known = lit && effect != null, live = ready && !state.ReadOnly;
+        bool lit = ready && state.HasLight, known = lit && effect != null;
         // The G300 and G600 (SaveOnly) have no brightness: the G300's colours are each on or off, the G600's is the colour as it shows.
         bool color = known && effect.Color, hasSpeed = known && effect.Speed,
             hasBrightness = known && light.Effect != 0x00 && !MouseProtocol.IsFactoryEffect(light.Effect) && !state.SaveOnly;
@@ -773,7 +777,7 @@ class MousePage : DevicePage
             : !state.Writable ? Array.IndexOf(state.Stages, current.Dpi)
             : current.Stage >= 0 && current.Stage < state.Stages.Length ? current.Stage
             : -1;
-        bool editsStage = live && CanEditStage;
+        bool editsStage = ready && CanEditStage;
         if (stages.Editing && (!editsStage || stages.Index != stage)) stages.EndEdit(false);
         layout.ShowRow(sensitivity, stageRow, !ready || hasStages);
         layout.ShowRow(sensitivity, stageSliderRow, stages.Editing);
@@ -802,7 +806,7 @@ class MousePage : DevicePage
         layout.ShowRow(sensitivity, invertRow, ready && state.CanInvert);
         bool hasClicks = ready && state.AnalogButtons != null && current.AnalogButtons != null;
         layout.ShowSection(clicks, hasClicks);
-        if (hasClicks) ShowClicks(live);
+        if (hasClicks) ShowClicks(ready);
         layout.ShowSection(lighting, lightRows || unsupported || state.DpiLed >= 0 || (powerOn != null && powerOn.Count > 0));
         layout.ShowRow(lighting, noteRow, unsupported);
         foreach (int row in new[] { effectRowY, speedRow }) layout.ShowRow(lighting, row, lightRows);
@@ -822,7 +826,7 @@ class MousePage : DevicePage
         ShowPowerOn(StartupEffect.Demo, demoRow, demoToggle);
         ShowPowerOn(StartupEffect.Shutdown, shutdownRow, shutdownToggle);
         ShowPowerOn(StartupEffect.RampDown, rampDownRow, rampDownToggle);
-        bool timed = ready && state.Sleep >= 0 && HasBattery, timesOn = timed && live && state.Savable;
+        bool timed = ready && state.Sleep >= 0 && HasBattery, timesOn = timed && state.Savable;
         layout.ShowSection(power, timed);
         if (timed)
         {
@@ -848,29 +852,29 @@ class MousePage : DevicePage
             : "";
         var effectNames = Effects.Select(info => info.Name).ToList();
         if (!effectNames.SequenceEqual(effects.Items)) { effects.Items.Clear(); effects.Items.AddRange(effectNames); }
-        effects.Enabled = lit && live;
+        effects.Enabled = lit && ready;
         effects.Index = known ? Array.FindIndex(Effects, info => info.Id == light.Effect) : -1;
         effects.Invalidate();
         colorText.Enable(color);
-        colors.RefreshControls(light == null ? 0xFFFFFF : EachLed(light) ? light.Leds[pickedLed] : light.Color, color, live);
+        colors.RefreshControls(light == null ? 0xFFFFFF : EachLed(light) ? light.Leds[pickedLed] : light.Color, color, ready);
         if (ready && state.Leds.Length > 0)
         {
             var names = LedNames(state.Leds.Length);
             if (!names.SequenceEqual(ledPicker.Items)) ledPicker.Items = names;
             if (pickedLed >= names.Length) pickedLed = 0;
             ledPicker.Index = pickedLed;
-            ledPicker.Enabled = live;
+            ledPicker.Enabled = ready;
             ledPicker.Invalidate();
         }
         brightText.Enable(hasBrightness);
-        bright.Enabled = hasBrightness && live;
+        bright.Enabled = hasBrightness && ready;
         // At 0 only when it doesn't apply, its value blank then; a read-only mouse's shows its value.
         bright.ZeroWhenOff = !hasBrightness;
         bright.Value = light == null ? 100 : light.Bright;
         brightValue.Text = hasBrightness ? light.Bright + "%" : "";
         bright.Invalidate();
         speedText.Enable(hasSpeed);
-        speed.Enabled = hasSpeed && live;
+        speed.Enabled = hasSpeed && ready;
         speed.ZeroWhenOff = !hasSpeed;
         if (hasSpeed) speed.Value = SpeedScale.Percent(light.Period, effect.MinPeriod, effect.MaxPeriod);
         speedValue.Text = hasSpeed ? speed.Value + "%" : "";
@@ -880,14 +884,14 @@ class MousePage : DevicePage
         if (hasStages && state.Writable) view = view.Select((saved, index) => current.StageDpi(index, saved)).ToArray();
         if (stage >= 0 && state.Writable) view[stage] = current.Dpi;
         stages.Items = hasStages ? view.Select(stageDpi => stageDpi.ToString()).ToArray() : new[] { "–" };
-        stages.Enabled = hasStages && live;
+        stages.Enabled = hasStages && ready;
         stages.Index = stage;
         stageText.Enable(hasStages);
         stages.PickedTip = editsStage ? "Click to edit" : null;
         stages.ShowEdit(current.Dpi.ToString());
         foreach (var slider in new[] { dpi, stageSlider })
         {
-            slider.Enabled = live && state.Dpis.Length > 0 && !state.RefusesLiveDpi;
+            slider.Enabled = ready && state.Dpis.Length > 0 && !state.RefusesLiveDpi;
             slider.Max = Math.Max(1, ready ? state.Dpis.Length - 1 : 1);
             slider.Value = ready && state.Dpis.Length > 0 ? Nearest(state.Dpis, current.Dpi) : 0;
             slider.Invalidate();
@@ -895,8 +899,8 @@ class MousePage : DevicePage
         lowestDpi.Text = ready && state.Dpis.Length > 0 ? state.Dpis.First().ToString() : "";
         highestDpi.Text = ready && state.Dpis.Length > 0 ? state.Dpis.Last().ToString() : "";
         dpiValue.Text = ready ? current.Dpi.ToString() : "";
-        ShowShift(ready, live, view);
-        bool rateOn = live && state.Rates.Length > 0 && (!state.Onboard || state.Savable);
+        ShowShift(ready, view);
+        bool rateOn = ready && state.Rates.Length > 0 && (!state.Onboard || state.Savable);
         int rate = ready ? (current.Rate > 0 ? current.Rate : state.Rate) : 0;
         rates.Items = ready && state.Rates.Length > 0
             ? state.Rates.Select(hz => hz >= 1000 ? hz / 1000 + "k" : hz.ToString()).ToArray()
@@ -906,7 +910,7 @@ class MousePage : DevicePage
         rates.Invalidate();
         rateText.Enable(rateOn);
         rateText.Hint.Text = ready && state.Onboard && state.Savable ? "Must be saved to take effect"
-            : ready && state.Onboard && !state.ReadOnly ? "From the profile"
+            : ready && state.Onboard ? "From the profile"
             : "";
         snapping.Checked = ready && current.AngleSnapping == true;
         invert.Checked = ready && state.Inverted;
@@ -915,7 +919,7 @@ class MousePage : DevicePage
         SyncButtons();
         saveButton.Enabled = ready && state.Savable && dirty && Keepable && !saving;
         saveButton.Visible = ready ? state.Writable : mouse.HasFactory;
-        bool picking = ready && live && state.Writable && state.Profiles.Length > 1;
+        bool picking = ready && state.Writable && state.Profiles.Length > 1;
         var profileNames = picking ? state.Profiles.Select(state.ProfileName).ToArray() : new string[0];
         if (!profileNames.SequenceEqual(profilePicker.Items))
         {
@@ -949,7 +953,7 @@ class MousePage : DevicePage
     {
         get
         {
-            return state != null && !state.ReadOnly && state.Writable && state.Dpis.Length > 0
+            return state != null && state.Writable && state.Dpis.Length > 0
                 && current.Stage >= 0 && current.Stage < state.Stages.Length;
         }
     }
@@ -1021,7 +1025,7 @@ class MousePage : DevicePage
 
     bool CanShift
     {
-        get { return state != null && !state.ReadOnly && state.Savable && state.ShiftStage >= 0 && current.ShiftStage >= 0; }
+        get { return state != null && state.Savable && state.ShiftStage >= 0 && current.ShiftStage >= 0; }
     }
 
     void ShowStageMenu(int index)
@@ -1043,11 +1047,11 @@ class MousePage : DevicePage
     }
 
     // Only saved: changed only where Save to mouse can write it; the status line then says it waits for the save.
-    void ShowShift(bool ready, bool live, int[] stageDpis)
+    void ShowShift(bool ready, int[] stageDpis)
     {
         bool hasStage = ready && state.ShiftStage >= 0 && current.ShiftStage >= 0 && current.ShiftStage < stageDpis.Length;
         bool hasDpi = ready && state.ShiftDpi >= 0 && current.ShiftDpi >= 0;
-        bool editable = live && state.Savable;
+        bool editable = ready && state.Savable;
         string hint = editable ? "Must be saved to take effect" : "";
         stages.Marked = hasStage ? current.ShiftStage : -1;
         stages.AccessibleDescription = hasStage ? "DPI Shift: " + stageDpis[current.ShiftStage] : "";
@@ -1159,7 +1163,6 @@ class MousePage : DevicePage
         if (hostSoftware != null) { ShowHostMode(hostSoftware, "mouse"); return; }
         if (state.Host) { ShowStatus(StillHost, true); return; }
         if (!state.ProfileOk) { ShowBroken(); return; }
-        if (state.ReadOnly) { ShowStatus("Read only: G-Lite shows this mouse's settings but can't change them yet"); return; }
         if (!Keepable) { ShowStatus("No button is set to Left click. Set one to save.", true); return; }
         if (uploadAsked) { ShowStatus("Uses the mouse's update feature: press Save again", true); return; }
         bool buttons = stored != null && !Bindings.Same(current.AllButtons, stored.AllButtons);
@@ -1535,7 +1538,6 @@ class MousePage : DevicePage
     {
         get
         {
-            if (state != null && state.ReadOnly) return false;
             return current.Buttons == null || Bindings.HasLeft(current.Buttons, ButtonCount)
                 || stored == null || !Bindings.HasLeft(stored.Buttons, ButtonCount);
         }

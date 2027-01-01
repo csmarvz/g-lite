@@ -56,8 +56,6 @@ class MicSettings
 {
     public bool Muted, SmartLock;
     public int Gain;
-
-    public MicSettings Clone() { return (MicSettings)MemberwiseClone(); }
 }
 
 class MicState

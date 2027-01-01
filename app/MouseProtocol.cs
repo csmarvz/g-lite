@@ -78,8 +78,6 @@ static class MouseProtocol
         public bool Onboard, ProfileOk = true, Flash, Fresh, CanInvert, Inverted, Wired;
         // 0x8100 fn 2 answered other than 1: run from the PC, its onboard profiles ignored (DevicePage.LeaveHostMode).
         public bool Host;
-        // Shown, not changed: the G600, whose writes aren't tried yet.
-        public bool ReadOnly;
         // Nothing is set live: every change waits for Save to mouse, which writes the whole profile (the G300's report).
         public bool SaveOnly;
         public byte ProfilesFeature;

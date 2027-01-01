@@ -1127,8 +1127,6 @@ class ScrollPanel : Control
         base.Dispose(disposing);
     }
 
-    public int Offset { get { return offset; } }
-
     // The height Fit was given, scaled with the panel since.
     public int ContentHeight { get { return content - TopPadding; } }
 

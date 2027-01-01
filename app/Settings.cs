@@ -33,6 +33,17 @@ static class Settings
     static string[] lastLines = new string[0];
     static bool loaded;
 
+    // What the last read gave, with the file's size and time then: each device's screen reads dozens of settings, and the file is read
+    // again only once it changed. Dropped at each write.
+    static Dictionary<string, string> kept;
+    static string keptStamp;
+
+    static string Stamp()
+    {
+        var file = new FileInfo(Location);
+        return Location + "|" + (file.Exists ? file.Length + "|" + file.LastWriteTimeUtc.Ticks : "");
+    }
+
     // Another program can hold the file for a moment (an antivirus scan, a sync client): a read or write is tried again a few times,
     // and a read that still fails gives what was read last. A mouse screen's timer reading it threw out of G-Lite.
     static T Retry<T>(Func<T> action, T failed)
@@ -43,8 +54,13 @@ static class Settings
             catch (UnauthorizedAccessException) { if (attempt == 4) return failed; System.Threading.Thread.Sleep(20); }
     }
 
+    // Shared by every read until the file changes: a change is made on a copy (Copy).
     static Dictionary<string, string> Read()
     {
+        // Taken before the read, so a change made during it isn't missed.
+        string stamp = Stamp();
+        if (loaded && kept != null && stamp == keptStamp) return kept;
+        kept = null;
         var settings = new Dictionary<string, string>();
         var lines = Retry(() =>
         {
@@ -52,7 +68,7 @@ static class Settings
             return File.Exists(Location) ? File.ReadAllLines(Location) : new string[0];
         }, null);
         if (lines == null) lines = lastLines;
-        else { lastLines = lines; loaded = true; }
+        else { lastLines = lines; loaded = true; kept = settings; keptStamp = stamp; }
         foreach (var line in Defaults.Concat(lines))
         {
             int equalsAt = line.IndexOf('=');
@@ -61,9 +77,12 @@ static class Settings
         return settings;
     }
 
+    static Dictionary<string, string> Copy() { return new Dictionary<string, string>(Read()); }
+
     static void Write(Dictionary<string, string> settings)
     {
         if (!loaded) return;
+        kept = null;
         var lines = settings.Select(pair => pair.Key + "=" + pair.Value).ToArray();
         if (WriteLines(Location, lines)) lastLines = lines;
         // Not on this thread, which holds the lock: Log reads a setting when it's first used.
@@ -126,7 +145,7 @@ static class Settings
     {
         lock (gate)
         {
-            var settings = Read();
+            var settings = Copy();
             var old = settings.Keys.Where(key => key.StartsWith(from)).ToList();
             if (old.Count == 0) return;
             foreach (var key in old)
@@ -142,18 +161,16 @@ static class Settings
     public static string Get(string key)
     {
         string value;
-        return All().TryGetValue(key, out value) ? value : "";
+        lock (gate) return Read().TryGetValue(key, out value) ? value : "";
     }
 
-    public static IEnumerable<string> Keys() { return All().Keys; }
-
-    public static Dictionary<string, string> All() { lock (gate) return Read(); }
+    public static List<string> Keys() { lock (gate) return Read().Keys.ToList(); }
 
     public static void Remove(string key)
     {
         lock (gate)
         {
-            var settings = Read();
+            var settings = Copy();
             if (settings.Remove(key)) Write(settings);
         }
     }
@@ -162,7 +179,7 @@ static class Settings
     {
         lock (gate)
         {
-            var settings = Read();
+            var settings = Copy();
             string was;
             if (settings.TryGetValue(key, out was) && was == value) return;
             settings[key] = value;

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 // The G602 speaks HID++ 2.0 but has no 0x8100: its one onboard profile is behind its own 0x8080: 42 bytes, sent as 45 in three chunks. It refuses
 // a DPI or a report rate set live (error 05), so a change applies when the profile is saved, then read back and compared. Layout and
 // calls: docs/research/g602.md.
-class G602Mouse : IMouse
+class G602Mouse : PlainMouse, IMouse
 {
     public const int ProfileLength = 45;
     const int ChunkLength = 15, RateAt = 1, DefaultStageAt = 2, ShiftAt = 3, StagesAt = 4, StageCount = 5, DpiUnit = 250, MaxUnits = 10,
@@ -164,29 +164,6 @@ class G602Mouse : IMouse
     public string Describe(byte[] profile) { return string.Join(", ", StagesOf(profile)) + " DPI"; }
     // Where Default DPI goes; turned on, the mouse starts on its third stage whatever this is.
     public int DefaultStage(byte[] profile) { return profile[DefaultStageAt]; }
-    // It holds no macros.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
-    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
-    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
-    {
-        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
-    }
-    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
-    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
-    {
-        macros = null;
-        return null;
-    }
-    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        throw new RefusedException("This mouse has no other profiles");
-    }
-    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        return profile;
-    }
 }
 
 // The G buttons as the receiver sends them, whatever they do: report 80 on its MI_01&COL06 (usage FF80:0080), a mask with G4 at bit 3

@@ -27,6 +27,7 @@ class SpeakerPicture : DrawnControl
     // pick: the zone to mark, -1 for none (All); canPick: whether a click picks a zone now.
     public void Display(Color[] zoneColors, int pick, bool canPick)
     {
+        if (KeyPicture.Same(zoneColors, colors) && pick == selected && canPick == pickable) return;
         colors = zoneColors;
         selected = pick;
         pickable = canPick;
@@ -104,8 +105,8 @@ class ZonesPage : DevicePage
     volatile List<Dictionary<int, int>> zones;
     // As last read: a failed call clears zones (Lost).
     List<Dictionary<int, int>> zonesRead;
-    bool loading, reading, screening, framing, snapping;
-    int sequence, picked, selectedZone;
+    bool loading, reading, screening, framing;
+    int sequence, picked;
     List<int> segZones = new List<int>();
     // The Screen effect's colours shown (sampler.Shown) and last sent.
     readonly ScreenSampler sampler = new ScreenSampler();
@@ -159,13 +160,13 @@ class ZonesPage : DevicePage
 
     internal override bool Busy { get { return debounce.Enabled || sampler.Capturing; } }
 
-    readonly Label speedValue, brightValue, boostValue, rateValue;
+    readonly Label speedValue, brightValue;
     readonly SegmentedPicker zonePicker, directions;
-    readonly Dropdown effects, monitorDropdown;
+    readonly Dropdown effects;
     readonly ColorRow colors;
-    readonly Slider speed, bright, boost, rate;
-    readonly ScreenPreview preview;
-    readonly Toggle smoothToggle, lockToggle, startupToggle, demoToggle, mediaKeysToggle;
+    readonly Slider speed, bright;
+    readonly ScreenRows screenRows;
+    readonly Toggle lockToggle, startupToggle, demoToggle, mediaKeysToggle;
     // F1–F12 as media keys (0x40A2), kept on the keyboard; null before the read and on a device without it.
     bool? mediaKeys;
     readonly RoundedBox keys;
@@ -178,9 +179,9 @@ class ZonesPage : DevicePage
     // out through rows; then Saving's note.
     readonly RowLayout rows;
     readonly RoundedBox lighting;
-    readonly int zoneRow, screenRow, monitorRow, boostRow, rateRow, smoothRow, colorRow, directionRow, pauseRow;
+    readonly int zoneRow, colorRow, directionRow, pauseRow;
     readonly RowText zoneText, effectText, colorText, directionText, brightText, speedText, pauseText;
-    const int PictureHeight = 168, PickerWidth = 336, ZonesHeight = 176, NotePadding = 14;
+    const int PictureHeight = 168, PickerWidth = 336, NotePadding = 14;
 
     string Remembered { get { return "lighting." + found.SettingsKey; } }
     string Saved { get { return "screen." + found.SettingsKey; } }
@@ -250,46 +251,7 @@ class ZonesPage : DevicePage
             }, true);
         };
 
-        screenRow = rows.Row(lighting, ZonesHeight);
-        Rows.Row(lighting, screenRow, "Zones", "");
-        // The monitor takes the row's width up to Reset, down to its bottom; the speakers' four areas are fixed, one per zone.
-        preview = Ui.Add(lighting, new ScreenPreview { Tag = Ui.Across }, 130, screenRow + 14, Rows.Width - Rows.Inset - 66 - 12 - 130, 148);
-        preview.Picked += index => { selectedZone = index; preview.Selected = index; preview.Invalidate(); };
-        preview.Done += ScreenChanged;
-        var resetAreas = Ui.Add(lighting, new FlatButton { Text = "Reset", AccessibleName = "Reset the screen areas" },
-            Rows.Width - Rows.Inset - 66, screenRow + 132, 66, 30);
-        resetAreas.Click += (s, e) => { setup.Zones = ZoneLighting.ScreenZones(); selectedZone = 0; ScreenChanged(); };
-        monitorRow = rows.Row(lighting);
-        Rows.Row(lighting, monitorRow, "Monitor", "");
-        monitorDropdown = Rows.Dropdown(lighting, monitorRow, "Monitor");
-        monitorDropdown.Picked += index =>
-        {
-            var all = Screen.AllScreens;
-            if (index < 0 || index >= all.Length) return;
-            setup.Monitor = all[index].Primary ? "" : all[index].DeviceName;
-            ScreenChanged();
-            Snap();
-        };
-        boostRow = rows.Row(lighting);
-        Rows.Row(lighting, boostRow, "Color boost", "");
-        boost = Rows.Slider(lighting, boostRow, "Color boost", out boostValue);
-        boost.Changed += (s, e) => { setup.Boost = boost.Value; boostValue.Text = setup.Boost + "%"; ScreenChanged(); };
-        rateRow = rows.Row(lighting);
-        Rows.Row(lighting, rateRow, "Update rate", "");
-        rate = Rows.Slider(lighting, rateRow, "Update rate", out rateValue);
-        rate.Max = 9;
-        rate.Step = 1;
-        rate.Changed += (s, e) =>
-        {
-            setup.Interval = 1000 - rate.Value * 100;
-            rateValue.Text = setup.Interval + " ms";
-            screenTimer.Interval = setup.Interval;
-            ScreenChanged();
-        };
-        smoothRow = rows.Row(lighting);
-        Rows.Row(lighting, smoothRow, "Smooth changes", "");
-        smoothToggle = Rows.Toggle(lighting, smoothRow, "Smooth changes");
-        smoothToggle.Changed += () => { setup.Smooth = smoothToggle.Checked; ScreenChanged(); };
+        screenRows = new ScreenRows(rows, lighting, () => setup, ZoneLighting.ScreenZones, ScreenChanged, Snap);
 
         colorRow = rows.Row(lighting);
         colorText = Rows.Row(lighting, colorRow, "Color", "");
@@ -516,7 +478,7 @@ class ZonesPage : DevicePage
         if (screen)
         {
             if (!screening) ScreenOn();
-            else { screenTimer.Interval = setup.Interval; ScreenChanged(); Snap(); }
+            else { ScreenChanged(); Snap(); }
         }
         Edited();
         RefreshControls();
@@ -767,6 +729,7 @@ class ZonesPage : DevicePage
     void ScreenChanged()
     {
         if (loading) return;
+        screenTimer.Interval = setup.Interval;
         Settings.Set(Saved, setup.ToText());
         framed = null;
         RefreshControls();
@@ -801,23 +764,7 @@ class ZonesPage : DevicePage
         }, null, message => { framing = false; framed = null; });
     }
 
-    void Snap()
-    {
-        if (!screening || !Visible || snapping) return;
-        snapping = true;
-        var monitor = ScreenCapture.Find(setup.Monitor).Bounds;
-        ScreenCapture.Shoot(monitor, preview.Width, image =>
-        {
-            snapping = false;
-            if (image == null) return;
-            if (IsDisposed) { image.Dispose(); return; }
-            var old = preview.Image;
-            preview.Monitor = monitor.Size;
-            preview.Image = image;
-            preview.Invalidate();
-            if (old != null) old.Dispose();
-        });
-    }
+    void Snap() { screenRows.Preview.Snap(() => screening && Visible ? setup.Monitor : null); }
 
     void RefreshControls()
     {
@@ -831,7 +778,7 @@ class ZonesPage : DevicePage
 
         // Which rows there are first: a row shown again makes its controls visible, and the refresh below hides those it keeps hidden.
         rows.ShowRow(lighting, zoneRow, listed == null || segZones.Count > 1);
-        foreach (int row in new[] { screenRow, monitorRow, boostRow, rateRow, smoothRow }) rows.ShowRow(lighting, row, speakerSet && screening);
+        screenRows.Show(speakerSet && screening);
         rows.ShowRow(lighting, pauseRow, speakerSet);
         ShowPowerOn(StartupEffect.Effect, startupRow, startupToggle);
         ShowPowerOn(StartupEffect.Demo, demoRow, demoToggle);
@@ -904,22 +851,7 @@ class ZonesPage : DevicePage
         }
         SyncAudio();
         SyncLive();
-        var all = Screen.AllScreens;
-        var chosen = ScreenCapture.Find(setup.Monitor);
-        monitorDropdown.Items.Clear();
-        monitorDropdown.Items.AddRange(all.Select(ScreenCapture.Label));
-        monitorDropdown.Index = Array.IndexOf(all, chosen);
-        preview.Zones = setup.Zones;
-        preview.Selected = selectedZone;
-        preview.Monitor = chosen.Bounds.Size;
-        preview.Invalidate();
-        boost.Value = setup.Boost;
-        boostValue.Text = setup.Boost + "%";
-        rate.Value = (1000 - setup.Interval) / 100;
-        rateValue.Text = setup.Interval + " ms";
-        smoothToggle.Checked = setup.Smooth;
-        boost.Invalidate();
-        rate.Invalidate();
+        screenRows.Refresh();
         loading = false;
     }
 

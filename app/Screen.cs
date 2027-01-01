@@ -392,14 +392,7 @@ static class KeyLights
                 }
             }
         }
-        foreach (var group in groups)
-            for (int start = 0; start < group.Value.Count; start += 13)
-            {
-                var parameters = new List<byte> { (byte)(group.Key >> 16), (byte)(group.Key >> 8), (byte)group.Key };
-                parameters.AddRange(group.Value.Skip(start).Take(13).Select(id => (byte)id));
-                hidpp.CallUnlogged(feature, 6, parameters.ToArray());
-            }
-        ShowFrame(hidpp, feature);
+        Send(hidpp, groups);
     }
 }
 
@@ -449,10 +442,33 @@ class ScreenPreview : DrawnControl
     public event Action<int> Picked;
     public event Action Moved, Done;
     int grabbed = -1, edges;
+    bool snapping;
     RectangleF start;
     Point from;
 
     public ScreenPreview() { AccessibleRole = AccessibleRole.Graphic; AccessibleName = "Screen zones"; }
+
+    // A new picture of the monitor, which chosen names: null while none is needed. Taken again when another was chosen meanwhile.
+    public void Snap(Func<string> chosen)
+    {
+        string name = chosen();
+        if (name == null || snapping) return;
+        snapping = true;
+        var bounds = ScreenCapture.Find(name).Bounds;
+        ScreenCapture.Shoot(bounds, Width, image =>
+        {
+            snapping = false;
+            if (image == null) return;
+            if (IsDisposed) { image.Dispose(); return; }
+            string now = chosen();
+            if (now != null && ScreenCapture.Find(now).Bounds != bounds) { image.Dispose(); Snap(chosen); return; }
+            var old = Image;
+            Monitor = bounds.Size;
+            Image = image;
+            Invalidate();
+            if (old != null) old.Dispose();
+        });
+    }
 
     protected override bool Clicks { get { return false; } }
 
@@ -619,6 +635,87 @@ class ScreenPreview : DrawnControl
         using (var brush = new SolidBrush(mark)) graphics.FillRectangle(brush, tag);
         Ui.Draw(graphics, zone.Name, font, new RectangleF(tag.X + 3 * DpiScale, tag.Y + DpiScale, tag.Width - 4 * DpiScale, tag.Height),
             Color.FromArgb(16, 16, 16), TextFormatFlags.EndEllipsis);
+    }
+}
+
+// The Screen effect's rows on the zones and Litra screens, whose areas are fixed, one per zone: Zones with the monitor and Reset,
+// Monitor, Color boost, Update rate and Smooth changes.
+class ScreenRows
+{
+    public readonly ScreenPreview Preview;
+    readonly RowLayout rows;
+    readonly Control box;
+    readonly Func<ScreenSettings> settings;
+    readonly int[] tops;
+    readonly Dropdown monitors;
+    readonly Slider boost, rate;
+    readonly Label boostValue, rateValue;
+    readonly Toggle smooth;
+    int selectedZone;
+
+    // changed runs after each change to the settings, snap once another monitor is picked.
+    public ScreenRows(RowLayout layout, Control section, Func<ScreenSettings> shown, Func<List<Zone>> defaultZones, Action changed, Action snap)
+    {
+        rows = layout;
+        box = section;
+        settings = shown;
+        int zonesRow = rows.Row(box, 176);
+        Rows.Row(box, zonesRow, "Zones", "");
+        // The monitor takes the row's width up to Reset, down to its bottom.
+        Preview = Ui.Add(box, new ScreenPreview { Tag = Ui.Across }, 130, zonesRow + 14, Rows.Width - Rows.Inset - 66 - 12 - 130, 148);
+        Preview.Picked += index => { selectedZone = index; Preview.Invalidate(); };
+        Preview.Done += changed;
+        var reset = Ui.Add(box, new FlatButton { Text = "Reset", AccessibleName = "Reset the screen areas" },
+            Rows.Width - Rows.Inset - 66, zonesRow + 132, 66, 30);
+        reset.Click += (s, e) => { settings().Zones = defaultZones(); selectedZone = 0; changed(); };
+        int monitorRow = rows.Row(box);
+        Rows.Row(box, monitorRow, "Monitor", "");
+        monitors = Rows.Dropdown(box, monitorRow, "Monitor");
+        monitors.Picked += index =>
+        {
+            var all = Screen.AllScreens;
+            if (index < 0 || index >= all.Length) return;
+            settings().Monitor = all[index].Primary ? "" : all[index].DeviceName;
+            changed();
+            snap();
+        };
+        int boostRow = rows.Row(box);
+        Rows.Row(box, boostRow, "Color boost", "");
+        boost = Rows.Slider(box, boostRow, "Color boost", out boostValue);
+        boost.Changed += (s, e) => { settings().Boost = boost.Value; changed(); };
+        int rateRow = rows.Row(box);
+        Rows.Row(box, rateRow, "Update rate", "");
+        rate = Rows.Slider(box, rateRow, "Update rate", out rateValue);
+        rate.Max = 9;
+        rate.Step = 1;
+        rate.Changed += (s, e) => { settings().Interval = 1000 - rate.Value * 100; changed(); };
+        int smoothRow = rows.Row(box);
+        Rows.Row(box, smoothRow, "Smooth changes", "");
+        smooth = Rows.Toggle(box, smoothRow, "Smooth changes");
+        smooth.Changed += () => { settings().Smooth = smooth.Checked; changed(); };
+        tops = new[] { zonesRow, monitorRow, boostRow, rateRow, smoothRow };
+    }
+
+    public void Show(bool on) { foreach (int top in tops) rows.ShowRow(box, top, on); }
+
+    public void Refresh()
+    {
+        var setup = settings();
+        var chosen = ScreenCapture.Find(setup.Monitor);
+        monitors.Items.Clear();
+        monitors.Items.AddRange(Screen.AllScreens.Select(ScreenCapture.Label));
+        monitors.Index = Array.IndexOf(Screen.AllScreens, chosen);
+        Preview.Zones = setup.Zones;
+        Preview.Selected = selectedZone;
+        Preview.Monitor = chosen.Bounds.Size;
+        Preview.Invalidate();
+        boost.Value = setup.Boost;
+        boostValue.Text = setup.Boost + "%";
+        rate.Value = (1000 - setup.Interval) / 100;
+        rateValue.Text = setup.Interval + " ms";
+        smooth.Checked = setup.Smooth;
+        boost.Invalidate();
+        rate.Invalidate();
     }
 }
 
