@@ -185,7 +185,7 @@ static class Report
         var reader = new Reader { Device = hidpp };
         var output = reader.Output;
         WriteHeader(output, found, screen, () => found.Battery >= 0 || !found.Has(0x1F20)
-            ? (found.Battery < 0 ? "–" : found.Battery + "%")
+            ? (found.Battery < 0 ? "–" : found.Battery + "%" + (found.BatteryIsRough ? " (a level only)" : ""))
                 + (found.Millivolts > 0 ? ", " + found.Millivolts + " mV" : "")
                 + (found.Charging ? ", charging" : "")
             : HeadsetBattery(reader));

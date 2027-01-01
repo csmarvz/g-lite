@@ -434,6 +434,8 @@ class MainWindow : Form
         device.Battery = reading.Battery;
         device.Charging = reading.Charging;
         device.Millivolts = reading.Millivolts;
+        // 0x1004 says with each reading whether it's only a level; 0x1000's count is read once, by the scan.
+        if (device.BatteryId == 0x1004) device.BatteryLevels = reading.BatteryLevels;
         DeviceListItem item;
         if (items.TryGetValue(device.Key, out item)) { item.Level = device.Level; item.Value = device.BatteryText; item.Invalidate(); }
         Control page;

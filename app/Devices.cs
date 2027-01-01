@@ -685,9 +685,25 @@ static class Devices
         }
     }
 
+    // 0x1004 fn 1: the percentage, the level (8 full, 4 good, 2 low, 1 critical), then the charging state (1 and 2 charging). A PRO X
+    // TKL on its battery answered 0 percent with a level (keyboard-protocol, #73): then it's fromLevel, Solaar's rough percentages.
+    public static int UnifiedBattery(byte[] reply, out bool fromLevel)
+    {
+        int rough = reply[1] == 8 ? 90 : reply[1] == 4 ? 50 : reply[1] == 2 ? 20 : reply[1] == 1 ? 5 : 0;
+        fromLevel = reply[0] == 0 && reply[2] != 1 && reply[2] != 2 && rough > 0;
+        return fromLevel ? rough : reply[0];
+    }
+
     public static void Decode(FoundDevice device, byte[] reply)
     {
-        if (device.BatteryId == 0x1004) { device.Battery = reply[0]; device.Charging = reply[2] == 1 || reply[2] == 2; return; }
+        if (device.BatteryId == 0x1004)
+        {
+            device.Charging = reply[2] == 1 || reply[2] == 2;
+            bool fromLevel;
+            device.Battery = UnifiedBattery(reply, out fromLevel);
+            device.BatteryLevels = fromLevel ? 4 : 0;
+            return;
+        }
         if (device.BatteryId == 0x1000)
         {
             device.Battery = reply[0];

@@ -99,6 +99,26 @@ G713, G715, PRO X wired/hot-swap, PRO X TKL LIGHTSPEED, PRO X 60, G515 RAPID TKL
 
 G413 SE and G413 TKL SE must be distinguished from C33A G413 Carbon. A similar name and white backlight do not prove programmable lighting or software support. Confirm against the model's official support/manual before adding a control path.
 
+## PRO X TKL LIGHTSPEED
+
+From OpenMouse's [keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol/blob/main/docs/logitech-support.md) (AGPL-3.0, facts only, read 2027-01-01), tried there on a real one: USB C352, 40B0 through its receiver, B382 over Bluetooth, firmware 40.00. G-Lite has no report of one.
+
+- 0x8100, not 0x8101 nor 0x1B05: profile format 5, one profile in sector 1, 255 bytes, 12 button slots, F1–F12 by default, laid out as the mice's format 5. F12 (to Ctrl+B and back) and the report rate (byte 0, the interval in ms) were saved, and the rate held after a sleep. 0x8060's setter is refused while the profile runs.
+- 0x8071 has one cluster, the keys: Off, Static, Breathing, Cycling, Wave, Ripple (not tried live there). Where the profile keeps its lighting wasn't tried.
+- Brightness: 0, 25, 50 and 100 were taken; 55, 60, 75 and 80 read back as 50.
+- 0x4523 and 0x1B10 (128 controls) with the G915 X TKL's five factory blocks; its Game mode writes weren't tried.
+- 0x1004 fn 1 answered 0 percent with the level at critical, on its battery; G-Lite then goes by the level (`Devices.UnifiedBattery`).
+
+### The G715's profile lighting
+
+The closest to saving the PRO X TKL's lighting that a search of GitHub and the web found (2027-01-01); no project was found that saved the PRO X TKL's. [Lares](https://github.com/NahuelGenchi/lares) (GPL-2.0, facts only, read at aea92ca; issues #23 and #57), tried on a real G715 (40A2, MPK 17.03 build 0017) through its receiver:
+
+- 0x8100, one profile in sector 1, 255 bytes, the CRC last, factory copy at 0x0101, no 0x8101. Byte 0 the interval in ms, F1–F12 from 0x20, dim and off times at 0x1C and 0x1E (60 and 300 s), 0xFF from 0x50 to 0xCF, four records of 11 bytes from 0xD0, 03 at 0xFC. The notes don't give the format number.
+- Factory records: `18` at 0xD0 and `19` at 0xE6 (an effect only the all-cluster list, 0x8071 fn 0 with cluster FF, names), `0A` with a colour at 0xDB and 0xF1.
+- 0xD0 is for all the lights and plays only what that all-cluster list has: Wave 0x16, Ripple 0x17, 0x18, 0x19 (also 0x13 and 0x0C, effects uploaded to it). Wave written there played at once and after a power cycle. Static 0x01 and Breathing 0x0A there left every key dark, after a power cycle too; the factory records put back restored it.
+- G HUB didn't write these records: it plays its presets live (0x8071 fn 5 `01 03 06`, then fn 1 for each cluster).
+- So G915Lighting's record per cluster (format 4) can't be assumed on the PRO X TKL. The flags at 0xFC, 0 for an effect per cluster on a G502 X PLUS ([newer-mice.md](../newer-mice.md)), weren't tried with Static there, and may be why it stayed dark.
+
 ## PRO X TKL RAPID direct capture follow-up
 
 [Gabriellaines/RigDeck's hardware document](https://github.com/gabriellaines/rigdeck/blob/b9a89b3d8a141922c54b4ba6de3eaae1bcf980e6/docs/protocols/logitech-pro-x-tkl-rapid.md), GPL-3.0, was inspected directly after discovery through logirgb. It records **USB 046D:C35B**, wired interface 2, index FF, firmware U1 70.04 build 0020, HID++ 4.2. The recorded feature list includes **8071v4, 8081v0, 8040v0, 8101v0, 1B05v1, 1B08v0**, keyboard layout/disable and control-list features.

@@ -116,7 +116,7 @@ Per-product feature capabilities beyond the named captures remain unverified. Us
 | G915 X LIGHTSPEED TKL | Unknown here | 8071/8081 host lighting, reported 1B05/8101 | [logi-ghub-linux](https://github.com/theo-antonescu/logi-ghub-linux), author-tested implementation claim |
 | PRO keyboard | USB C339 | Older per-key route | [R], [K] |
 | PRO X keyboard / hot-swap | Unknown here | Separate revision | Backlog |
-| PRO X TKL LIGHTSPEED | Unknown here | Newer keyboard feature discovery required | Backlog |
+| PRO X TKL LIGHTSPEED | USB C352, 40B0, Bluetooth B382 | 8071/8081/8040/8060/8100 (format 5) | [keyboards.md](keyboards.md), "PRO X TKL LIGHTSPEED" |
 | PRO X TKL RAPID | USB C35B | 8071v4/8081/8040/8101; 1B08 analog settings and stream | [RigDeck hardware document](https://github.com/gabriellaines/rigdeck/blob/b9a89b3d8a141922c54b4ba6de3eaae1bcf980e6/docs/protocols/logitech-pro-x-tkl-rapid.md); capture + verified experiments |
 | PRO X 60 | Unknown here | Newer compact keyboard / KEYCONTROL | Backlog |
 | G512 X 75 / G512 X 98 | Unknown here | Newer rapid-trigger/SOCD models | [Official G HUB note](https://support.logi.com/hc/en-au/articles/43643050172055-Logitech-G-HUB); vendor support evidence only |

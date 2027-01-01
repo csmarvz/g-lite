@@ -860,21 +860,38 @@ static class G915Lighting
     }
 
     // buttons: the profile's button slots, from 0x8100 fn 0 byte 5 (8 on the G815: G1-G5 and M1-M3; 15 on the G915 TKL).
-    public static byte[] ReadProfile(Hidpp hidpp, out int sector, out int buttons)
+    // format: KeyboardKinds.ProfileFormat. damagedToo: for a backup about to replace the profile whole, which mends one half written.
+    public static byte[] ReadProfile(Hidpp hidpp, out int sector, out int buttons, int format = 4, bool damagedToo = false)
     {
         byte feature = hidpp.FeatureIndex(0x8100);
         if (hidpp.Call(feature, 2)[0] != 1) throw new RefusedException("The keyboard isn't on its onboard profiles");
         var info = hidpp.Call(feature, 0);
         buttons = info[5];
         int size = info[7] << 8 | info[8];
-        if (info[1] != 4 || size < RecordsAt + RecordsLength + 2 || size > 0x1000)
+        if (info[1] != format || size < RecordsAt + RecordsLength + 2 || size > 0x1000)
             throw new RefusedException("Saving isn't supported on this keyboard (profile format " + info[1] + ")");
         var current = hidpp.Call(feature, 4);
         sector = current[0] << 8 | current[1];
         if (sector == 0 || sector >= 0x100) throw new RefusedException("The keyboard runs a factory profile");
         var profile = MouseProtocol.ReadSector(hidpp, sector, size);
-        if (!MouseProtocol.Valid(profile)) throw new RefusedException("The keyboard's profile has a bad checksum");
+        if (!damagedToo && !MouseProtocol.Valid(profile)) throw new RefusedException("The keyboard's profile has a bad checksum");
         return profile;
+    }
+
+    // The report rate in Hz, kept in the first byte as an interval in ms, as on the mice (set on a real PRO X TKL by
+    // keyboard-protocol, docs/research/keyboards.md); 0 for an interval 0x8060 doesn't have.
+    public static int ReportRate(byte[] profile)
+    {
+        int interval = profile[MouseProtocol.ReportIntervalAt];
+        return interval >= 1 && interval <= 8 ? 1000 / interval : 0;
+    }
+
+    public static byte[] WithReportRate(byte[] profile, int rate)
+    {
+        var built = (byte[])profile.Clone();
+        built[MouseProtocol.ReportIntervalAt] = (byte)(1000 / rate);
+        MouseProtocol.WriteChecksum(built);
+        return built;
     }
 
     // The idle and off times in seconds, read apart too when the profile's effect is unknown.
@@ -1076,9 +1093,28 @@ static class G915Lighting
     // The G815 acks fn 3 for the profile it runs but keeps running its old copy, until an M key is pressed. Leaving onboard mode and
     // coming back (fn 1 02, then 01) makes it read the profile again, with a barely visible flash of the M key (tested on a real
     // G815). Loading another profile and coming back also works, but flashes the other profile's M key.
-    public static void Store(Hidpp hidpp, int sector, byte[] profile, bool reloadThroughHostMode = false)
+    // A keyboard that refused the write's first call refuses this too, its profile untouched.
+    static bool PutBack(Hidpp hidpp, int sector, byte[] asRead)
     {
-        MouseProtocol.WriteSector(hidpp, sector, profile);
+        try { MouseProtocol.WriteSector(hidpp, sector, asRead); return true; }
+        catch (Exception)
+        {
+            try { return MouseProtocol.ReadSector(hidpp, sector, asRead.Length).SequenceEqual(asRead); }
+            catch (Exception) { return false; }
+        }
+    }
+
+    // asRead: the profile to put back when the write fails halfway; null to leave that to the backup.
+    public static void Store(Hidpp hidpp, int sector, byte[] profile, bool reloadThroughHostMode = false, byte[] asRead = null)
+    {
+        try { MouseProtocol.WriteSector(hidpp, sector, profile); }
+        catch (Exception ex)
+        {
+            if (asRead == null || !(ex is IOException || ex is HidppError || ex is TimeoutException)) throw;
+            if (!PutBack(hidpp, sector, asRead))
+                throw new IOException("Saving failed (" + ex.Message + ") and the profile couldn't be put back. Restore the last backup from Backups.", ex);
+            throw;
+        }
         byte feature = hidpp.FeatureIndex(0x8100);
         try { hidpp.Call(feature, 3, (byte)(sector >> 8), (byte)sector); }
         catch (HidppError) { }
@@ -1118,13 +1154,17 @@ static class KeyboardCalls
 
     public static void SetMediaKeys(Hidpp hidpp, bool on) { hidpp.Call(hidpp.FeatureIndex(0x40A2), 1, (byte)(on ? 1 : 0)); }
 
-    // 0x1004 fn 1: b0 the level, b2 charging.
+    // 0x1004 fn 1 (Devices.UnifiedBattery); b2 charging.
     public static void Battery(Hidpp hidpp, out int level, out bool charging)
     {
         var reply = hidpp.CallUnlogged(hidpp.FeatureIndex(0x1004), 1);
-        level = reply[0];
+        bool fromLevel;
+        level = Devices.UnifiedBattery(reply, out fromLevel);
         charging = reply[2] != 0;
     }
+
+    // 0x8060 fn 0: the report rates the keyboard takes, in Hz.
+    public static int[] ReportRates(Hidpp hidpp) { return MouseProtocol.RateList(hidpp.Call(hidpp.FeatureIndex(0x8060), 0)[0]); }
 
     // 0x8100 fn 4: the onboard profile running, 0 for none; then host says whether fn 2 b0 isn't 1, the PC running the lighting.
     public static int RunningSector(Hidpp hidpp, out bool host)

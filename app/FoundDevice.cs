@@ -218,12 +218,15 @@ class FoundDevice
     // is part of the Linux driver's test for such a device; 0 when it didn't say.
     public bool HasFewBatteryLevels { get { return BatteryGoodOrLowOnly || BatteryLevels > 0 && BatteryLevels < 10; } }
 
+    // 0x1004 gave only a level, so the percentage is a rough one (Devices.UnifiedBattery).
+    public bool BatteryIsRough { get { return BatteryId == 0x1004 && BatteryLevels > 0; } }
+
     public string BatteryText { get { return Battery < 0 || HasFewBatteryLevels ? "" : Battery + "%"; } }
 
     // For screen readers, which can't see the icon.
     public string BatterySpoken
     {
-        get { return Battery < 0 ? "" : "battery " + (!BatteryGoodOrLowOnly ? Battery + "%" : Battery >= 30 ? "good" : "low"); }
+        get { return Battery < 0 ? "" : "battery " + (!BatteryGoodOrLowOnly ? (BatteryIsRough ? "about " : "") + Battery + "%" : Battery >= 30 ? "good" : "low"); }
     }
 
     // The audio-only headsets are listed through their wireless dongle, so they don't count as on a cable.

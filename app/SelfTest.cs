@@ -728,6 +728,44 @@ static class SelfTest
                 .Select(GameModeKeys.LightingId)), "G HUB's per-key points (#71) show on the keys they were set on");
     }
 
+    // The PRO X TKL's format 5 profile (#74): F1 to F12 and the report rate written, every other byte kept; a write cut halfway put
+    // back; a profile with a bad checksum never written again but by a backup.
+    static void CheckProXTklSaves()
+    {
+        var keyboard = FakeG915.ProXTkl();
+        var kind = KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL LIGHTSPEED", Kind = "keyboard", Features = new[] { 0x8100 } });
+        Check(kind.Profile && !kind.SavesLighting && kind.SavesReportRate && kind.ButtonSlots == 12 && KeyboardKinds.G915Tkl.ButtonSlots == 15
+            && KeyboardKinds.G815.SavesLighting && !KeyboardKinds.G512X.SavesLighting
+            && !KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL RAPID", Kind = "keyboard", Features = new[] { 0x8101 } }).Profile,
+            "the PRO X TKL saves its F keys and report rate, not its lighting");
+        int sector, buttons;
+        Check(Refused(() => G915Lighting.ReadProfile(keyboard, out sector)), "a format 5 keyboard profile is refused where format 4 is expected");
+        var profile = G915Lighting.ReadProfile(keyboard, out sector, out buttons, kind.ProfileFormat);
+        var keysWere = G915Lighting.ReadButtons(profile, 12);
+        var keys = Bindings.Copy(keysWere);
+        keys[11] = Hex("80020105");
+        var built = G915Lighting.WithReportRate(G915Lighting.WithButtons(profile, keys, keysWere), 500);
+        Check(sector == 1 && buttons == 12 && G915Lighting.ReportRate(profile) == 1000 && G915Lighting.ReportRate(built) == 500
+            && built[0] == 2 && MouseProtocol.Valid(built) && built.Skip(0x4C).Take(4).SequenceEqual(Hex("80020105"))
+            && Enumerable.Range(1, 252).Where(at => at < 0x4C || at > 0x4F).All(at => built[at] == profile[at]),
+            "F12 and the rate are written in the PRO X TKL's profile, and nothing else");
+        keyboard.StopWriteAt = 0x40;
+        bool failed = false;
+        try { G915Lighting.Store(keyboard, sector, built, false, profile); }
+        catch (TimeoutException) { failed = true; }
+        Check(failed && keyboard.StopWriteAt < 0 && keyboard.Sectors[1].SequenceEqual(profile), "a write cut halfway puts the profile back as read");
+        keyboard.RefuseWrites = true;
+        bool refusedOnly = false;
+        try { G915Lighting.Store(keyboard, sector, built, false, profile); }
+        catch (HidppError) { refusedOnly = true; }
+        keyboard.RefuseWrites = false;
+        Check(refusedOnly && keyboard.Sectors[1].SequenceEqual(profile), "a write refused at its first call is reported as that, the profile untouched");
+        keyboard.Sectors[1][0x30] ^= 0xFF;
+        Check(Refused(() => G915Lighting.ReadProfile(keyboard, out sector, out buttons, 5))
+            && G915Lighting.ReadProfile(keyboard, out sector, out buttons, 5, true).Length == 255,
+            "a damaged profile is refused, but for a backup about to replace it");
+    }
+
     // The G915 X's save (docs/G915X.md): the RAPID's, into the running one of its report's three profiles, with the G515's length, the
     // idle times written, and every other file as read.
     static void CheckG915XSaves()
@@ -2084,6 +2122,17 @@ static class SelfTest
             && !notCharging.Charging && notCharging.ExternalPower && notCharging.Battery == 68
             && !unplugged.Charging && !unplugged.ExternalPower && unplugged.Battery == 66 && unplugged.Millivolts == 3900,
             "battery voltage flags: charging, full, not charging, unplugged");
+        Func<string, FoundDevice> unified = reply =>
+        {
+            var device = new FoundDevice { BatteryId = 0x1004 };
+            Devices.Decode(device, Hex(reply));
+            return device;
+        };
+        Check(new[] { "000100", "000200", "000400", "000800" }.Select(reply => unified(reply).Battery).SequenceEqual(new[] { 5, 20, 50, 90 })
+            && unified("000100").BatteryText == "" && unified("000100").Level == 5 && unified("000100").BatterySpoken == "battery about 5%" && !unified("370400").BatteryIsRough
+            && unified("000101").Battery == 0 && unified("000101").Charging && unified("000000").Battery == 0
+            && unified("370400").Battery == 55 && unified("370400").BatteryText == "55%",
+            "0x1004 with 0 percent and a level, off the charger, shows the level's icon without a percentage");
         var good = new FoundDevice { Battery = 30, BatteryGoodOrLowOnly = true };
         var low = new FoundDevice { Battery = 5, BatteryGoodOrLowOnly = true };
         Check(good.Level == 100 && good.BatteryText == "" && low.Level == 5 && low.BatteryText == "",
@@ -3578,6 +3627,7 @@ static class SelfTest
         G915Lighting.Store(g815, g9Sector, g9Built, KeyboardKinds.G815.ReloadThroughHostMode);
         Check(g815.Reloads == 1 && g815.Modes.SequenceEqual(new byte[] { 1, 2, 1 }),
             "the G815's profile is loaded again by leaving onboard mode and coming back, which ends in onboard mode");
+        CheckProXTklSaves();
         Check(Settings.Get("theme") == "system" && Theme.Mode == "system", "theme starts on system");
         Theme.Mode = "light";
         Check(Theme.Light && Settings.Get("theme") == "light", "light theme is saved and applied");

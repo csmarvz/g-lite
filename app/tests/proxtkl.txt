@@ -1,0 +1,637 @@
+open
+  4540 fn0
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8060 fn0
+  8040 fn1
+  8071 fn0  FF FF
+  = status "" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=1k
+pick Report rate 500
+  = status "Report rate not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Report rate=500
+press Save to keyboard
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  02
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80 02 00 45
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 83 19
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8071 fn5  01
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=500
+pick Effect Static
+  8040 fn1
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Set by G-Lite, not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=500
+pick View Bindings
+  = status "Set by G-Lite, not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Key bindings=- [Revert] [Save to keyboard (off)]
+click F12
+  = status "Set by G-Lite, not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Key bindings=F12 F12=F12 [Revert] [Save to keyboard (off)]
+pick F12 Disabled
+  = status "F keys not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Key bindings=F12 F12=Disabled [Revert] [Save to keyboard]
+press Save to keyboard
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  02
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 24 81
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8071 fn5  01
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Bindings Key bindings=F12 F12=Disabled [Revert] [Save to keyboard (off)]
+pick View Settings
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=500
+pick Report rate 250
+  = status "Report rate not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Report rate=250
+the next write stops halfway
+  = status "Report rate not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Report rate=250
+press Save to keyboard
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  04
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  02
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 24 81
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  = status "no answer" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard] Pause on low battery=on (off) Report rate=250
+press Revert
+  8071 fn5  01
+  8040 fn1
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8060 fn0
+  8040 fn1
+  8071 fn0  FF FF
+  = status "" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=500
+Report rate 125 saved while the screen loads
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8060 fn0
+  8040 fn1
+  8071 fn0  FF FF
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  08
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 B9 F7
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8071 fn5  01
+  = status "Saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=125
+Effect Static, and the factory F keys restored before it's sent
+  8040 fn1
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  menu: Restore the factory F keys | Restore a backup (off) | <when>, 500 Hz | <when>, 500 Hz | <when>, 1000 Hz, first backup | Open the backups folder
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn5  01 01
+  8100 fn5  01 01 00 10
+  8100 fn5  01 01 00 20
+  8100 fn5  01 01 00 30
+  8100 fn5  01 01 00 40
+  8100 fn5  01 01 00 50
+  8100 fn5  01 01 00 60
+  8100 fn5  01 01 00 70
+  8100 fn5  01 01 00 80
+  8100 fn5  01 01 00 90
+  8100 fn5  01 01 00 A0
+  8100 fn5  01 01 00 B0
+  8100 fn5  01 01 00 C0
+  8100 fn5  01 01 00 D0
+  8100 fn5  01 01 00 E0
+  8100 fn5  01 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  08
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80 02 00 45
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 1E 6F
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8071 fn5  01
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8060 fn0
+  8040 fn1
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  8040 fn1
+  8071 fn0  FF FF
+  = status "Restored the factory F keys" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=125
+the profile damaged
+  = status "Restored the factory F keys" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=125
+press Revert
+  8071 fn5  01
+  8040 fn1
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8040 fn1
+  8071 fn0  FF FF
+  = status "" [Report] [Backups] G-Lite preset=– [New…] […] Effect=- Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert (off)] [Save to keyboard (off)] Pause on low battery=on (off)
+pick Effect Static
+  8040 fn1
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  = status "Set by G-Lite, not saved to the keyboard" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off)
+menu Backups > Restore the factory F keys
+  menu: Restore the factory F keys | Restore a backup (off) | <when>, 125 Hz | <when>, 500 Hz | <when>, 500 Hz | <when>, 1000 Hz, first backup | Open the backups folder
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  = status "The keyboard's profile has a bad checksum" [Report] [Backups] G-Lite preset=– [New…] […] Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off)
+menu Backups > the newest backup
+  menu: Restore the factory F keys | Restore a backup (off) | <when>, 125 Hz | <when>, 500 Hz | <when>, 500 Hz | <when>, 1000 Hz, first backup | Open the backups folder
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn6  00 01 00 00 00 FF
+  8100 fn7  08
+  8100 fn7  00 00 FF FF FF FF FF FF FF FF FF FF 3C 00 2C 01
+  8100 fn7  80 02 00 3A 80 02 00 3B 80 02 00 3C 80 02 00 3D
+  8100 fn7  80 02 00 3E 80 02 00 3F 80 02 00 40 80 02 00 41
+  8100 fn7  80 02 00 42 80 02 00 43 80 02 00 44 80
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+  8100 fn7  50 00 52 00 4F 00 46 00 49 00 4C 00 45 00 5F
+  8100 fn7  4E 00 41 00 4D 00 45 00 5F 00 44 00 45 00 46
+  8100 fn7  41 00 55 00 4C 00 54
+  8100 fn7  03 00 00 00 00 00 27 10 32 00 00 03
+  8100 fn7  00 27 10 32 00 00 03 00 00 00 00 00 27 10 19
+  8100 fn7  00 03 00 00 00 00 00 27 10 19 00 00 00 B9 F7
+  8100 fn8
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8100 fn3  00 01
+  8071 fn5  01
+  8071 fn0
+  8071 fn0  00 01
+  8071 fn0  00 02
+  8071 fn0  00 03
+  8071 fn0  00 04
+  8071 fn0  00 05
+  8071 fn0  00 06
+  8071 fn0  01
+  8100 fn2
+  8100 fn4
+  8100 fn5
+  8100 fn2
+  8100 fn0
+  8100 fn4
+  8100 fn5  00 01
+  8100 fn5  00 01 00 10
+  8100 fn5  00 01 00 20
+  8100 fn5  00 01 00 30
+  8100 fn5  00 01 00 40
+  8100 fn5  00 01 00 50
+  8100 fn5  00 01 00 60
+  8100 fn5  00 01 00 70
+  8100 fn5  00 01 00 80
+  8100 fn5  00 01 00 90
+  8100 fn5  00 01 00 A0
+  8100 fn5  00 01 00 B0
+  8100 fn5  00 01 00 C0
+  8100 fn5  00 01 00 D0
+  8100 fn5  00 01 00 E0
+  8100 fn5  00 01 00 EF
+  8060 fn0
+  8040 fn1
+  8071 fn5  01 03 04
+  8071 fn8  01 01
+  8071 fn1  00 01 FF FF FF 02 00 00 00 00 00 00 01
+  8040 fn1
+  8071 fn0  FF FF
+  = status "Restored the backup from <when>" [Report] [Backups] G-Lite preset=– [New…] […] View=Settings Effect=Static <Color FFFFFF> Solid color=off (off) Direction=- (off) Brightness=80 Speed=0 (off) Intensity=100 (off) Pause when screen off or locked=on (off) [Revert] [Save to keyboard (off)] Pause on low battery=on (off) Report rate=125
+rate and F12: 08 80000000

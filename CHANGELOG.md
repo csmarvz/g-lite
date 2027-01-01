@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- PRO X TKL LIGHTSPEED: bindings for F1 to F12 and the report rate, saved to the keyboard after a backup. Its lighting stays live, kept by G-Lite. Untested with G-Lite; where the profile keeps them comes from OpenMouse's keyboard-protocol, which saved F12 and the rate on a real one (#74).
+
 ### Fixed
 
+- Battery: a device that answers 0% but gives a level (a PRO X TKL did, nearly empty) shows the battery icon at that level, without a percentage, instead of 0% (#73). A tray battery icon set to a number shows a rough one.
 - Keyboards: the Screen and live effects no longer stop for good when opening the keyboard fails, by @trevoedwards (#70). The G515's check that its lighting is still held works again after that too, once G-Lite next takes the lighting (a change to it, or unlocking the screen).
 
 ## [0.1.34-beta] - 2026-12-31

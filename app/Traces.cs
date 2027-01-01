@@ -239,7 +239,9 @@ class Script : IDisposable
         if (menu == null) throw new InvalidOperationException(button + " didn't open a menu");
         var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
         Add("  menu: " + NormalizeForTrace(string.Join(" | ", items.Select(i => i.Text + (i.Enabled ? "" : " (off)")))));
-        var picked = items.FirstOrDefault(i => item == null ? i.Enabled : i.Text == item);
+        // The backups come after their heading, and the factory restore before it.
+        var picked = item != null ? items.FirstOrDefault(i => i.Text == item)
+            : items.SkipWhile(i => i.Text != "Restore a backup").FirstOrDefault(i => i.Enabled);
         if (picked == null) throw new InvalidOperationException(button + " has no " + (item ?? "backup"));
         if (!picked.Enabled) throw new InvalidOperationException(item + " is off");
         picked.PerformClick();
@@ -2498,6 +2500,52 @@ static class Traces
             return text + "a G915 counting 15 slots:\n" + script.Text;
     }
 
+    // A PRO X TKL (#74): its lighting live and kept by G-Lite, F12 and the report rate saved in its format 5 profile, the lighting sent
+    // again after the save, a save cut halfway put back with the changes kept on screen, Revert, and a damaged profile the factory
+    // restore refuses and the last backup mends, leaving the lighting.
+    static string ProXTkl()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|proxtkl", Name = "PRO X TKL LIGHTSPEED", Kind = "keyboard", Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B0,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8060, 0x8071, 0x8081, 0x8100 }
+        };
+        var keyboard = FakeG915.ProXTkl();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Pick("Report rate", "500");
+            script.Press("Save to keyboard");
+            script.Pick("Effect", "Static");
+            script.Pick("View", "Bindings");
+            script.Click("F12");
+            script.Pick("F12", "Disabled");
+            script.Press("Save to keyboard");
+            script.Pick("View", "Settings");
+            script.Pick("Report rate", "250");
+            script.Do("the next write stops halfway", () => keyboard.StopWriteAt = 0x40);
+            script.Press("Save to keyboard");
+            script.Press("Revert");
+            script.Do("Report rate 125 saved while the screen loads", () =>
+            {
+                script.Pick("Report rate", "125");
+                ((KeyboardPage)script.Page).Load();
+                script.Press("Save to keyboard");
+            });
+            script.Do("Effect Static, and the factory F keys restored before it's sent", () =>
+            {
+                script.Pick("Effect", "Static");
+                script.Menu("Backups", "Restore the factory F keys");
+            });
+            script.Do("the profile damaged", () => keyboard.Sectors[1][0x30] ^= 0xFF);
+            script.Press("Revert");
+            script.Pick("Effect", "Static");
+            script.Menu("Backups", "Restore the factory F keys");
+            script.RestoreNewest("Backups");
+            return script.Text + "rate and F12: " + keyboard.Sectors[1][0].ToString("X2") + " "
+                + BitConverter.ToString(keyboard.Sectors[1], 0x4C, 4).Replace("-", "") + "\n";
+        }
+    }
+
     // The G515's Game mode keys go out as a bitmap of its control list (0x1B10, read once), through 0x4523: A and Enter are bits 0x38
     // and 0x3E, byte 7. Kept in presets, cleared by Clear, back with Revert, and sent again by a new page.
     static string G515Game()
@@ -4383,6 +4431,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g915macro", G915Macro);
         yield return new KeyValuePair<string, Func<string>>("g915game", G915Game);
         yield return new KeyValuePair<string, Func<string>>("g915keys", G915Keys);
+        yield return new KeyValuePair<string, Func<string>>("proxtkl", ProXTkl);
         yield return new KeyValuePair<string, Func<string>>("g915xgame", G915XGame);
         yield return new KeyValuePair<string, Func<string>>("g915xsave", G915XSave);
         yield return new KeyValuePair<string, Func<string>>("g512x", G512X);

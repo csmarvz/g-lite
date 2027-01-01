@@ -10,7 +10,7 @@ The first three sections matter most: those bugs wrote wrong data to a device or
 - [ ] **What G-Lite can't read is kept, never replaced by a default.** An unknown effect shown as Static white, or colours never picked, must not be saved, sent at the next start or put in a preset. Use a value for "not known" (-1, null), not a plausible one. (`d23e04d`, `8cfadcc`, `3aa89ba`)
 - [ ] **What the device does by itself isn't the user's choice.** The stage its DPI buttons went to isn't a new default stage, the level the room's light set isn't the slider's. (`ef72e11`, `a3d6679`, `274e554`)
 - [ ] **Check that the device still runs the profile shown**, right before writing: its own button may have switched it, or G HUB taken it. Refuse, and keep the changes. (`09a2795`, `ac72f58`, `e8ea1b5`)
-- [ ] **A write can stop halfway.** Order: backup, new data to a free place, then what points to it, read back. On a failure put the old bytes back, and make sure restoring the backup mends a half-written device, also when the profile no longer reads. (`f6af813`, `91d5a2f`, `9621420`, `ceebe3e`)
+- [ ] **A write can stop halfway.** Order: backup, new data to a free place, then what points to it, read back. On a failure put the old bytes back, and make sure restoring the backup mends a half-written device, also when the profile no longer reads. Before saying they couldn't be put back, read them: a write refused at its first call changed nothing. (`f6af813`, `91d5a2f`, `9621420`, `ceebe3e`)
 - [ ] **"Free" memory is proven free**: it reads empty or holds something known that nothing points to, in any profile or in the bindings about to be saved. Files that can grow have their real size checked. (`a7cc9b8`, `c9dad67`, `05400f4`)
 - [ ] **Older backups still restore.** What a save removes from the device, or no longer names, may be missing from the backups of earlier versions: restore one of those after the new save.
 - [ ] **A failure after a write that took** (a timeout on the last call) isn't reported as a failed save. (`8cfadcc`, `3b240e3`)
@@ -22,8 +22,9 @@ A page's work runs later, on its queue, and its result comes later still. In bet
 
 - [ ] **Take a snapshot before queueing** (`startedAt = sequence`, a clone of the settings) and compare it in the work and in the callback. The work must not read fields the UI thread changes.
 - [ ] **Every kind of edit counts.** Bindings, keys and drags don't all go through `sequence`: see `buttonEdits` in `MousePage`, `edits` and `keyEdits` in `KeyboardPage`. A new kind of edit needs to be in the comparison. (`41a832d`)
-- [ ] **After a save, `dirty` is "changed since it began"**, not `false`. Save is off while a save runs or another profile is read. (`41a832d`, `50530d8`)
+- [ ] **After a save, `dirty` is "changed since it began"**, not `false`. A value saved along with others needs the same as they get when it ends: the stored copy and the edited one, which a read landing meanwhile may have put back. Save is off while a save runs or another profile is read. (`41a832d`, `50530d8`)
 - [ ] **A read of another profile replaces everything.** Never half its values and half the ones shown; a change made meanwhile is for the old profile, so it isn't sent to the new one. (`d23e04d`, `3aa89ba`)
+- [ ] **When one kind of device keeps something outside the profile** (its live lighting), what a save, a restore or a load cancels may be the only copy: send it first.
 - [ ] **A read landing during a drag** doesn't move the slider, and doesn't lose the drag's last value. (`3db0d16`, `86e2841`, `dbdf447`)
 - [ ] **Try each pair**: edit, save, profile switch (on the screen and by the device's button), preset, Revert, restore, Screen effect; the second one started while the first runs. A restore goes through `RunRestore`, which turns the screen off meanwhile. (`d8e91c2`, `1dc20db`)
 

@@ -760,6 +760,9 @@ class FakeG915 : Hidpp
     public bool RefuseWrites;
     // 0x8100's button slots: 15 on a real G915 TKL (F1-F12, M1-M3), 8 on the G815 (G1-G5, M1-M3).
     public int ButtonSlots = 15;
+    public byte[] ProfilesInfo = FakeHidpp.Hex("01040103030F1000FF3604");
+    // Bytes written before the keyboard stops answering, once, its sector left half written; -1 for never.
+    public int StopWriteAt = -1;
     public readonly List<byte> Modes = new List<byte> { 1 };
     List<byte> pending = new List<byte>();
     int writeTo, writeLength;
@@ -799,6 +802,33 @@ class FakeG915 : Hidpp
         // Each profile's factory copy, as Unbind reads for M2 and M3.
         Sectors[0x102] = (byte[])Sectors[0x101].Clone();
         Sectors[0x103] = (byte[])Sectors[0x101].Clone();
+    }
+
+    // A PRO X TKL LIGHTSPEED as keyboard-protocol describes it (#74), not from a report: one format 5 profile of 255 bytes with 12
+    // button slots, F1 to F12, one cluster. The profile's other bytes are the G915 TKL's.
+    public static FakeG915 ProXTkl()
+    {
+        var keyboard = new FakeG915
+        {
+            Index = new Dictionary<int, byte>
+            {
+                { 0x8071, 10 }, { 0x8081, 11 }, { 0x8040, 20 }, { 0x8100, 21 }, { 0x4540, 16 }, { 0x8060, 22 }
+            },
+            Ids = new[] { new byte[] { 0x00, 0x01, 0x0A, 0x15, 0x16, 0x17 } },
+            ButtonSlots = 12, ProfilesInfo = FakeHidpp.Hex("01050101010C1000FF0204")
+        };
+        foreach (int other in new[] { 2, 3, 0x102, 0x103 }) keyboard.Sectors.Remove(other);
+        foreach (int sector in new[] { 1, 0x101 })
+        {
+            var profile = keyboard.Sectors[sector];
+            for (int at = 0x50; at < 0xA0; at++) profile[at] = 0xFF;
+            MouseProtocol.WriteChecksum(profile);
+        }
+        var directory = Enumerable.Repeat((byte)0xFF, 255).ToArray();
+        FakeHidpp.Hex("000101FF").CopyTo(directory, 0);
+        MouseProtocol.WriteChecksum(directory);
+        keyboard.Sectors[0] = directory;
+        return keyboard;
     }
 
     static byte[] Recolored(byte[] profile, string record)
@@ -1011,7 +1041,7 @@ class FakeG915 : Hidpp
         }
         else if (Index.ContainsKey(0x8100) && featureIndex == Index[0x8100])
         {
-            if (fn == 0) { FakeHidpp.Hex("01040103030F1000FF3604").CopyTo(reply, 0); reply[5] = (byte)ButtonSlots; }
+            if (fn == 0) { ProfilesInfo.CopyTo(reply, 0); reply[5] = (byte)ButtonSlots; }
             if (fn == 1) Modes.Add(parameters[0]);
             if (fn == 2) reply[0] = Modes.Last();
             if (fn == 3) { Reloads++; Running = parameters[0] << 8 | parameters[1]; }
@@ -1026,12 +1056,24 @@ class FakeG915 : Hidpp
                 writeTo = parameters[0] << 8 | parameters[1]; writeLength = parameters[4] << 8 | parameters[5]; pending.Clear();
             }
             if (fn == 7) pending.AddRange(parameters.Take(16));
+            if (fn == 7 && pending.Count == StopWriteAt)
+            {
+                StopWriteAt = -1;
+                Sectors[writeTo] = pending.Concat(Enumerable.Repeat((byte)0xFF, writeLength)).Take(writeLength).ToArray();
+                throw new TimeoutException("no answer");
+            }
             if (fn == 8) Sectors[writeTo] = pending.Take(writeLength).ToArray();
         }
         else if (featureIndex == Index[0x8040])
         {
             if (fn == 1) { reply[0] = (byte)(Brightness >> 8); reply[1] = (byte)Brightness; }
             if (fn == 2) Brightness = parameters[0] << 8 | parameters[1];
+        }
+        else if (Index.ContainsKey(0x8060) && featureIndex == Index[0x8060])
+        {
+            // 1000, 500, 250 and 125 Hz; the setter is refused while a profile runs.
+            if (fn == 2) throw new HidppError(2, "invalid argument");
+            reply[0] = fn == 0 ? (byte)0x8B : Sectors[Running][0];
         }
         else if (featureIndex == Index[0x8071])
         {
@@ -3253,6 +3295,10 @@ static class DemoDevices
             new FoundDevice { Key = "demo|g515rapid", Name = "G515 RAPID TKL", Kind = "keyboard",
                 Link = "USB", Index = 0xFF, Firmware = "U1 78.00, build 0004",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1B05, 0x1B08, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
+            // Nearly empty, with a level and no percentage, as the one in #73.
+            new FoundDevice { Key = "demo|proxtkl", Name = "PRO X TKL LIGHTSPEED", Kind = "keyboard",
+                Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B0, Battery = 5, BatteryLevels = 4,
+                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8060, 0x8071, 0x8081, 0x8100 } },
             new FoundDevice { Key = "demo|prox60", Name = "PRO X 60", Kind = "keyboard",
                 Link = "LIGHTSPEED", Index = 5, WirelessId = 0x40C1, Battery = 77, Firmware = "MPK 21.01, build 0012",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },
