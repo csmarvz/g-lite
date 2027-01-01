@@ -31,7 +31,7 @@ Done on 2026-12-28, untried on real devices, except as said for the equalizer. T
 
 ## Keyboards
 
-- **G713, G715, PRO X TKL**: the biggest addition (the PRO X TKL saves its F keys and report rate since 2027-01-01, untried, #74). G HUB marks them onboard without the file system flag, like the G915 TKL, so saving, profiles and G keys could probably reuse its 0x8100 code. One report each first.
+- **G713, G715, PRO X TKL**: the biggest addition (the PRO X TKL and G715 save their lighting, F keys and report rate since 2027-01-01, untried, #74). G HUB marks the G713 the same way, so it could probably reuse their 0x8100 code. A report first.
 - **G413, G512 SE, G513, G PRO**: F1-F12 swap (0x40A2). Done (2026-12-28), on the K380, K780 and MX Keys too, untried.
 - **G515 RAPID**: per-key actuation, in the file format already known. No key priority: G HUB doesn't support it there.
 - **G915 X, G512 X, PRO X 60**: "profiles always active", like the RAPIDs, which G-Lite never puts in host mode. This may explain the host mode TODO. To try on a real one.

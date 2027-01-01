@@ -2500,9 +2500,9 @@ static class Traces
             return text + "a G915 counting 15 slots:\n" + script.Text;
     }
 
-    // A PRO X TKL (#74): its lighting live and kept by G-Lite, F12 and the report rate saved in its format 5 profile, the lighting sent
-    // again after the save, a save cut halfway put back with the changes kept on screen, Revert, and a damaged profile the factory
-    // restore refuses and the last backup mends, leaving the lighting.
+    // A PRO X TKL (#74): the report rate, then its lighting and F12 saved in its format 5 profile, a save cut halfway put back with the
+    // changes kept on screen, Revert, and a damaged profile the factory restore refuses and the last backup mends. Then a lighting
+    // remembered from before G-Lite saved to it: a save keeps the keyboard's idle times, not that one's defaults.
     static string ProXTkl()
     {
         var found = new FoundDevice
@@ -2511,6 +2511,7 @@ static class Traces
             Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8060, 0x8071, 0x8081, 0x8100 }
         };
         var keyboard = FakeG915.ProXTkl();
+        string text;
         using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
         {
             script.Pick("Report rate", "500");
@@ -2531,18 +2532,53 @@ static class Traces
                 ((KeyboardPage)script.Page).Load();
                 script.Press("Save to keyboard");
             });
-            script.Do("Effect Static, and the factory F keys restored before it's sent", () =>
+            script.Do("Turn off after 10 min, and the factory lighting and F keys restored before it's sent", () =>
             {
-                script.Pick("Effect", "Static");
-                script.Menu("Backups", "Restore the factory F keys");
+                script.Pick("Turn off after", "10 min");
+                script.Menu("Backups", "Restore the factory lighting and F keys");
             });
+            script.Pick("Effect", "Wave");
             script.Do("the profile damaged", () => keyboard.Sectors[1][0x30] ^= 0xFF);
             script.Press("Revert");
             script.Pick("Effect", "Static");
-            script.Menu("Backups", "Restore the factory F keys");
+            script.Menu("Backups", "Restore the factory lighting and F keys");
             script.RestoreNewest("Backups");
-            return script.Text + "rate and F12: " + keyboard.Sectors[1][0].ToString("X2") + " "
+            text = script.Text + "rate and F12: " + keyboard.Sectors[1][0].ToString("X2") + " "
                 + BitConverter.ToString(keyboard.Sectors[1], 0x4C, 4).Replace("-", "") + "\n";
+        }
+        Settings.Set("lighting." + found.SettingsKey, new Lighting { Color = 0xFF0000 }.ToText(50));
+        keyboard = FakeG915.ProXTkl();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Press("Save to keyboard");
+            return text + script.Text + "idle times: " + BitConverter.ToString(keyboard.Sectors[1], 0x1C, 4).Replace("-", "") + "\n";
+        }
+    }
+
+    // A G715: its saved lighting read, another saved with the report rate, then an F key with G-Shift alone, and the factory lighting
+    // and F keys restored, whose effect G-Lite can't show.
+    static string G715()
+    {
+        var found = new FoundDevice
+        {
+            Key = "trace|g715", Name = "G715 Wireless Gaming Keyboard", Kind = "keyboard", Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40A2,
+            Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4522, 0x4540, 0x8040, 0x8060, 0x8071, 0x8081, 0x8100 }
+        };
+        var keyboard = FakeG915.G715();
+        using (var script = Begin(() => DeviceTable.For(found).Make(found, keyboard)))
+        {
+            script.Pick("Effect", "Wave");
+            script.Pick("Report rate", "500");
+            script.Press("Save to keyboard");
+            script.Pick("View", "Bindings");
+            script.Click("F12");
+            script.Pick("F12", "G-Shift");
+            script.Press("Save to keyboard");
+            script.Pick("View", "Settings");
+            script.Pick("Report rate", "250");
+            script.Press("Revert");
+            script.Menu("Backups", "Restore the factory lighting and F keys");
+            return script.Text + "lighting: " + BitConverter.ToString(keyboard.Sectors[1], 0xD0, 45).Replace("-", "") + "\n";
         }
     }
 
@@ -4432,6 +4468,7 @@ static class Traces
         yield return new KeyValuePair<string, Func<string>>("g915game", G915Game);
         yield return new KeyValuePair<string, Func<string>>("g915keys", G915Keys);
         yield return new KeyValuePair<string, Func<string>>("proxtkl", ProXTkl);
+        yield return new KeyValuePair<string, Func<string>>("g715", G715);
         yield return new KeyValuePair<string, Func<string>>("g915xgame", G915XGame);
         yield return new KeyValuePair<string, Func<string>>("g915xsave", G915XSave);
         yield return new KeyValuePair<string, Func<string>>("g512x", G512X);

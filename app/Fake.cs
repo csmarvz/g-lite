@@ -804,8 +804,8 @@ class FakeG915 : Hidpp
         Sectors[0x103] = (byte[])Sectors[0x101].Clone();
     }
 
-    // A PRO X TKL LIGHTSPEED as keyboard-protocol describes it (#74), not from a report: one format 5 profile of 255 bytes with 12
-    // button slots, F1 to F12, one cluster. The profile's other bytes are the G915 TKL's.
+    // A PRO X TKL LIGHTSPEED as other projects describe it (#74, docs/research/keyboards.md), not from a report: one format 5 profile
+    // of 255 bytes with 12 button slots, F1 to F12, one cluster, Static.
     public static FakeG915 ProXTkl()
     {
         var keyboard = new FakeG915
@@ -815,19 +815,37 @@ class FakeG915 : Hidpp
                 { 0x8071, 10 }, { 0x8081, 11 }, { 0x8040, 20 }, { 0x8100, 21 }, { 0x4540, 16 }, { 0x8060, 22 }
             },
             Ids = new[] { new byte[] { 0x00, 0x01, 0x0A, 0x15, 0x16, 0x17 } },
-            ButtonSlots = 12, ProfilesInfo = FakeHidpp.Hex("01050101010C1000FF0204")
+            ButtonSlots = 12, Brightness = 50, ProfilesInfo = FakeHidpp.Hex("01050101010C0600FF0A04")
         };
-        foreach (int other in new[] { 2, 3, 0x102, 0x103 }) keyboard.Sectors.Remove(other);
+        keyboard.Sectors.Clear();
+        foreach (int sector in new[] { 0, 1, 0x101 }) keyboard.Sectors[sector] = Enumerable.Repeat((byte)0xFF, 255).ToArray();
+        FakeHidpp.Hex("000101FF").CopyTo(keyboard.Sectors[0], 0);
         foreach (int sector in new[] { 1, 0x101 })
         {
             var profile = keyboard.Sectors[sector];
-            for (int at = 0x50; at < 0xA0; at++) profile[at] = 0xFF;
-            MouseProtocol.WriteChecksum(profile);
+            FakeHidpp.Hex("010100900120034006800C0000FFFFFFFF00FFFFFFFFFFFFFFFFFFFF2C012C01").CopyTo(profile, 0);
+            for (int slot = 0; slot < 12; slot++) new byte[] { 0x80, 0x02, 0x00, (byte)(0x3A + slot) }.CopyTo(profile, 0x20 + 4 * slot);
+            FakeHidpp.Hex("0100DCFF000000000000000100DCFF0000000000000001006E800000000A00000001006E800000000A000000" + "00").CopyTo(profile, 0xD0);
         }
-        var directory = Enumerable.Repeat((byte)0xFF, 255).ToArray();
-        FakeHidpp.Hex("000101FF").CopyTo(directory, 0);
-        MouseProtocol.WriteChecksum(directory);
-        keyboard.Sectors[0] = directory;
+        foreach (var data in keyboard.Sectors.Values) MouseProtocol.WriteChecksum(data);
+        return keyboard;
+    }
+
+    // A G715: its info, clusters and factory profile from a wired one's log (piper#1123), its saved profile the one in
+    // G715Customizer's tests (MIT, catpuriel), with the lighting pink and the dim time never.
+    public static FakeG915 G715()
+    {
+        var keyboard = ProXTkl();
+        keyboard.Ids = new[] { new byte[] { 0x00, 0x01, 0x0A, 0x15, 0x16, 0x17 }, new byte[] { 0x00, 0x01, 0x0A, 0x15, 0x16 } };
+        keyboard.ProfilesInfo = FakeHidpp.Hex("01050101010C0600FF0A04");
+        const string keys = "8002003A8002003B8002003C8002003D8002003E8002003F800200408002004180020042800200438002004480020045";
+        string head = "010100900120034006800C0000FFFFFFFF00FFFFFFFFFFFFFFFFFFFF", bindings = keys;
+        string unset = new string('F', 32);
+        keyboard.Sectors[1] = FakeHidpp.Hex(head + "FFFF2C01" + bindings + unset + bindings + unset
+            + "500052004F00460049004C0045005F004E0041004D0045005F00440045004600410055004C0054000000000000000000"
+            + "01F552FF0200000000000001F552FF02000000000000017A297F02000000000000017A297F0200000000000000EF4D");
+        keyboard.Sectors[0x101] = FakeHidpp.Hex(head + "3C002C01" + bindings + new string('F', 256)
+            + "18000000000000000000000A00FF001100000000000019000000000000000000000A0000FF11000000000000" + "03A9F7");
         return keyboard;
     }
 
@@ -3299,6 +3317,9 @@ static class DemoDevices
             new FoundDevice { Key = "demo|proxtkl", Name = "PRO X TKL LIGHTSPEED", Kind = "keyboard",
                 Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40B0, Battery = 5, BatteryLevels = 4,
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8060, 0x8071, 0x8081, 0x8100 } },
+            new FoundDevice { Key = "demo|g715", Name = "G715 Wireless Gaming Keyboard", Kind = "keyboard",
+                Link = "LIGHTSPEED", Index = 1, WirelessId = 0x40A2, Battery = 64,
+                Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4522, 0x4540, 0x8010, 0x8040, 0x8060, 0x8071, 0x8081, 0x8100 } },
             new FoundDevice { Key = "demo|prox60", Name = "PRO X 60", Kind = "keyboard",
                 Link = "LIGHTSPEED", Index = 5, WirelessId = 0x40C1, Battery = 77, Firmware = "MPK 21.01, build 0012",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x1004, 0x4540, 0x8040, 0x8071, 0x8081, 0x8101 } },

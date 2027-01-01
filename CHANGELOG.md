@@ -4,10 +4,16 @@
 
 ### Added
 
-- PRO X TKL LIGHTSPEED: bindings for F1 to F12 and the report rate, saved to the keyboard after a backup. Its lighting stays live, kept by G-Lite. Untested with G-Lite; where the profile keeps them comes from OpenMouse's keyboard-protocol, which saved F12 and the rate on a real one (#74).
+- PRO X TKL LIGHTSPEED: saving to the keyboard, experimental: its lighting and idle times, bindings for F1 to F12, and the report rate, after a backup. Untested with G-Lite; its profile's layout comes from OpenMouse's keyboard-protocol, which saved F12 and the rate on a real one, and CarlosMatheus's macos-utilities, which saved a static colour (#74).
+- G715: the same, with G-Shift, experimental. Untested with G-Lite; its profile's layout comes from catpuriel's G715Customizer, Lares and a log in piper#1123.
+
+### Changed
+
+- PRO X TKL LIGHTSPEED and G715: the Brightness slider stops at the levels the keyboard keeps (0, 12, 25, 50 and 100%).
 
 ### Fixed
 
+- G915, G915 TKL and G815: a saved Dim to no longer reads back about 1% lower each time, which could make a preset show as not saved.
 - Battery: a device that answers 0% but gives a level (a PRO X TKL did, nearly empty) shows the battery icon at that level, without a percentage, instead of 0% (#73). A tray battery icon set to a number shows a rough one.
 - Keyboards: the Screen and live effects no longer stop for good when opening the keyboard fails, by @trevoedwards (#70). The G515's check that its lighting is still held works again after that too, once G-Lite next takes the lighting (a change to it, or unlocking the screen).
 

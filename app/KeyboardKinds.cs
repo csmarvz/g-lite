@@ -23,21 +23,21 @@ class KeyboardKinds
     public bool AnalogSwitches;
     // The G815 runs a profile written again only after leaving onboard mode and coming back (G915Lighting.Store).
     public bool ReloadThroughHostMode;
-    // The brightness levels 0x8040 keeps; any other value drops to the one below (the G815, tried on a real keyboard). Null for any.
+    // The brightness levels 0x8040 keeps; any other value drops to the one below (the G815, tried on a real keyboard; the PRO X TKL
+    // and G715, by other projects). Null for any.
     public int[] BrightnessLevels;
     // The names of the keys whose bindings the profile holds first (G1-G5); null when G-Lite doesn't edit them.
     public string[] GKeys;
     // The G keys come from a layout seen in one report (the G915 TKL's F1-F12), inferred (the G915's G1-G5, as the G815's) or from
-    // another project's notes (the PRO X TKL's F1-F12), so they're shown only when 0x8100 counts exactly ButtonSlots, and the view
+    // other projects' notes (the PRO X TKL's and G715's F1-F12), so they're shown only when 0x8100 counts exactly ButtonSlots, and the view
     // says it's experimental.
     public bool GKeysExperimental;
-    // The 0x8100 profile's format: 4, or 5 on the PRO X TKL (#74), which has no M keys. Only its F keys and report rate are saved:
-    // where a format 5 keyboard profile keeps its lights isn't known, so they stay live, as on a keyboard without Save.
+    // The 0x8100 profile's format: 4, or 5 on the PRO X TKL (#74) and the G715, which have no M keys. Format 5's layout comes from
+    // other projects (docs/research/keyboards.md), so its save is experimental.
     public int ProfileFormat = 4;
     public int ButtonSlots { get { return GKeys.Length + (ProfileFormat == 4 ? 3 : 0); } }
-    public bool SavesLighting { get { return Saves || SavesRunningProfile || Profile && ProfileFormat == 4; } }
-    // Where a format 5 keyboard profile has its G-Shift layer isn't known, so it isn't offered there.
-    public bool GShift { get { return ProfileFormat == 4; } }
+    // Off on the PRO X TKL, where nobody has shown a G-Shift layer saved.
+    public bool GShift = true;
     // The report rate, in the profile's first byte: the keyboard refuses it live (0x8060) while it runs its profile.
     public bool SavesReportRate { get { return Profile && ProfileFormat == 5; } }
     // The G keys take macros made in G-Lite (docs/macros-plan.md, step 5): the G815, whose macros G HUB placed as a mouse's, tried on a
@@ -103,6 +103,7 @@ class KeyboardKinds
         bool g915x = known && found.Has(0x8101);
         // The PRO X TKL LIGHTSPEED, one 0x8100 profile; the RAPID has 0x8101 instead.
         bool proTkl = upper.Contains("PRO X TKL") && found.Has(0x8100) && !found.Has(0x8101);
+        bool g715 = upper.Contains("G715") && found.Has(0x8100) && !found.Has(0x8101), format5 = proTkl || g715;
         return new KeyboardKinds
         {
             Keys = keys, Prefix = "profile." + found.SettingsKey + ".", Guessed = !known && !rapid && file != "g316-x-98.json",
@@ -110,7 +111,8 @@ class KeyboardKinds
             SavesRunningProfile = rapid || g915x, NoIdleTimes = rapid, NoHostMode = rapid,
             AnalogSwitches = rapid || upper.Contains("G512 X"),
             RunningLength = rapid ? G515Profile.RapidLength : G515Profile.G515Length,
-            Profile = proTkl, ProfileFormat = proTkl ? 5 : 4, GKeys = proTkl ? G915Tkl.GKeys : null, GKeysExperimental = proTkl,
+            Profile = format5, ProfileFormat = format5 ? 5 : 4, GShift = !proTkl, GKeys = format5 ? G915Tkl.GKeys : null, GKeysExperimental = format5,
+            BrightnessLevels = format5 ? G815.BrightnessLevels : null,
             GameMode = known ? GameModeSupport.Experimental : GameModeSupport.None
         };
     }

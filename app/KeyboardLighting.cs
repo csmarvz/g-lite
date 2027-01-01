@@ -894,20 +894,41 @@ static class G915Lighting
         return built;
     }
 
-    // The idle and off times in seconds, read apart too when the profile's effect is unknown.
-    public static void ReadIdleTimes(byte[] profile, Lighting lighting)
+    // The idle and off times in seconds, read apart too when the profile's effect is unknown. On format 5, 0 for FFFF (never), which
+    // a saved G715 profile has and Build keeps.
+    public static void ReadIdleTimes(byte[] profile, Lighting lighting, int format = 4)
     {
         lighting.Idle = profile[PowerSaveAt] | profile[PowerSaveAt + 1] << 8;
         lighting.Sleep = profile[OffAt] | profile[OffAt + 1] << 8;
+        if (format != 5) return;
+        if (lighting.Idle == 0xFFFF) lighting.Idle = 0;
+        if (lighting.Sleep == 0xFFFF) lighting.Sleep = 0;
     }
 
-    // Returns null when the keys hold an effect this app doesn't know. The intensity is read only when the screen shows it (else
+    // Format 5 (the G715's, docs/research/keyboards.md): 0 when each record plays its effect, 3 in the factory profile, whose first
+    // record then plays over all the lights: Static there left a real one dark.
+    const int FlagsAt = MouseProtocol.LightFlagsAt;
+
+    // Format 5 has the edge lights' record (cluster 1) before the keys' (cluster 0). That's G715Customizer's word alone, but both get
+    // the same effect from G-Lite, except Ripple, which the edge hasn't.
+    // The PRO X TKL has one cluster, and the same in both.
+    static int RecordOf(int cluster, int format) { return format == 5 ? 1 - cluster : cluster; }
+
+    // Returns null when the keys hold an effect this app doesn't know, or on format 5 when the other record holds another lighting
+    // (but Static beside Ripple, as Build writes), which a save would replace. The intensity is read only when the screen shows it (else
     // G-Lite sends 100); G HUB saves 0, which shows as 100.
-    public static Lighting Decode(byte[] profile, int keys, bool intensity = false)
+    public static Lighting Decode(byte[] profile, int keys, bool intensity = false, int format = 4)
     {
+        if (format == 5 && profile[FlagsAt] != 0) return null;
+        keys = RecordOf(keys, format);
         var record = profile.Skip(RecordsAt + RecordLength * keys).Take(RecordLength).ToArray();
+        if (format == 5)
+        {
+            var other = profile.Skip(RecordsAt + RecordLength * (1 - keys)).Take(RecordLength).ToArray();
+            if (!other.SequenceEqual(record) && !(record[0] == 0x17 && other[0] == 0x01)) return null;
+        }
         var lighting = new Lighting { Color = record[1] << 16 | record[2] << 8 | record[3] };
-        ReadIdleTimes(profile, lighting);
+        ReadIdleTimes(profile, lighting, format);
         switch (record[0])
         {
             case 0x00: lighting.Effect = 0x00; break;
@@ -916,13 +937,22 @@ static class G915Lighting
             case 0x03: lighting.Effect = 0x15; lighting.Period = record[6] << 8 | record[7]; break;
             case 0x04: lighting.Effect = 0x16; lighting.Period = record[10] << 8 | record[7]; lighting.Direction = record[8]; break;
             case 0x0B: lighting.Effect = 0x17; lighting.Period = record[5] << 8 | record[6]; break;
+            // The newer ids, as the G515 keeps them.
+            case 0x15:
+            case 0x16:
+            case 0x17:
+                var effect = G515Profile.EffectById(record[0]);
+                lighting.Effect = record[0];
+                lighting.Period = Math.Min(effect.MaxPeriod, Math.Max(effect.MinPeriod, record[7] << 8 | record[8]));
+                if (effect.Direction) lighting.Direction = record[10];
+                break;
             default: return null;
         }
         if (lighting.Effect != 0x01 && lighting.Effect != 0x0A && lighting.Effect != 0x17) lighting.Color = 0xFFFFFF;
         bool hasIntensity = record[0] == 0x03 || record[0] == 0x04 || record[0] == 0x0A;
         if (intensity && hasIntensity && Level(record) > 0) lighting.Intensity = Math.Min(100, Level(record));
         var dim = profile.Skip(RecordsAt + RecordLength * (2 + keys)).Take(RecordLength).ToArray();
-        lighting.Dim = dim[0] == record[0] && Level(record) > 0 ? Math.Min(100, Level(dim) * 100 / Level(record)) : 50;
+        lighting.Dim = dim[0] == record[0] && Level(record) > 0 ? Math.Min(100, (Level(dim) * 100 + Level(record) / 2) / Level(record)) : 50;
         return lighting;
     }
 
@@ -995,32 +1025,32 @@ static class G915Lighting
         return built;
     }
 
-    public static byte[] Build(byte[] profile, List<byte[]> clusters, Lighting lighting, Lighting others, bool idleTimes)
+    public static byte[] Build(byte[] profile, List<byte[]> clusters, Lighting lighting, Lighting others, bool idleTimes, int format = 4)
     {
-        if (clusters.Count != 2)
+        if (clusters.Count != 2 && !(format == 5 && clusters.Count == 1))
             throw new RefusedException("Saving isn't supported on this keyboard (" + clusters.Count + " lighting clusters)");
-        if (idleTimes && (lighting.Idle <= 0 || lighting.Sleep <= 0))
+        if (idleTimes && format != 5 && (lighting.Idle <= 0 || lighting.Sleep <= 0))
             throw new RefusedException("This keyboard can't keep its lighting on forever: 0 dims and turns it off at once");
         var built = (byte[])profile.Clone();
         int keys = Keys(clusters);
-        for (int cluster = 0; cluster < 2; cluster++)
+        for (int pair = 0; pair < 2; pair++)
         {
+            int cluster = Math.Min(pair, clusters.Count - 1);
             var light = cluster == keys || others == null ? lighting : others;
             int effectIndex = Pick(light.Effect, clusters[cluster], cluster != keys);
             if (effectIndex < 0) throw new RefusedException("This keyboard doesn't have that effect");
             byte id = clusters[cluster][effectIndex];
             var parameters = Encode(id, light);
-            int recordAt = RecordsAt + RecordLength * cluster, dimAt = RecordsAt + RecordLength * (2 + cluster);
+            int recordAt = RecordsAt + RecordLength * RecordOf(pair, format), dimAt = recordAt + 2 * RecordLength;
             built[recordAt] = id;
             parameters.CopyTo(built, recordAt + 1);
             built[dimAt] = id;
             Dimmed(id, parameters, idleTimes ? lighting.Dim : 100).CopyTo(built, dimAt + 1);
         }
-        if (idleTimes)
-        {
-            built[PowerSaveAt] = (byte)lighting.Idle; built[PowerSaveAt + 1] = (byte)(lighting.Idle >> 8);
-            built[OffAt] = (byte)lighting.Sleep; built[OffAt + 1] = (byte)(lighting.Sleep >> 8);
-        }
+        // A time of 0 only gets here on format 5, for one read as never: its bytes stay.
+        if (idleTimes && lighting.Idle > 0) { built[PowerSaveAt] = (byte)lighting.Idle; built[PowerSaveAt + 1] = (byte)(lighting.Idle >> 8); }
+        if (idleTimes && lighting.Sleep > 0) { built[OffAt] = (byte)lighting.Sleep; built[OffAt + 1] = (byte)(lighting.Sleep >> 8); }
+        if (format == 5) built[FlagsAt] = 0;
         MouseProtocol.WriteChecksum(built);
         return built;
     }
@@ -1076,7 +1106,7 @@ static class G915Lighting
 
     // The lighting and idle times of the factory copy of the profile at `sector` (0101 for 0001 on the G915 TKL), into a copy of
     // `profile`. Only those: a whole factory profile would drop what else the user changed, like the G keys.
-    public static byte[] FactoryLighting(Hidpp hidpp, int sector, byte[] profile)
+    public static byte[] FactoryLighting(Hidpp hidpp, int sector, byte[] profile, int format = 4)
     {
         var rom = MouseProtocol.ReadSector(hidpp, 0x100 + sector, profile.Length);
         if (rom.Skip(RecordsAt).Take(RecordsLength).All(value => value == 0xFF) || rom[PowerSaveAt] == 0xFF)
@@ -1084,15 +1114,11 @@ static class G915Lighting
         var built = (byte[])profile.Clone();
         Array.Copy(rom, PowerSaveAt, built, PowerSaveAt, IdleTimesLength);
         Array.Copy(rom, RecordsAt, built, RecordsAt, RecordsLength);
+        if (format == 5) built[FlagsAt] = rom[FlagsAt];
         MouseProtocol.WriteChecksum(built);
         return built;
     }
 
-    // Writes the profile (MouseProtocol.WriteSector refuses 0000 and the factory sectors, and reads it back), loads it again and gives
-    // the lighting back, so the keyboard runs it, its power save included.
-    // The G815 acks fn 3 for the profile it runs but keeps running its old copy, until an M key is pressed. Leaving onboard mode and
-    // coming back (fn 1 02, then 01) makes it read the profile again, with a barely visible flash of the M key (tested on a real
-    // G815). Loading another profile and coming back also works, but flashes the other profile's M key.
     // A keyboard that refused the write's first call refuses this too, its profile untouched.
     static bool PutBack(Hidpp hidpp, int sector, byte[] asRead)
     {
@@ -1104,6 +1130,11 @@ static class G915Lighting
         }
     }
 
+    // Writes the profile (MouseProtocol.WriteSector refuses 0000 and the factory sectors, and reads it back), loads it again and gives
+    // the lighting back, so the keyboard runs it, its power save included.
+    // The G815 acks fn 3 for the profile it runs but keeps running its old copy, until an M key is pressed. Leaving onboard mode and
+    // coming back (fn 1 02, then 01) makes it read the profile again, with a barely visible flash of the M key (tested on a real
+    // G815). Loading another profile and coming back also works, but flashes the other profile's M key.
     // asRead: the profile to put back when the write fails halfway; null to leave that to the backup.
     public static void Store(Hidpp hidpp, int sector, byte[] profile, bool reloadThroughHostMode = false, byte[] asRead = null)
     {

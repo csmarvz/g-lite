@@ -27,6 +27,7 @@ class DeviceTable
             Fake = found => found.Name.ToUpper().Contains("G915 X") ? FakeG915.G915X()
                 : found.Name.ToUpper().Contains("RAPID") ? FakeG915.RapidTklReport()
                 : found.Name.ToUpper().Contains("PRO X TKL") ? FakeG915.ProXTkl()
+                : found.Name.ToUpper().Contains("G715") ? FakeG915.G715()
                 : found.Name.ToUpper().Contains("G316 X") ? FakeG915.G316X() : FakeG915.G512X() },
         new DeviceTable { Matches = found => found.IsLedKeyboard, Screen = typeof(ZonesPage),
             Make = (found, fake) => new ZonesPage(found, fake),

@@ -728,16 +728,50 @@ static class SelfTest
                 .Select(GameModeKeys.LightingId)), "G HUB's per-key points (#71) show on the keys they were set on");
     }
 
+    // The G715's format 5 profile, with its lighting: Static over the factory profile gives the records and flags of a real saved one.
+    static void CheckG715Saves()
+    {
+        var keyboard = FakeG915.G715();
+        var kind = KeyboardKinds.For(new FoundDevice { Name = "G715 Wireless Gaming Keyboard", Kind = "keyboard", Features = new[] { 0x8100 } });
+        Check(kind.Profile && kind.SavesReportRate && kind.GShift && kind.ButtonSlots == 12, "the G715 saves its lighting, F keys and report rate");
+        int sector, buttons;
+        var saved = G915Lighting.ReadProfile(keyboard, out sector, out buttons, 5);
+        var factory = MouseProtocol.ReadSector(keyboard, 0x101, 255);
+        Check(MouseProtocol.Valid(factory) && G915Lighting.Decode(factory, 0, false, 5) == null, "the G715's factory lighting isn't shown as its second record's");
+        var lighting = G915Lighting.Decode(saved, 0, false, 5);
+        Check(lighting.Effect == 0x01 && lighting.Color == 0xF552FF && lighting.Idle == 0 && lighting.Sleep == 300, "the G715's saved Static is read, its dim time never");
+        var clusters = G915Lighting.Clusters(keyboard);
+        var built = G915Lighting.Build(factory, clusters, lighting, null, true, 5);
+        Check(built.Skip(0xD0).Take(45).SequenceEqual(saved.Skip(0xD0).Take(45)) && MouseProtocol.Valid(built)
+            && Enumerable.Range(0, 0xD0).All(at => built[at] == factory[at]), "Static saved on a G715 gives a real saved profile's records and flags");
+        Check(G915Lighting.Build(saved, clusters, lighting, null, true, 5).SequenceEqual(saved), "a dim time of never stays");
+        foreach (byte id in new byte[] { 0x00, 0x0A, 0x15, 0x16, 0x17 })
+        {
+            var wanted = new Lighting { Effect = id, Color = 0x3080FF, Period = id == 0x17 ? 20 : 4000, Direction = id == 0x16 ? 6 : 1, Dim = 25, Idle = 120, Sleep = 600 };
+            var effect = G515Profile.EffectById(id);
+            var back = G915Lighting.Decode(G915Lighting.Build(saved, clusters, wanted, null, true, 5), 0, false, 5);
+            Check(back != null && back.Effect == id && back.Idle == 120 && back.Sleep == 600 && (!effect.Color || back.Color == 0x3080FF)
+                && (!effect.Speed || back.Period == Math.Min(effect.MaxPeriod, Math.Max(effect.MinPeriod, wanted.Period)))
+                && (!effect.Direction || back.Direction == 6), effect.Name + " saved on a G715 reads back");
+        }
+        var ripple = G915Lighting.Build(saved, clusters, new Lighting { Effect = 0x17, Color = 0x3080FF, Period = 20 }, null, true, 5);
+        Check(ripple[0xDB] == 0x17 && ripple[0xD0] == 0x01, "Ripple goes on the G715's keys, Static on its edge");
+        var mixed = (byte[])saved.Clone();
+        mixed[0xD1] ^= 0xFF;
+        Check(G915Lighting.Decode(mixed, 0, false, 5) == null, "an edge colour of its own isn't shown as the keys'");
+        Check(G915Lighting.FactoryLighting(keyboard, 1, saved, 5).Skip(0xD0).Take(45).SequenceEqual(factory.Skip(0xD0).Take(45)),
+            "the G715's factory lighting comes back with its flags");
+    }
+
     // The PRO X TKL's format 5 profile (#74): F1 to F12 and the report rate written, every other byte kept; a write cut halfway put
     // back; a profile with a bad checksum never written again but by a backup.
     static void CheckProXTklSaves()
     {
         var keyboard = FakeG915.ProXTkl();
         var kind = KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL LIGHTSPEED", Kind = "keyboard", Features = new[] { 0x8100 } });
-        Check(kind.Profile && !kind.SavesLighting && kind.SavesReportRate && kind.ButtonSlots == 12 && KeyboardKinds.G915Tkl.ButtonSlots == 15
-            && KeyboardKinds.G815.SavesLighting && !KeyboardKinds.G512X.SavesLighting
+        Check(kind.Profile && !kind.GShift && kind.SavesReportRate && kind.ButtonSlots == 12 && kind.BrightnessLevels.Contains(12) && KeyboardKinds.G915Tkl.ButtonSlots == 15
             && !KeyboardKinds.For(new FoundDevice { Name = "PRO X TKL RAPID", Kind = "keyboard", Features = new[] { 0x8101 } }).Profile,
-            "the PRO X TKL saves its F keys and report rate, not its lighting");
+            "the PRO X TKL saves its lighting, F keys and report rate, without G-Shift");
         int sector, buttons;
         Check(Refused(() => G915Lighting.ReadProfile(keyboard, out sector)), "a format 5 keyboard profile is refused where format 4 is expected");
         var profile = G915Lighting.ReadProfile(keyboard, out sector, out buttons, kind.ProfileFormat);
@@ -749,6 +783,12 @@ static class SelfTest
             && built[0] == 2 && MouseProtocol.Valid(built) && built.Skip(0x4C).Take(4).SequenceEqual(Hex("80020105"))
             && Enumerable.Range(1, 252).Where(at => at < 0x4C || at > 0x4F).All(at => built[at] == profile[at]),
             "F12 and the rate are written in the PRO X TKL's profile, and nothing else");
+        var red = G915Lighting.Build(profile, G915Lighting.Clusters(keyboard), new Lighting { Color = 0xFF0000, Dim = 50, Idle = 60, Sleep = 300 }, null, true, 5);
+        string on = "01FF0000020000000000" + "00", dim = "017F0000020000000000" + "00";
+        Check(red.Skip(0xD0).Take(45).SequenceEqual(Hex(on + on + dim + dim + "00")) && red.Skip(0x1C).Take(4).SequenceEqual(Hex("3C002C01"))
+            && Enumerable.Range(0, 0xD0).Where(at => at < 0x1C || at > 0x1F).All(at => red[at] == profile[at])
+            && G915Lighting.Decode(profile, 0, false, 5).Color == 0x00DCFF,
+            "the PRO X TKL's lighting, one cluster, is written in both records and their dimmed ones, and read");
         keyboard.StopWriteAt = 0x40;
         bool failed = false;
         try { G915Lighting.Store(keyboard, sector, built, false, profile); }
@@ -3628,6 +3668,7 @@ static class SelfTest
         Check(g815.Reloads == 1 && g815.Modes.SequenceEqual(new byte[] { 1, 2, 1 }),
             "the G815's profile is loaded again by leaving onboard mode and coming back, which ends in onboard mode");
         CheckProXTklSaves();
+        CheckG715Saves();
         Check(Settings.Get("theme") == "system" && Theme.Mode == "system", "theme starts on system");
         Theme.Mode = "light";
         Check(Theme.Light && Settings.Get("theme") == "light", "light theme is saved and applied");

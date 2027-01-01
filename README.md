@@ -50,7 +50,7 @@ What each one can do in detail, with G-Shift and onboard macros: [docs/devices.m
 | G915 | LIGHTSPEED | Untested | Lighting, brightness, the Screen and live effects, idle dimming, and saving to the keyboard. G1–G5 bindings, G-Shift, onboard macros and Game mode keys, experimental. |
 | PRO X TKL RAPID | USB | Untested | The same as the G515 RAPID TKL, with an actuation point up to 4.0 mm. |
 | G316 X 98, G316 X 75 | USB | Untested | Lighting on the keys and the light bar, together or apart, brightness, the Screen and live effects. |
-| G915 X, G713, G715, PRO X TKL, PRO X 60 and newer | LIGHTSPEED or USB | Untested | Lighting, brightness and the Screen effect. The G915 X saves into the profile it runs, and the PRO X TKL saves F1–F12 and the report rate (both untried). |
+| G915 X, G713, G715, PRO X TKL, PRO X 60 and newer | LIGHTSPEED or USB | Untested | Lighting, brightness and the Screen effect. The G915 X saves into the profile it runs, and the PRO X TKL and G715 save their lighting, F1–F12 and the report rate, experimental (all untried). |
 | G PRO, G810, G910, G410 and older | USB | Untested | Off, Static, Breathe and Cycle on all zones or each one, a live picture, an Audio effect, and live effects and Game mode keys where the keyboard has them, experimental. |
 | G510, G510s | USB | Untested | Backlight colour, brightness and effects, on a picture of the keyboard. M1–M3 each with its own lighting and bindings, sent by G-Lite while it runs. |
 | G19, G19s | USB | Untested | The same as the G510, with 12 G keys. The LCD is left out. |

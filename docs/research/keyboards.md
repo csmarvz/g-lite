@@ -109,15 +109,38 @@ From OpenMouse's [keyboard-protocol](https://github.com/OpenMouse-Project/keyboa
 - 0x4523 and 0x1B10 (128 controls) with the G915 X TKL's five factory blocks; its Game mode writes weren't tried.
 - 0x1004 fn 1 answered 0 percent with the level at critical, on its battery; G-Lite then goes by the level (`Devices.UnifiedBattery`).
 
+### The PRO X TKL's profile lighting
+
+[macos-utilities](https://github.com/CarlosMatheus/macos-utilities) `keyboard_color_picker` (no licence, facts only, read 2027-01-01 at f5b07bc) saves a colour to a real PRO X TKL (40B0 through a C547), this model only:
+
+- 0x8100 fn 0 `01 05 01 01 01 0C 06 00 FF 0A 04`, the G715's.
+- It writes the same Static to all four records, `01 R G B` then zeros, only with 00 at 0xFC; dim and off times little-endian at 0x1C and 0x1E; then fn 1 `01`, fn 3 `00 01` and 0x8071 fn 5 `01 00 00`. Its notes say the read back, the activation and the times were checked on the keyboard; not that the lights were looked at, nor a power cycle.
+- Its test's factory profile (how it was read isn't said, its CRC field is FFFF): 00 at 0xFC, records 0 and 1 `01 00 DC FF`, 2 and 3 `01 00 6E 80 00 00 00 0A` (half: the dimmed ones), both times 300 s, 0x50 to 0xCF all FF, so no G-Shift layer.
+- A keyboard never saved to can have a blank directory and run 0x0101; it then writes sector 1 and the directory. G-Lite refuses to save there (`ReadProfile`: "runs a factory profile").
+- 0x8040 keeps 0, 12, 25, 50 and 100; 37 became 25.
+- One 0x8071 cluster, so a record each for keys and edge has no meaning there. No saved Breathing, Cycle, Wave or Ripple record was found.
+
 ### The G715's profile lighting
 
-The closest to saving the PRO X TKL's lighting that a search of GitHub and the web found (2027-01-01); no project was found that saved the PRO X TKL's. [Lares](https://github.com/NahuelGenchi/lares) (GPL-2.0, facts only, read at aea92ca; issues #23 and #57), tried on a real G715 (40A2, MPK 17.03 build 0017) through its receiver:
+[Lares](https://github.com/NahuelGenchi/lares) (GPL-2.0, facts only, read at aea92ca; issues #23 and #57), tried on a real G715 (40A2, MPK 17.03 build 0017) through its receiver:
 
-- 0x8100, one profile in sector 1, 255 bytes, the CRC last, factory copy at 0x0101, no 0x8101. Byte 0 the interval in ms, F1–F12 from 0x20, dim and off times at 0x1C and 0x1E (60 and 300 s), 0xFF from 0x50 to 0xCF, four records of 11 bytes from 0xD0, 03 at 0xFC. The notes don't give the format number.
+- 0x8100, one profile in sector 1, 255 bytes, the CRC last, factory copy at 0x0101, no 0x8101. Byte 0 the interval in ms, F1–F12 from 0x20, dim and off times at 0x1C and 0x1E (60 and 300 s), 0xFF from 0x50 to 0xCF, four records of 11 bytes from 0xD0, 03 at 0xFC. It's format 5 (the log below).
 - Factory records: `18` at 0xD0 and `19` at 0xE6 (an effect only the all-cluster list, 0x8071 fn 0 with cluster FF, names), `0A` with a colour at 0xDB and 0xF1.
 - 0xD0 is for all the lights and plays only what that all-cluster list has: Wave 0x16, Ripple 0x17, 0x18, 0x19 (also 0x13 and 0x0C, effects uploaded to it). Wave written there played at once and after a power cycle. Static 0x01 and Breathing 0x0A there left every key dark, after a power cycle too; the factory records put back restored it.
 - G HUB didn't write these records: it plays its presets live (0x8071 fn 5 `01 03 06`, then fn 1 for each cluster).
-- So G915Lighting's record per cluster (format 4) can't be assumed on the PRO X TKL. The flags at 0xFC, 0 for an effect per cluster on a G502 X PLUS ([newer-mice.md](../newer-mice.md)), weren't tried with Static there, and may be why it stayed dark.
+- Lares kept the factory's 03 at 0xFC, which is probably why Static stayed dark: see the sector below.
+
+[G715Customizer](https://github.com/catpuriel/G715Customizer) (MIT, read at edecd21; its author has a G715) saves colours, effects, idle times and F1–F12 to sector 1, and its tests hold a real sector whose lighting isn't the factory's (by its comments G HUB's; CRC EF4D):
+
+- 00 at 0xFC and Static in all four records, `01 F5 52 FF 02` at 0xD0 and 0xDB, `01 7A 29 7F 02` (half) at 0xE6 and 0xF1. So 00 is an effect per record and 03 the factory effect over all the lights, as on the G502 X PLUS. The project keeps the byte as read, so a save over the factory profile would leave 03.
+- Its comments, "verified on hardware", have the edge lights in records 0 and 2 and the keys in 1 and 3, the other way round from 0x8071's clusters (0 the keys, 1 the edge). Not confirmed elsewhere; the sector has the same colour in both.
+- The G-Shift layer is at 0x60, filled with F1–F12; the name at 0xA0. The dim time reads FFFF (never), the off time 300 s.
+
+A wired G715's log ([piper#1123](https://github.com/libratbag/piper/issues/1123), C347): 0x8100 fn 0 `01 05 01 01 01 0C 06 00 FF 0A 04` (format 5, one profile, one factory profile, 12 buttons, 6 sectors, 255 bytes, a G-Shift layer by byte 9), directory `00 01 01 FF`, sector 1 as Lares' (CRC A9F7). 0x8071 cluster 0 (location 1): Off, Static, Breathing, Cycle, Wave, Ripple; cluster 1 (location 5): five, no Ripple. 0x8060 `8B`: 125 to 1000 Hz.
+
+Its brightness has the same five levels (0, 12, 25, 50, 100; 60 read back as 50, [lares#58](https://github.com/NahuelGenchi/lares/pull/58)).
+
+G713 (C348, AB16): an owner's feature list ([OpenLogi#886](https://github.com/AprilNEA/OpenLogi/issues/886#issuecomment-5428204596), 2026-08-26, U158.01 build 0014) has the G715's 0x8071 v3, 0x8081 v2, 0x8010, 0x4522, 0x8040, 0x8060 and 0x8100, and no 0x8101. Its 0x8100 info and profile weren't found; G HUB's descriptor ([app-device-detail.md](app-device-detail.md)) gives it the G715's zones, effects and F-key row.
 
 ## PRO X TKL RAPID direct capture follow-up
 

@@ -25,6 +25,9 @@ A page's work runs later, on its queue, and its result comes later still. In bet
 - [ ] **After a save, `dirty` is "changed since it began"**, not `false`. A value saved along with others needs the same as they get when it ends: the stored copy and the edited one, which a read landing meanwhile may have put back. Save is off while a save runs or another profile is read. (`41a832d`, `50530d8`)
 - [ ] **A read of another profile replaces everything.** Never half its values and half the ones shown; a change made meanwhile is for the old profile, so it isn't sent to the new one. (`d23e04d`, `3aa89ba`)
 - [ ] **When one kind of device keeps something outside the profile** (its live lighting), what a save, a restore or a load cancels may be the only copy: send it first.
+- [ ] **Don't read a control's `Enabled` back** to set another: it's false while a restore has the whole screen off.
+- [ ] **A device that gains saving has old remembered lighting**: what the old version never read (idle times) is a default in it, not a choice. Read it from the device before the first save.
+- [ ] **A test that sets a value by hand before comparing** hides what the decoder gives: compare what was read.
 - [ ] **A read landing during a drag** doesn't move the slider, and doesn't lose the drag's last value. (`3db0d16`, `86e2841`, `dbdf447`)
 - [ ] **Try each pair**: edit, save, profile switch (on the screen and by the device's button), preset, Revert, restore, Screen effect; the second one started while the first runs. A restore goes through `RunRestore`, which turns the screen off meanwhile. (`d8e91c2`, `1dc20db`)
 

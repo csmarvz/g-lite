@@ -104,7 +104,7 @@ Per-product feature capabilities beyond the named captures remain unverified. Us
 | G610 Orion Brown / Red | USB C333 / C338 | Per-key intensity, not arbitrary RGB | [K] |
 | G613 | WPID 4065 / BLE B34F | Battery/G-keys/host-switch, no listed RGB | [S], [K] |
 | G713 | Unknown here | Separate wired Aurora product | Backlog |
-| G715 | Unknown here | Separate wireless Aurora product | Backlog; receiver response alone does not establish keyboard protocol version |
+| G715 | USB C347, 40A2, Bluetooth B368 | 8071/8081/8040/8060/8100 (format 5), 4522 | [keyboards.md](keyboards.md), "The G715's profile lighting" |
 | G710 / G710+ | USB C24D in manifest | White light in two zones, G keys, M lights: [g710.md](g710.md) | [L], [K]; one id for both |
 | G810 | USB C331 / C337 | Older per-key RGB route | [K] |
 | G813 | C232 in OpenRGB, identity contested | Regional G815-family implementation lead | [K]; USB registry calls C232 Gaming Virtual Keyboard, so do not auto-classify |
