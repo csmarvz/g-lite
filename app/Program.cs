@@ -431,6 +431,7 @@ class MainWindow : Form
     void ShowBattery(FoundDevice device, FoundDevice reading)
     {
         if (!found.Contains(device)) return;
+        LogHeadset(device, device.Battery, reading.Battery);
         // A 0x1000 device may not give its level while it charges: the last one stays.
         if (reading.Battery >= 0 || !reading.Charging) device.Battery = reading.Battery;
         device.Charging = reading.Charging;
@@ -455,6 +456,13 @@ class MainWindow : Form
     {
         var device = found.FirstOrDefault(candidate => candidate.Path == path && candidate.Index == index);
         Log.Add(device != null ? DeviceLabel(device) : "Device " + index, up ? "found" : "lost", up ? "link up" : "link lost");
+    }
+
+    // A dongle answers the same for a headset that's off and one it hasn't linked to yet: the times tell them apart.
+    static void LogHeadset(FoundDevice device, int before, int now)
+    {
+        if (!device.IsBehindDongle || before < 0 == now < 0) return;
+        Log.Add(DeviceLabel(device), now < 0 ? "lost" : "found", now < 0 ? "headset not answering" : "headset answering, battery " + now + "%");
     }
 
     void Reconnected(string path, byte index)
@@ -565,8 +573,10 @@ class MainWindow : Form
         foreach (var device in list.Where(device => !before.Contains(device.Key)))
             Log.Add(DeviceLabel(device), "found",
                 device.Link + device.Slot + (device.WirelessId != 0 ? ", ID " + device.WirelessId.ToString("X4") : "")
-                    + (device.Asleep ? ", asleep" : ""));
+                    + (device.Asleep ? ", asleep" : "") + (device.IsBehindDongle && device.Battery < 0 ? ", headset not answering" : ""));
         foreach (var device in found.Where(device => !keys.Contains(device.Key))) Log.Add(DeviceLabel(device), "lost", device.Link);
+        foreach (var device in list)
+            foreach (var known in found.Where(known => known.Key == device.Key)) LogHeadset(device, known.Battery, device.Battery);
         // As in ShowBattery.
         foreach (var device in list.Where(device => device.Battery < 0 && device.Charging))
             device.Battery = found.Where(known => known.Key == device.Key).Select(known => known.Battery).DefaultIfEmpty(-1).First();

@@ -9,6 +9,7 @@
 
 ### Changed
 
+- The log says when a headset stops and starts answering behind its dongle.
 - Device reports list the effects a device has for all its lights at once.
 - G515: Pulsar Point shows on the keyboard as soon as it's picked, not only once saved.
 - PRO X TKL LIGHTSPEED and G715: the Brightness slider stops at the levels the keyboard keeps (0, 12, 25, 50 and 100%).
