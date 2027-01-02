@@ -297,7 +297,15 @@ class FoundDevice
 
     public static int FromVolts(int millivolts) { return OnCurve(DischargingCurve, millivolts); }
 
-    public static int FromHeadsetVolts(int millivolts) { return Math.Max(0, Math.Min(100, (millivolts - 3500) * 100 / 600)); }
+    // G HUB's curve for the G733 0AB5 (battery_0ab5.xml), in tenths of a percent, as control-logitech shortened it (docs/research/dvize.md).
+    static readonly int[] G733Curve = { 3341, 0, 3516, 25, 3634, 51, 3663, 65, 3671, 81, 3681, 133, 3699, 155, 3732, 217, 3752, 273, 3793, 432,
+        3826, 522, 3846, 562, 3920, 659, 3956, 719, 3972, 763, 3987, 786, 4048, 839, 4077, 890, 4175, 1000 };
+
+    public static int FromHeadsetVolts(int millivolts, string path)
+    {
+        if (path != null && Regex.IsMatch(path, @"PID_0AB5", RegexOptions.IgnoreCase)) return (OnCurve(G733Curve, millivolts) + 5) / 10;
+        return Math.Max(0, Math.Min(100, (millivolts - 3500) * 100 / 600));
+    }
 
     static readonly int[] ChargingCurve = { 3270, 2, 3670, 3, 3790, 5, 3910, 8, 4000, 20, 4050, 33, 4100, 46, 4150, 57, 4200, 68 };
 

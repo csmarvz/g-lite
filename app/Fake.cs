@@ -3489,7 +3489,7 @@ static class DemoDevices
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x8310, 0x8300, 0x1F20 } },
             // From its report (docs/reports/g733-0ab5.txt, #31); its equalizer takes persistence 2 only (FakeHeadset.For).
             new FoundDevice { Key = "demo|g733", Name = "G733 Gaming Headset", Kind = "headset",
-                Link = "LIGHTSPEED", Index = 0xFF, Battery = 98, BatteryFromVoltage = true, Millivolts = 4089,
+                Link = "LIGHTSPEED", Index = 0xFF, Battery = 90, BatteryFromVoltage = true, Millivolts = 4089,
                 Path = @"\\?\hid#vid_046d&pid_0ab5&mi_03&col01", Models = "USB 0AB5", Firmware = "U1 37.00, build 0131",
                 Features = new[] { 0x0001, 0x0003, 0x0005, 0x8070, 0x8010, 0x8310, 0x8300, 0x1F20 } },
             // Found as the scan finds it (docs/reports/a50x-0b0b-20261207-2117.txt, #40): its FF32 collection, MI_08.

@@ -152,6 +152,8 @@ static class Report
         public Hidpp Device;
         public readonly StringBuilder Output = new StringBuilder();
         public string Error;
+        // By feature id, from the device's own list; empty when it doesn't answer.
+        public readonly Dictionary<int, int> Versions = new Dictionary<int, int>();
         int misses;
 
         public byte[] ReadOnlyCall(int feature, int fn, params byte[] parameters)
@@ -188,7 +190,7 @@ static class Report
             ? (found.Battery < 0 ? "–" : found.Battery + "%" + (found.BatteryIsRough ? " (a level only)" : ""))
                 + (found.Millivolts > 0 ? ", " + found.Millivolts + " mV" : "")
                 + (found.Charging ? ", charging" : "")
-            : HeadsetBattery(reader));
+            : HeadsetBattery(reader, found));
 
         Sections(reader, found);
         return output.ToString();
@@ -546,6 +548,7 @@ static class Report
             if (entry == null) { output.AppendLine(i.ToString("X2") + " " + reader.Error); continue; }
             int id = entry[0] << 8 | entry[1];
             ids.Add(id);
+            reader.Versions[id] = entry[3];
             var flags = ((entry[2] & 0x80) != 0 ? " obsolete" : "")
                 + ((entry[2] & 0x40) != 0 ? " hidden" : "")
                 + ((entry[2] & 0x20) != 0 ? " internal" : "");
@@ -742,7 +745,10 @@ static class Report
                 reader.Show("control", id, 5, 0, 0, 0);
                 reader.Show("power settings", id, 7, 0, 0, 0);
                 reader.Show("power mode", id, 8, 0, 0, 0);
-                if (found.Has(0x00D0)) StoredEffects(reader, found.Kind == "mouse");
+                // Not on a keyboard with version 0 of 0x00D0, or one not known: the call restarts a G815 (control-logitech, docs/G815-G915.md).
+                int uploadVersion;
+                reader.Versions.TryGetValue(0x00D0, out uploadVersion);
+                if (found.Has(0x00D0) && (found.Kind == "mouse" || uploadVersion > 0)) StoredEffects(reader, found.Kind == "mouse");
                 break;
             case 0x8081:
                 {
@@ -837,11 +843,11 @@ static class Report
         }
     }
 
-    static string HeadsetBattery(Reader reader)
+    static string HeadsetBattery(Reader reader, FoundDevice found)
     {
         var reply = reader.ReadOnlyCall(0x1F20, 0);
         if (reply == null) return "–";
-        int level = Devices.HeadsetLevel(reply);
+        int level = Devices.HeadsetLevel(reply, found.Path);
         return level < 0 ? "–" : "~" + level + "%, " + (reply[0] << 8 | reply[1]) + " mV" + (Devices.HeadsetCharging(reply) ? ", charging" : "");
     }
 

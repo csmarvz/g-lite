@@ -2243,7 +2243,14 @@ static class SelfTest
         Check(new FoundDevice { Name = "G Pro Wireless Gaming Mouse" }.ShortName == "G Pro Wireless"
             && new FoundDevice { Name = "G515 LIGHTSPEED TKL" }.ShortName == "G515 TKL", "short device names");
         Check(FoundDevice.FromVolts(4200) == 100 && FoundDevice.FromVolts(3300) == 0 && FoundDevice.FromVolts(3800) == 46
-            && FoundDevice.FromVolts(3717) == 20 && FoundDevice.FromHeadsetVolts(3800) == 50, "battery estimate from the voltage");
+            && FoundDevice.FromVolts(3717) == 20 && FoundDevice.FromHeadsetVolts(3800, null) == 50, "battery estimate from the voltage");
+        const string g733Path = @"\\?\hid#vid_046d&pid_0ab5&mi_03&col01";
+        Check(FoundDevice.FromHeadsetVolts(3667, g733Path) == 7 && FoundDevice.FromHeadsetVolts(4089, g733Path) == 90
+            && FoundDevice.FromHeadsetVolts(3300, g733Path) == 0 && FoundDevice.FromHeadsetVolts(4200, g733Path) == 100
+            && FoundDevice.FromHeadsetVolts(3667, g733Path.Replace("0ab5", "0afe")) == 27, "the G733 0AB5 has G HUB's curve, the other headsets the line");
+        var lowG733 = new FoundDevice { BatteryId = 0x1F20, Path = g733Path };
+        Devices.Decode(lowG733, Hex("0E5301"));
+        Check(lowG733.Battery == 7, "a G733's battery reading uses its curve");
         Check(FoundDevice.FromChargingVolts(4096) == 44 && FoundDevice.FromChargingVolts(4200) == 68
             && FoundDevice.FromChargingVolts(4300) == 68 && FoundDevice.FromChargingVolts(3000) == 2,
             "battery estimate from the charging voltage");
@@ -3798,6 +3805,14 @@ static class SelfTest
             && plusReport.Contains("stored effect 9=") && !plusReport.Contains("stored effect 10=")
             && plusSpy.Calls.All(call => Report.IsRead(call.Item1, call.Item2, call.Item3) && call.Item1 != 0x00D0),
             "the report lists the effects kept on a G502 X PLUS and never calls 0x00D0");
+        Func<int, FakeEffectSlots> reported = version =>
+        {
+            var keyboardWithSlots = new FakeEffectSlots { UploadVersion = version };
+            Report.Build(keyboardWithSlots, new FoundDevice { Name = "G815", Kind = "keyboard", Features = new[] { 0x0001, 0x0003, 0x00D0, 0x8071 } }, "KeyboardPage");
+            return keyboardWithSlots;
+        };
+        Check(reported(0).SlotReads == 0 && reported(3).SlotReads > 0 && reported(-1).SlotReads == 0,
+            "a report doesn't ask a keyboard with 0x00D0 version 0, or one not known, for stored effects, which restarts a G815");
         var litPlus = FakeMouse.G502XPlus(true);
         var litPlusMouse = new HidppMouse { HasEffectSlots = true };
         var litPlusBefore = (byte[])litPlus.Sectors[1].Clone();
@@ -4201,6 +4216,37 @@ class FakeDirectDrive : Hidpp
             reply[1] = (byte)Features[parameters[0] - 1];
         }
         else { reply[0] = 2; reply[31] = 0xAB; }
+        return reply;
+    }
+}
+
+// A keyboard with two custom effect slots, for the report; -1 for a feature list that doesn't answer.
+class FakeEffectSlots : Hidpp
+{
+    static readonly int[] Ids = { 0x0000, 0x0001, 0x0003, 0x00D0, 0x8071 };
+    public int UploadVersion, SlotReads;
+
+    public FakeEffectSlots() : base(false) { }
+
+    public override void Dispose() { }
+
+    protected override byte[] Send(byte feature, int fn, byte[] parameters)
+    {
+        var reply = new byte[16];
+        int id = Ids[feature];
+        if (id == 0x0000) reply[0] = (byte)Math.Max(0, Array.IndexOf(Ids, parameters[0] << 8 | parameters[1]));
+        else if (id == 0x0001 && UploadVersion < 0) throw new HidppError(2, "HID++ error 0x02");
+        else if (id == 0x0001 && fn == 0) reply[0] = (byte)(Ids.Length - 1);
+        else if (id == 0x0001)
+        {
+            int listed = Ids[parameters[0]];
+            reply[0] = (byte)(listed >> 8);
+            reply[1] = (byte)listed;
+            reply[3] = (byte)(listed == 0x00D0 ? UploadVersion : 0);
+        }
+        else if (id == 0x0003) reply[0] = (byte)(fn == 0 ? 2 : 8);
+        else if (id == 0x8071 && fn == 0 && parameters[0] == 0xFF && parameters[2] == 1) SlotReads++;
+        else throw new HidppError(2, "HID++ error 0x02");
         return reply;
     }
 }

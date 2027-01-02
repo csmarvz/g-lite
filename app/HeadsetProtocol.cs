@@ -210,7 +210,7 @@ static class HeadsetProtocol
         try
         {
             var reply = hidpp.Call(hidpp.FeatureIndex(0x1F20), 0);
-            if (Devices.HeadsetLevel(reply) >= 0) state.Millivolts = reply[0] << 8 | reply[1];
+            if (Devices.HeadsetLevel(reply, found.Path) >= 0) state.Millivolts = reply[0] << 8 | reply[1];
             state.Charging = Devices.HeadsetCharging(reply);
         }
         catch (NotSupportedException) { }

@@ -1,6 +1,6 @@
 # Reference catalog
 
-Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio tables on 2026-12-29 (#59), of the mouse and keyboard ones on 2026-12-30 (#65), of the mouse and audio ones on 2026-12-31 (#75), and of the broad and audio ones on 2027-01-01 (#80). **Deep** means source/recording files were inspected; **lead** means discovery/readme/issue evidence only. Licenses here describe inspected project notices, not permission to import every file or its dependencies. G-Lite's rule remains: no GPL/AGPL code. [Exact commits](snapshots.md) pin the 27 local reference checkouts; links below are navigational unless commit-pinned.
+Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio tables on 2026-12-29 (#59), of the mouse and keyboard ones on 2026-12-30 (#65), of the mouse and audio ones on 2026-12-31 (#75), and of the broad and audio ones on 2027-01-01 (#80) and 2027-01-02 (#86). **Deep** means source/recording files were inspected; **lead** means discovery/readme/issue evidence only. Licenses here describe inspected project notices, not permission to import every file or its dependencies. G-Lite's rule remains: no GPL/AGPL code. [Exact commits](snapshots.md) pin the 27 local reference checkouts; links below are navigational unless commit-pinned.
 
 ## Broad protocol and device databases
 
@@ -17,6 +17,7 @@ Checked/discovered 2026-11-08; the last rows of the mouse, keyboard and audio ta
 | [Solaar HID++ document pointer](https://github.com/pwr-Solaar/Solaar/blob/e7304c4c451cc9bb4f206a914844525e67856a28/docs/hidpp-documentation.txt) | Deep | Points to the public Logitech feature-document Drive folder |
 | [logirgb research](https://github.com/mevdschee/logirgb/tree/4282d82e00ffb5bd79f96088500a930ca32bc05f/research) | Deep; project MIT, vendor PDFs separate | 8040/8070/8071 specs, G515/G502 hardware logs |
 | [DviZe.Logitech](https://github.com/kwerty/DviZe.Logitech) | Battery, lighting and device table code read; GPL-3.0, facts only | C# library: 0x1F20's flags and link event, keeping effects in step across devices as G HUB does, ids of about 200 devices, quirks of some (G915 and G915 TKL zones swapped in effect events). Doesn't say what was tried on real devices |
+| [control-logitech](https://github.com/Danix502/control-logitech) | Engine notes and battery code read; MIT | G502 X PLUS, G815 and G733 on real ones: a list of traps (calls that restart a G815, lost replies, per-key frames answered busy), G HUB's battery curve for the G733 0AB5. In Spanish |
 
 The [USB ID registry cross-check](usb-id-registry.md) adds 79 pinned identifier/name records, including legacy component/mode IDs. It is community identifier evidence, not an official Logitech capability list.
 
@@ -102,6 +103,7 @@ The [USB ID registry cross-check](usb-id-registry.md) adds 79 pinned identifier/
 | [Logitech-G321](https://github.com/0707soo/Logitech-G321) | Protocol page read; no licence, facts only | G321 0B39: the battery read checked on a real one, the dongle's collections and report ids |
 | [g435-hub](https://github.com/minchiki/g435-hub) | Battery page read; MIT | G435 0ACB on a real one: the battery's voltage through its dongle's bridge mode, with a measured discharge curve. No percentage or charging state; the sound may drop for about a second while reading |
 | [deskgear](https://github.com/Cristianperezd/deskgear) | Protocol page read; MIT | PRO X 2 LIGHTSPEED 0AF7 on a real one: feature table with fn 0 replies, how the battery percentage behaves after charging, and the mute button, which reports nothing but leaves exact silence on the microphone |
+| [hidpilot](https://github.com/leandrodaf/hidpilot) | Zone Vibe protocol page read; MIT | Zone Vibe Wireless 0AF0: Centurion on report 22, address F1, its 12 features (battery, auto sleep, five-band equalizer, sidetone, mute), read from a real one and from Logi Tune. Warns that a write sent without its parameters is applied with whatever follows |
 
 ## Vendor configuration tools and research
 

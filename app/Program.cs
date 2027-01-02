@@ -535,7 +535,7 @@ class MainWindow : Form
                 if (sender != null && pages.TryGetValue(sender.Key, out page) && page is MicPage) ((MicPage)page).Heard(report);
                 return;
             }
-            var now = new FoundDevice { Name = device.Name, BatteryId = device.BatteryId };
+            var now = new FoundDevice { Name = device.Name, Path = device.Path, BatteryId = device.BatteryId };
             Devices.Decode(now, report.Skip(4).ToArray());
             // A headset just switched on may not answer yet: the scan shows its battery, and its screen is read then (DevicePage.SetFound).
             if (now.BatteryId == 0x1F20 && device.Battery < 0 && now.Battery >= 0) { RescanSoon(); return; }

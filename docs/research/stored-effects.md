@@ -9,7 +9,7 @@ Sources: [g502x-onboard-rgb](https://github.com/itsNintu/g502x-onboard-rgb/blob/
 - Each slot is a firmware entity of type 8 in 0x0003 fn 1 (g515-konfigurator). The other types are firmware.
 - G HUB's table gives the G502 X PLUS 6 slots from entity 2: entities 2 to 7. That mouse lists 12 entities: 8 to 11 are type 8 too, but hold Logitech's own effects (g502x-onboard-rgb). So on it the type alone doesn't make an entity safe to write.
 - Type 8 entities in our reports: a G515 LIGHTSPEED one (3), a G915 X two (3 and 4), a G515 RAPID two (2 and 3), a G705 one (3).
-- 0x8071 fn 0 `FF <n> 01 <slot> <page>` reads a slot, 11 bytes a page after five: page 0 used and the frame count, 1 start, length, period and brightness, 2 and 3 the id, 4 to 6 the name. n is 1 in g502x-onboard-rgb and 0 in the keyboard projects; G HUB passes it from its caller. The colours can't be read back.
+- 0x8071 fn 0 `FF <n> 01 <slot> <page>` reads a slot, 11 bytes a page after five: page 0 used and the frame count, 1 start, length, period and brightness, 2 and 3 the id, 4 to 6 the name. n is 1 in g502x-onboard-rgb and 0 in the keyboard projects; G HUB passes it from its caller. Not for a G815 (0x00D0 version 0): asked for a slot above 0 it restarts ([G815-G915.md](../G815-G915.md)). The colours can't be read back.
 
 ## The upload
 

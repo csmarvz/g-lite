@@ -598,7 +598,7 @@ static class Devices
         if (device.BatteryFeature == 0) return null;
         var copy = new FoundDevice
         {
-            Name = device.Name, Index = device.Index, BatteryFeature = device.BatteryFeature, BatteryId = device.BatteryId
+            Name = device.Name, Path = device.Path, Index = device.Index, BatteryFeature = device.BatteryFeature, BatteryId = device.BatteryId
         };
         byte[] reply;
         try
@@ -721,7 +721,7 @@ static class Devices
         {
             device.ExternalPower = (reply[2] & 0x06) != 0;
             device.Charging = HeadsetCharging(reply);
-            device.Battery = HeadsetLevel(reply);
+            device.Battery = HeadsetLevel(reply, device.Path);
             return;
         }
         // 0x1001 on external power (bit 7), bits 0 to 2: 0 charging, 1 full, 2 not charging (the Linux driver, OpenMouse).
@@ -737,12 +737,12 @@ static class Devices
     public static bool HeadsetCharging(byte[] reply) { return (reply[2] & 0x07) == 0x03; }
 
     // -1 for a headset that's off.
-    public static int HeadsetLevel(byte[] reply)
+    public static int HeadsetLevel(byte[] reply, string path)
     {
         int millivolts = reply[0] << 8 | reply[1];
         return (reply[2] & 0x01) == 0 ? -1
             : (reply[2] & 0x04) != 0 ? 100
-            : HeadsetCharging(reply) ? FoundDevice.FromChargingVolts(millivolts) : FoundDevice.FromHeadsetVolts(millivolts);
+            : HeadsetCharging(reply) ? FoundDevice.FromChargingVolts(millivolts) : FoundDevice.FromHeadsetVolts(millivolts, path);
     }
 }
 

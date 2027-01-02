@@ -24,6 +24,8 @@
 - PRO X 2 LIGHTSPEED, G522 and G735: a screen opened while the headset was off is read once it's on.
 - Headsets: a preset picked before is sent once the headset is on, when it was off as G-Lite started.
 - Battery: a device that answers 0% but gives a level (a PRO X TKL did, nearly empty) shows the battery icon at that level, without a percentage, instead of 0% (#73). A tray battery icon set to a number shows a rough one.
+- G815: a device report no longer asks for the custom effects kept on the keyboard, a call that can restart it according to control-logitech (#84). In reports since 0.1.32.
+- G733 (USB 0AB5): the battery read too high when low, 27% where G HUB shows 7%. It now uses G HUB's curve, from control-logitech (#85).
 - Keyboards: the Screen and live effects no longer stop for good when opening the keyboard fails, by @trevoedwards (#70). The G515's check that its lighting is still held works again after that too, once G-Lite next takes the lighting (a change to it, or unlocking the screen).
 
 ## [0.1.34-beta] - 2026-12-31
