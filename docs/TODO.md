@@ -41,6 +41,7 @@ Items 3 to 5 need reports more than code: ask for them in [#11](https://github.c
 Facts and sources in [research/dvize.md](research/dvize.md) and [research/prox2.md](research/prox2.md). Tried on real devices: a PRO X Wireless switched off and on with G-Lite open, and the G515's live Pulsar Point.
 
 - Battery fixes of 2027-01-01, to try: a headset full on its cable; an MX Master or Craft charging; a G Pro Wireless's percentage near empty against G HUB's. The headsets keep the straight line from voltage to percent: Solaar's curve fits the G535 and G733 (0AB5) better, the others worse.
+- Headsets: a Microphone section with Level and Mute, asked for on the G733 by @xvms333 ([#31](https://github.com/csmarvz/g-lite/issues/31)). Its report (0AB5) lists no microphone feature, so both would be Windows' recording level and mute (`IAudioEndpointVolume`), on the microphone Test sidetone finds by name; nothing is sent to the headset. Blue VO!CE is left out: it would need an audio driver component or a virtual microphone.
 - Headsets: a preset picked on the screen while the headset is off isn't sent once it's on, and its name then shows over the headset's own values (`DevicePage.PickSet`).
 - PRO X3 SUPERSTRIKE through its receiver (C54F, 0x1895): probably not found. Needs a report from an owner first.
 - PRO X 2 and G522: the headset's on/off notice ([research/prox2.md](research/prox2.md)), which would show it at once instead of within 60 s.
