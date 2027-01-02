@@ -713,7 +713,8 @@ class ScreenRows
         boostValue.Text = setup.Boost + "%";
         rate.Value = (1000 - setup.Interval) / 100;
         rateValue.Text = setup.Interval + " ms";
-        smooth.Checked = setup.Smooth;
+        // Only when it differs: setting it ends the switch's slide, and a click on it refreshes too.
+        if (smooth.Checked != setup.Smooth) smooth.Checked = setup.Smooth;
         boost.Invalidate();
         rate.Invalidate();
     }

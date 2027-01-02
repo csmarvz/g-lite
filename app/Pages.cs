@@ -1029,7 +1029,7 @@ class ColorRow
         form.Activate();
     }
 
-    // A row that shows a colour it can't change (a read-only mouse) passes editable false: the colour stays marked.
+    // A row that shows a colour it can't change passes editable false: the colour stays marked.
     public void RefreshControls(int newColor, bool on, bool editable = true)
     {
         color = newColor;

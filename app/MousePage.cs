@@ -868,7 +868,7 @@ class MousePage : DevicePage
         }
         brightText.Enable(hasBrightness);
         bright.Enabled = hasBrightness && ready;
-        // At 0 only when it doesn't apply, its value blank then; a read-only mouse's shows its value.
+        // At 0 only when it doesn't apply, its value blank then.
         bright.ZeroWhenOff = !hasBrightness;
         bright.Value = light == null ? 100 : light.Bright;
         brightValue.Text = hasBrightness ? light.Bright + "%" : "";
@@ -999,7 +999,7 @@ class MousePage : DevicePage
     void WatchDpi(Slider slider)
     {
         slider.Step = 1;
-        // DPI always applies: off only on a read-only mouse or one that refuses it (State.RefusesLiveDpi), which shows its value.
+        // DPI always applies: off only on a mouse that refuses it (State.RefusesLiveDpi), which shows its value.
         slider.ZeroWhenOff = false;
         // Sent when the slider is let go, not while it's dragged: the pointer's speed would change under the hand moving it. Only the
         // value beside it follows the drag; the rest of the screen, which made the drag stutter when redrawn on each move, then.
