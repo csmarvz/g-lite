@@ -10,6 +10,7 @@
 ### Changed
 
 - The log says when a headset stops and starts answering behind its dongle.
+- Less CPU and memory with the window open: a device's picture is drawn again only when it changes (a still one was drawn 30 times a second), and `settings.txt` is read again only once it changed.
 - Device reports list the effects a device has for all its lights at once.
 - G515: Pulsar Point shows on the keyboard as soon as it's picked, not only once saved.
 - PRO X TKL LIGHTSPEED and G715: the Brightness slider stops at the levels the keyboard keeps (0, 12, 25, 50 and 100%).

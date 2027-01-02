@@ -116,11 +116,11 @@ class LightPage : DevicePage
     LightState current;
     volatile LightState sent;
     LightRange lumens = new LightRange { Min = 30, Max = 400, Step = 1 }, kelvins = new LightRange { Min = 2700, Max = 6500, Step = 100 };
-    bool loading, reading, ready, colorsChosen, screening, framing, snapping, trying;
+    bool loading, reading, ready, colorsChosen, screening, framing, trying;
     List<byte[]> groups;
     readonly FlatButton tryButton;
     readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-    int sequence, picked, selectedZone;
+    int sequence, picked;
     readonly ScreenSampler sampler = new ScreenSampler();
     volatile int[] framed;
     ScreenSettings setup;
@@ -130,9 +130,9 @@ class LightPage : DevicePage
 
     internal override bool Busy { get { return debounce.Enabled || sampler.Capturing; } }
 
-    readonly Label lumenValue, kelvinValue, levelValue, speedValue, boostValue, rateValue;
-    readonly Toggle frontPower, backPower, smoothToggle, lockToggle;
-    readonly Slider lumen, kelvin, level, speed, boost, rate;
+    readonly Label lumenValue, kelvinValue, levelValue, speedValue;
+    readonly Toggle frontPower, backPower, lockToggle;
+    readonly Slider lumen, kelvin, level, speed;
     readonly SegmentedPicker zonePicker;
     readonly Dropdown effects;
     readonly ColorRow colors;
@@ -140,13 +140,12 @@ class LightPage : DevicePage
     // The front light's rows, the back light's (left out without one) and Saving's note, in design units.
     readonly RowLayout rows;
     readonly RoundedBox backBox, savingBox;
-    readonly int screenRow, monitorRow, boostRow, rateRow, smoothRow, tryRow;
+    readonly int tryRow;
     readonly RowText frontText, lumenText, kelvinText, backText, effectText, zoneText, colorText, levelText, speedText, pauseText, tryText;
     readonly bool canTry;
-    const int PictureHeight = 96, PickerWidth = 336, ZonesHeight = 176, NotePadding = 14;
+    const int PictureHeight = 96, PickerWidth = 336, NotePadding = 14;
     string tried;
-    readonly Dropdown monitorDropdown;
-    readonly ScreenPreview preview;
+    readonly ScreenRows screenRows;
 
     string Remembered { get { return "lighting." + found.SettingsKey; } }
     string Saved { get { return "screen." + found.SettingsKey; } }
@@ -207,46 +206,7 @@ class LightPage : DevicePage
             if (screening) ScreenOff();
             Edit(edited => { colorsChosen = true; edited.Effect = index; }, true);
         };
-        screenRow = rows.Row(backBox, ZonesHeight);
-        Rows.Row(backBox, screenRow, "Zones", "");
-        // The monitor takes the row's width up to Reset, down to its bottom; the light's seven areas are fixed, one per zone.
-        preview = Ui.Add(backBox, new ScreenPreview { Tag = Ui.Across }, 130, screenRow + 14, Rows.Width - Rows.Inset - 66 - 12 - 130, 148);
-        preview.Picked += index => { selectedZone = index; preview.Selected = index; preview.Invalidate(); };
-        preview.Done += ScreenChanged;
-        var resetAreas = Ui.Add(backBox, new FlatButton { Text = "Reset", AccessibleName = "Reset the screen areas" },
-            Rows.Width - Rows.Inset - 66, screenRow + 132, 66, 30);
-        resetAreas.Click += (s, e) => { setup.Zones = LitraProtocol.ScreenZones(); selectedZone = 0; ScreenChanged(); };
-        monitorRow = rows.Row(backBox);
-        Rows.Row(backBox, monitorRow, "Monitor", "");
-        monitorDropdown = Rows.Dropdown(backBox, monitorRow, "Monitor");
-        monitorDropdown.Picked += index =>
-        {
-            var all = Screen.AllScreens;
-            if (index < 0 || index >= all.Length) return;
-            setup.Monitor = all[index].Primary ? "" : all[index].DeviceName;
-            ScreenChanged();
-            Snap();
-        };
-        boostRow = rows.Row(backBox);
-        Rows.Row(backBox, boostRow, "Color boost", "");
-        boost = Rows.Slider(backBox, boostRow, "Color boost", out boostValue);
-        boost.Changed += (s, e) => { setup.Boost = boost.Value; boostValue.Text = setup.Boost + "%"; ScreenChanged(); };
-        rateRow = rows.Row(backBox);
-        Rows.Row(backBox, rateRow, "Update rate", "");
-        rate = Rows.Slider(backBox, rateRow, "Update rate", out rateValue);
-        rate.Max = 9;
-        rate.Step = 1;
-        rate.Changed += (s, e) =>
-        {
-            setup.Interval = 1000 - rate.Value * 100;
-            rateValue.Text = setup.Interval + " ms";
-            screenTimer.Interval = setup.Interval;
-            ScreenChanged();
-        };
-        smoothRow = rows.Row(backBox);
-        Rows.Row(backBox, smoothRow, "Smooth changes", "");
-        smoothToggle = Rows.Toggle(backBox, smoothRow, "Smooth changes");
-        smoothToggle.Changed += () => { setup.Smooth = smoothToggle.Checked; ScreenChanged(); };
+        screenRows = new ScreenRows(rows, backBox, () => setup, LitraProtocol.ScreenZones, ScreenChanged, Snap);
         y = rows.Row(backBox);
         zoneText = Rows.Row(backBox, y, "Zone", "Click the light to pick one");
         zonePicker = Rows.Picker(backBox, y, "Zone",
@@ -438,7 +398,7 @@ class LightPage : DevicePage
         if (screen)
         {
             if (!screening) ScreenOn();
-            else { screenTimer.Interval = setup.Interval; ScreenChanged(); Snap(); }
+            else { ScreenChanged(); Snap(); }
         }
         Edited();
         RefreshControls();
@@ -484,11 +444,10 @@ class LightPage : DevicePage
     void ScreenChanged()
     {
         if (loading) return;
+        screenTimer.Interval = setup.Interval;
         Settings.Set(Saved, setup.ToText());
         framed = null;
-        preview.Zones = setup.Zones;
-        preview.Selected = selectedZone;
-        preview.Invalidate();
+        screenRows.Refresh();
         Edited();
     }
 
@@ -538,23 +497,7 @@ class LightPage : DevicePage
         }, null, message => { framing = false; framed = null; });
     }
 
-    void Snap()
-    {
-        if (!screening || !Visible || snapping) return;
-        snapping = true;
-        var monitor = ScreenCapture.Find(setup.Monitor).Bounds;
-        ScreenCapture.Shoot(monitor, preview.Width, image =>
-        {
-            snapping = false;
-            if (image == null) return;
-            if (IsDisposed) { image.Dispose(); return; }
-            var old = preview.Image;
-            preview.Monitor = monitor.Size;
-            preview.Image = image;
-            preview.Invalidate();
-            if (old != null) old.Dispose();
-        });
-    }
+    void Snap() { screenRows.Preview.Snap(() => screening && Visible ? setup.Monitor : null); }
 
     void RefreshControls()
     {
@@ -563,7 +506,7 @@ class LightPage : DevicePage
         // A light without a back light (0x8081) has the front light's rows only; the Screen effect's show while it runs.
         rows.ShowSection(backBox, back);
         rows.ShowSection(savingBox, back);
-        foreach (int row in new[] { screenRow, monitorRow, boostRow, rateRow, smoothRow }) rows.ShowRow(backBox, row, screening);
+        screenRows.Show(screening);
         rows.ShowRow(backBox, tryRow, canTry);
         FitBody(rows.Place(Scaled, true));
 
@@ -616,29 +559,12 @@ class LightPage : DevicePage
             : light.Effect == LightState.Static ? light.Colors
             : LitraProtocol.Frame(light, clock.Elapsed.TotalMilliseconds));
         Animation();
-        if (back) Monitors();
+        if (back)
+        {
+            screenRows.Refresh();
+            lockToggle.Checked = setup.PauseWhenLocked;
+        }
         loading = false;
-    }
-
-    void Monitors()
-    {
-        var all = Screen.AllScreens;
-        var chosen = ScreenCapture.Find(setup.Monitor);
-        monitorDropdown.Items.Clear();
-        monitorDropdown.Items.AddRange(all.Select(ScreenCapture.Label));
-        monitorDropdown.Index = Array.IndexOf(all, chosen);
-        preview.Zones = setup.Zones;
-        preview.Selected = selectedZone;
-        preview.Monitor = chosen.Bounds.Size;
-        preview.Invalidate();
-        boost.Value = setup.Boost;
-        boostValue.Text = setup.Boost + "%";
-        rate.Value = (1000 - setup.Interval) / 100;
-        rateValue.Text = setup.Interval + " ms";
-        smoothToggle.Checked = setup.Smooth;
-        lockToggle.Checked = setup.PauseWhenLocked;
-        boost.Invalidate();
-        rate.Invalidate();
     }
 
     void Values()

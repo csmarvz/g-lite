@@ -220,7 +220,7 @@ class G9xMouse : IMouse
 
 // The G5: short register 0x63 holds 0x80 + an index into its DPI list, 0x64 the report interval in ms. From cvuchener's g500 docs
 // (commands/63-resolution.md, 64-usbrate.md) and hidpp's sensors (GPL-3.0, facts only). Live only: it has no profile memory.
-class G5Mouse : IMouse
+class G5Mouse : PlainMouse, IMouse
 {
     public static G5Mouse G5() { return new G5Mouse(); }
 
@@ -279,29 +279,6 @@ class G5Mouse : IMouse
     }
     public string Describe(byte[] profile) { return ""; }
     public int DefaultStage(byte[] profile) { return 0; }
-    // No onboard macros on this mouse.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
-    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
-    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
-    {
-        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
-    }
-    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
-    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
-    {
-        macros = null;
-        return null;
-    }
-    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        throw new RefusedException("This mouse's other profiles can't be written");
-    }
-    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        return profile;
-    }
 }
 
 static class G9xRegisters

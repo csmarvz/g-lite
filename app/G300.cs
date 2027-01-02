@@ -8,7 +8,7 @@ using System.Threading;
 // nibble) and DPI level (bits 1-2); F3 to F5 one 35-byte report per profile. Layout and save from PeriHub (MIT,
 // docs/protocols/logitech-g300.md), which saved on a real G300 (its issues #16 and #21), and libratbag's driver; see docs/G300.md.
 // Nothing changes live: a change applies when the profile report is saved, then read back and compared.
-class G300Mouse : IMouse
+class G300Mouse : PlainMouse, IMouse
 {
     public const byte ActiveReport = 0xF0, FirstProfileReport = 0xF3;
     public const int ProfileCount = 3, ReportLength = 35, ButtonCount = 9;
@@ -234,27 +234,4 @@ class G300Mouse : IMouse
     }
     public string Describe(byte[] profile) { return "profile " + (profile[0] - FirstProfileReport + 1); }
     public int DefaultStage(byte[] profile) { return DefaultStageOf(profile); }
-    // No onboard macros on this mouse.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
-    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
-    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
-    {
-        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
-    }
-    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
-    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
-    {
-        macros = null;
-        return null;
-    }
-    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        throw new RefusedException("This mouse's other profiles can't be written");
-    }
-    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        return profile;
-    }
 }

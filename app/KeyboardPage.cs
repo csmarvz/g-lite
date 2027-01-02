@@ -71,7 +71,7 @@ class KeyboardPage : DevicePage
     ScreenSettings setup;
     readonly Timer screenTimer = new Timer { Interval = 100 }, snapTimer = new Timer { Interval = 1000 },
         watchTimer = new Timer { Interval = 500 };
-    volatile bool sending, failing, statusDirty, layoutDirty, snapping, watching, claimed;
+    volatile bool sending, failing, statusDirty, layoutDirty, watching, claimed;
     // Whether the keyboard's Wave lists Up and Down (G915Lighting.Clusters): -1 until read, then 0 or 1 (ApplyWaveDirections).
     volatile int verticalWave = -1;
     // A G515 twice kept answering every per-key frame with busy until it was turned off and on, though claimed again every 6 s
@@ -1095,28 +1095,7 @@ class KeyboardPage : DevicePage
         if (Sampling) SyncScreen();
     }
 
-    void Snap()
-    {
-        if (!Sampling || !Visible || snapping) return;
-        snapping = true;
-        var monitor = ScreenCapture.Find(setup.Monitor).Bounds;
-        ScreenCapture.Shoot(monitor, preview.Width, image =>
-        {
-            snapping = false;
-            if (image == null) return;
-            if (IsDisposed || ScreenCapture.Find(setup.Monitor).Bounds != monitor)
-            {
-                image.Dispose();
-                if (!IsDisposed) Snap();
-                return;
-            }
-            var old = preview.Image;
-            preview.Monitor = monitor.Size;
-            preview.Image = image;
-            preview.Invalidate();
-            if (old != null) old.Dispose();
-        });
-    }
+    void Snap() { preview.Snap(() => Sampling && Visible ? setup.Monitor : null); }
 
     void SyncScreen()
     {

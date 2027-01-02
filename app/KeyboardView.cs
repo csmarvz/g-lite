@@ -170,6 +170,12 @@ class KeyboardView : Form
         return period <= 0 ? 5 : period;
     }
 
+    // Whether EffectColorAt changes with the time.
+    public static bool Moves(byte id)
+    {
+        return id == 0x0A || id == 0x15 || id == 0x16 || id == 0x17 || G515Profile.EffectById(id) == null;
+    }
+
     public static Color EffectColorAt(byte id, byte[] parameters, double x, double y, double seconds, double ripple)
     {
         if (G515Profile.EffectById(id) == null) return Hsv(seconds / 8 - x, 1, 1);
@@ -200,13 +206,10 @@ class KeyboardView : Form
         int i = (int)hue;
         double fraction = hue - i, low = value * (1 - saturation), falling = value * (1 - saturation * fraction),
             rising = value * (1 - saturation * (1 - fraction));
-        double[] rgb = i == 0 ? new[] { value, rising, low }
-            : i == 1 ? new[] { falling, value, low }
-            : i == 2 ? new[] { low, value, rising }
-            : i == 3 ? new[] { low, falling, value }
-            : i == 4 ? new[] { rising, low, value }
-            : new[] { value, low, falling };
-        return Color.FromArgb((int)(rgb[0] * 255), (int)(rgb[1] * 255), (int)(rgb[2] * 255));
+        double red = i == 1 ? falling : i == 2 || i == 3 ? low : i == 4 ? rising : value,
+            green = i == 0 ? rising : i == 1 || i == 2 ? value : i == 3 ? falling : low,
+            blue = i == 0 || i == 1 ? low : i == 2 ? rising : i == 3 || i == 4 ? value : falling;
+        return Color.FromArgb((int)(red * 255), (int)(green * 255), (int)(blue * 255));
     }
 
     public static Color Scale(Color color, double factor)

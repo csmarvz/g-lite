@@ -8,7 +8,7 @@ using System.Threading;
 // 154-byte report per mode. Layout from libratbag's driver-logitech-g600.c and tulth/g600prog (both MIT), which agree; see
 // docs/G600.md. Like the G300, nothing changes live: Save writes the active mode's whole report, as g600prog and orivej/g600 do,
 // and reads it back. Untried on a real one.
-class G600Mouse : IMouse
+class G600Mouse : PlainMouse, IMouse
 {
     public const byte ActiveReport = 0xF0, FirstModeReport = 0xF3;
     public const int ModeCount = 3, ReportLength = 154, ButtonCount = 20;
@@ -226,27 +226,4 @@ class G600Mouse : IMouse
     }
     public string Describe(byte[] profile) { return "mode " + (profile[0] - FirstModeReport + 1); }
     public int DefaultStage(byte[] profile) { return DefaultLevelOf(profile); }
-    // No onboard macros on this mouse.
-    public byte[][] FactoryButtons(Hidpp hidpp, MouseProtocol.State state, int count, int sector) { return null; }
-    public List<int> FreeMacroSpace(Hidpp hidpp, MouseProtocol.State state, byte[] now) { return new List<int>(); }
-    public void PlaceMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[][] buttons, Action<Dictionary<string, byte[]>> backup)
-    {
-        if (buttons.Any(Macros.IsNew)) throw new RefusedException("This mouse can't save macros");
-    }
-    public Dictionary<string, byte[]> MacroBackup(Hidpp hidpp, MouseProtocol.State state, byte[] profile) { return new Dictionary<string, byte[]>(); }
-    public byte[][] ProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, out Dictionary<string, byte[]> macros)
-    {
-        macros = null;
-        return null;
-    }
-    public void SaveProfileButtons(Hidpp hidpp, MouseProtocol.State state, int sector, byte[][] before, byte[][] after,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        throw new RefusedException("This mouse's other profiles can't be written");
-    }
-    public byte[] WithMacros(Hidpp hidpp, MouseProtocol.State state, byte[] now, byte[] profile, Func<int, byte[]> backupSector,
-        Action<Dictionary<string, byte[]>> backup)
-    {
-        return profile;
-    }
 }

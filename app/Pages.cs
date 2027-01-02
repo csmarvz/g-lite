@@ -534,8 +534,6 @@ abstract class DevicePage : Control, IPage
 
     protected void ShowStatusLater(string text, bool warn) { if (IsHandleCreated) BeginInvoke((Action)(() => ShowStatus(text, warn))); }
 
-    protected static void SetDimmed(Label label, bool on) { label.ForeColor = on ? Theme.Dim : Ui.Off; }
-
     protected static Label Value(Control parent, int x, int y, int width)
     {
         var label = Ui.Text(parent, "", x, y, () => Theme.Dim, 9f);
@@ -1031,7 +1029,7 @@ class ColorRow
         form.Activate();
     }
 
-    // A row that shows a colour it can't change (a read-only mouse) passes editable false: the colour stays marked.
+    // A row that shows a colour it can't change passes editable false: the colour stays marked.
     public void RefreshControls(int newColor, bool on, bool editable = true)
     {
         color = newColor;

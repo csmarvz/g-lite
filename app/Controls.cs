@@ -173,7 +173,7 @@ class DrawnControl : Control
     protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
 }
 
-// A device picture that moves: drawn again every 33 ms while it shows.
+// A device picture that moves: while it shows, drawn again every 33 ms that Moves is true.
 class MovingPicture : DrawnControl
 {
     readonly Timer timer = new Timer { Interval = 33 };
@@ -1126,8 +1126,6 @@ class ScrollPanel : Control
         if (disposing) glide.Dispose();
         base.Dispose(disposing);
     }
-
-    public int Offset { get { return offset; } }
 
     // The height Fit was given, scaled with the panel since.
     public int ContentHeight { get { return content - TopPadding; } }

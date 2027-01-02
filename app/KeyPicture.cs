@@ -54,7 +54,11 @@ class KeyPicture : MovingPicture
         SetModel(layout);
     }
 
-    protected override bool Moves { get { return !Picking; } }
+    // Only an effect that changes over time is drawn again by itself; the rest when it's given something else to show.
+    protected override bool Moves
+    {
+        get { return !Picking && !live && (KeyboardView.Moves(id) || Bar.Count > 0 && KeyboardView.Moves(barId)); }
+    }
 
     public void SetModel(KeyLayout layout)
     {
@@ -103,15 +107,6 @@ class KeyPicture : MovingPicture
     public float YOf(int key) { return (keys[key].Y + Math.Min(keys[key].Height, 1) / 2) / heightInKeys; }
     public float WidthInKeys { get { return widthInKeys; } }
 
-    // Where the drawn keyboard's background starts, from the control's left edge (OnPaint centres it in the control).
-    public int DrawnLeft
-    {
-        get
-        {
-            float pad = 8 * DpiScale, size = Math.Min((Width - 2 * pad) / widthInKeys, (Height - 2 * pad) / heightInKeys);
-            return (int)Math.Round((Width - widthInKeys * size) / 2 - pad);
-        }
-    }
     public float HeightInKeys { get { return heightInKeys; } }
 
     bool Pickable(int key) { return ids[key] >= 0 && CanPick != null && CanPick(ids[key]); }
@@ -144,12 +139,18 @@ class KeyPicture : MovingPicture
 
     public void ShowLive(Color[] colors, bool[] outlined)
     {
+        if (live && Same(colors, liveColors) && outlined.SequenceEqual(marked)) return;
         liveColors = colors;
         marked = outlined;
         Invalidate();
     }
 
-    public void Display(Lighting lighting, int level) { Display(lighting, lighting, level); }
+    public static bool Same(Color[] colors, Color[] before)
+    {
+        if (before == null || before.Length != colors.Length) return false;
+        for (int i = 0; i < colors.Length; i++) if (colors[i] != before[i]) return false;
+        return true;
+    }
 
     public void Display(Lighting lighting, Lighting bar, int level)
     {
