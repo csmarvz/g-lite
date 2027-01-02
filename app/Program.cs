@@ -405,7 +405,8 @@ class MainWindow : Form
         if (demo || (DateTime.UtcNow - batteriesRead).TotalSeconds < 5) return;
         var due = found
             .Where(device => !device.Asleep && device.Path != null && !device.Hidpp10
-                && (!device.PlainHid && device.BatteryFeature != 0 || device.IsA50X && device.Battery >= 0 || device.IsBridgedHeadset || device.IsG735))
+                && (!device.PlainHid && device.BatteryFeature != 0 || device.IsA50X && device.Battery >= 0 || device.IsBridgedHeadset || device.IsG735
+                    || device.IsG321))
             .ToList();
         if (scanning || reading || due.Count == 0) return;
         reading = true;

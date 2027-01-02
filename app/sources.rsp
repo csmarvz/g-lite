@@ -62,6 +62,7 @@ A50XBaseStation.cs
 ProX2.cs
 G522.cs
 G735.cs
+G321.cs
 ProX2Dongle.cs
 Report.cs
 Log.cs

@@ -64,6 +64,7 @@ A page's work runs later, on its queue, and its result comes later still. In bet
 - [ ] **A feature's index proven once isn't proven for good**: what settings.txt remembers doesn't allow a write next to a dangerous feature until this connection's lookup showed it. "Elsewhere" and "no such feature" both take it back, with what else was inferred from the same feature list. (`862bdd3`)
 - [ ] **Several HID collections can share a usage page**: pick by usage too, not the first one. (`2d90e6c`)
 - [ ] **Recognising a device** works on the real one: the demo and traces set `Models` by hand. While asleep it may have only its wireless id. (`de49d05`, `6e9657b`)
+- [ ] **Before asking owners for a report, check what it reads on that device**: `PlainHidReport` reads every feature report, and one may hold an address or do something (the G321).
 
 ## 6. The window
 

@@ -103,11 +103,16 @@ class FoundDevice
     // A headset behind a Centurion dongle's bridge (ProX2Dongle, ProX2Page).
     public bool IsBridgedHeadset { get { return IsProX2 || IsG522; } }
     // A headset whose dongle stays listed while the headset is off: its battery is then -1.
-    public bool IsBehindDongle { get { return BatteryId == 0x1F20 || IsBridgedHeadset || IsG735; } }
+    public bool IsBehindDongle { get { return BatteryId == 0x1F20 || IsBridgedHeadset || IsG735 || IsG321; } }
     // The G735's LIGHTSPEED dongle (0AD8), Centurion on its FF03 collection (G735.cs, docs/research/g735.md).
     public bool IsG735
     {
         get { return PlainHid && HasVendorCollection && Path != null && Regex.IsMatch(Path, @"PID_0AD8", RegexOptions.IgnoreCase); }
+    }
+    // The G321 LIGHTSPEED's dongle (0B39): only its battery is read (G321.cs, docs/research/g321.md).
+    public bool IsG321
+    {
+        get { return PlainHid && HasVendorCollection && Path != null && Regex.IsMatch(Path, @"PID_0B39", RegexOptions.IgnoreCase); }
     }
     public bool IsRacingGear { get { return PlainHid && Path != null && Regex.IsMatch(Path, "PID_(" + RacingGear.Ids + ")", RegexOptions.IgnoreCase); } }
     // Settings and HID++ aren't there in a console's mode (docs/research/wheels-and-other.md).

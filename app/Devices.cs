@@ -47,6 +47,7 @@ static class Devices
         { "004F", new[] { "ASTRO A30", "headset" } },
         { "0050", new[] { "ASTRO A30", "headset" } },
         { "0AD8", new[] { "G735 Gaming Headset", "headset" } },
+        { "0B39", new[] { "G321 LIGHTSPEED Gaming Headset", "headset" } },
         { "C216", new[] { "Gamepad F310", "gamepad" } },
         { "C218", new[] { "Rumble Gamepad F510", "gamepad" } },
         { "C219", new[] { "Wireless Gamepad F710", "gamepad" } },
@@ -157,9 +158,9 @@ static class Devices
             // its MI_01&COL02 too (G19Control; FF00 in LGS's device files), the G710+ on its MI_01&COL03 (g710-keys), the G600
             // and the G300 on usage page FF80 (LGS's device files; the G300's from PeriHub, which was used on Windows), the A50 X and A50 Gen 5 on FF32 (docs/research/a50x.md), the
             // PRO X 2 LIGHTSPEED and the G522 on FFA0 (docs/research/prox2.md, g522.md), the A30 and the G735 on FF03
-            // (docs/research/a30.md, g735.md).
+            // (docs/research/a30.md, g735.md), the G321 on FF00, usage 0212 (docs/research/g321.md).
             // The G29 takes its commands on its joystick collection, page 1, and the other racing gear is listened to there.
-            int vendorPage = pid == "C22D" || pid == "C22E" || pid == "C229" || pid == "C24D" ? 0xFF00 : pid == "C24A" || pid == "C246" ? 0xFF80
+            int vendorPage = pid == "C22D" || pid == "C22E" || pid == "C229" || pid == "C24D" || pid == "0B39" ? 0xFF00 : pid == "C24A" || pid == "C246" ? 0xFF80
                 : pid == "0B0B" || pid == "0B1C" ? 0xFF32 : pid == "0AF7" || pid == "0B18" ? 0xFFA0
                 : pid == "004F" || pid == "0050" || pid == "0AD8" ? 0xFF03
                 : racing != null ? 0x0001 : 0;
@@ -168,19 +169,20 @@ static class Devices
                 {
                     int page, usage, outputLength;
                     ReadHidCaps(path, out page, out usage, out outputLength);
-                    return IsVendorCollection(vendorPage, page, usage);
+                    return IsVendorCollection(vendorPage, page, usage) && (pid != "0B39" || usage == 0x0212);
                 })
                 : null;
             var device = new FoundDevice
             {
                 Key = "plain|" + pid, Path = vendor ?? paths[0], HasVendorCollection = vendor != null,
-                // The PRO X 2's, the G522's, the A30's and the G735's dongles are their LIGHTSPEED receivers, as the PRO X Wireless's is
+                // The PRO X 2's, the G522's, the A30's, the G735's and the G321's dongles are their LIGHTSPEED receivers, as the PRO X Wireless's is
                 // (relabelled in ScanPort).
                 Name = name, Kind = kind,
-                Link = pid == "0AF7" || pid == "0B18" || pid == "004F" || pid == "0050" || pid == "0AD8" ? "LIGHTSPEED" : "USB",
+                Link = pid == "0AF7" || pid == "0B18" || pid == "004F" || pid == "0050" || pid == "0AD8" || pid == "0B39" ? "LIGHTSPEED" : "USB",
                 Index = 0xFF, Models = "USB " + pid, PlainHid = true
             };
             if (device.IsA50X || device.IsBridgedHeadset || device.IsG735) CenturionBattery(device);
+            if (device.IsG321) G321.ReadBattery(device);
             if (device.IsA30) { device.Battery = A30Protocol.LastBattery.Battery; device.Charging = A30Protocol.LastBattery.Charging; }
             if (racing != null) device.Version = Version(device.Path);
             if (device.IsG29 || device.IsG29InOtherMode) device.Name = RacingGear.Names["C24F"][0];
@@ -582,12 +584,12 @@ static class Devices
 
     public static FoundDevice ReadBattery(FoundDevice device)
     {
-        // A PRO X 2, G522 or G735 that's off reads -1 while its dongle answers: a rescan wouldn't find more, and it's read again on the
+        // A PRO X 2, G522, G735 or G321 that's off reads -1 while its dongle answers: a rescan wouldn't find more, and it's read again on the
         // next turn.
-        if (device.IsBridgedHeadset || device.IsG735)
+        if (device.IsBridgedHeadset || device.IsG735 || device.IsG321)
         {
             var reading = new FoundDevice { Name = device.Name, Path = device.Path };
-            return (device.IsG735 ? G735Battery(reading) : ProX2Battery(reading)) ? reading : null;
+            return (device.IsG321 ? G321.ReadBattery(reading) : device.IsG735 ? G735Battery(reading) : ProX2Battery(reading)) ? reading : null;
         }
         if (device.IsA50X)
         {

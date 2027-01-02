@@ -54,4 +54,4 @@ The common word LIGHTSPEED does not establish the same control transport. Name f
 
 ## Audio models without a verified control route here
 
-G35 0A15, G430 0A4D (local LGS manifests); G435, G321/G325, G335, G331/G332, G230/G231, G333, G432 analog-only use, ASTRO A10/A20/A20 X/A40/MixAmp. These names are backlog entries, not support claims. Obtain the exact USB dongle/interface where applicable; analog headsets cannot be configured over USB without a controllable adapter. For A20 X, [HeadsetControl issue search](https://github.com/Sapd/HeadsetControl/issues?q=A20+X) includes a request labeled 046D:0B34, which is a lead only.
+G35 0A15, G430 0A4D (local LGS manifests); G435, G325, G335, G331/G332, G230/G231, G333, G432 analog-only use, ASTRO A10/A20/A20 X/A40/MixAmp. These names are backlog entries, not support claims. Obtain the exact USB dongle/interface where applicable; analog headsets cannot be configured over USB without a controllable adapter. For A20 X, [HeadsetControl issue search](https://github.com/Sapd/HeadsetControl/issues?q=A20+X) includes a request labeled 046D:0B34, which is a lead only.

@@ -6,6 +6,7 @@
 
 - PRO X TKL LIGHTSPEED: saving to the keyboard, experimental: its lighting and idle times, bindings for F1 to F12, and the report rate, after a backup. Untested with G-Lite; its profile's layout comes from OpenMouse's keyboard-protocol, which saved F12 and the rate on a real one, and CarlosMatheus's macos-utilities, which saved a static colour (#74).
 - G715: the same, with G-Shift, experimental. Untested with G-Lite; its profile's layout comes from catpuriel's G715Customizer, Lares and a log in piper#1123.
+- G321 LIGHTSPEED: its battery, in the device list, its info and the tray. Untested with G-Lite; the read comes from g321-studio, Logitech-G321, g321-bateria-linux and Wireless-Device-Battery-Monitor, each used with a real one (#72).
 
 ### Changed
 

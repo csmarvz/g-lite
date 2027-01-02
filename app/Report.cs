@@ -377,7 +377,7 @@ static class Report
     public static string PlainHidReport(FoundDevice found, string screen)
     {
         var text = new StringBuilder();
-        // The scan reads the A50 X's and the PRO X 2's battery, and the A30 sends its own; the other plain HID devices have none.
+        // The scan reads the battery of the headsets among them, and the A30 sends its own; the other plain HID devices have none.
         WriteHeader(text, found, screen, () => found.Battery < 0 ? "–" : found.Battery + "%" + (found.Charging ? ", charging" : ""));
         var pid = Regex.Match(found.Path ?? "", @"PID_([0-9A-F]{4})", RegexOptions.IgnoreCase).Groups[1].Value;
         foreach (var id in Devices.PlainIds(pid))
@@ -386,7 +386,7 @@ static class Report
             text.AppendLine();
             text.AppendLine("collection " + (name == "" ? "main" : name)
                 + (found.HasVendorCollection && Devices.PathOf(id) == found.Path ? ", used by G-Lite" : ""));
-            Collection(text, Devices.PathOf(id), !found.IsInPlayStationMode && pid != "004F" && pid != "0050" && pid != "0AD8");
+            Collection(text, Devices.PathOf(id), !found.IsInPlayStationMode && pid != "004F" && pid != "0050" && pid != "0AD8" && pid != "0B39");
         }
         if (found.IsRacingGear) Racing(text, found, pid);
         return text.ToString();
@@ -394,7 +394,7 @@ static class Report
 
     // Without the feature reports' contents for a wheel in a PlayStation mode: a controller's can hold its identity. Nor for an A30,
     // whose F0 and F1 look like its firmware's (docs/research/a30.md), found with its vendor collection or not, nor for a G735, whose
-    // dongle has the same collections.
+    // dongle has the same collections, nor for a G321, whose reports may hold the headset's address (docs/research/g321.md).
     static void Collection(StringBuilder text, string path, bool readsFeatures)
     {
         int page, outputLength;

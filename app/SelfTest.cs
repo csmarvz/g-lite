@@ -2025,6 +2025,16 @@ static class SelfTest
             && g735Report.Contains("0634 fn2=01") && !g735Report.Contains("stopped"), "a G735 report");
         var g735Found = new FoundDevice { Name = "G735 Gaming Headset", PlainHid = true, HasVendorCollection = true, Path = @"\\?\hid#vid_046d&pid_0ad8&mi_00&col04" };
         Check(g735Found.IsG735 && !g735Found.IsBridgedHeadset && !g735Found.IsA30 && g735Found.SettingsKey == "g735", "a G735 by its dongle's id");
+        var g321Found = new FoundDevice { Name = "G321 LIGHTSPEED Gaming Headset", PlainHid = true, HasVendorCollection = true, Path = @"\\?\hid#vid_046d&pid_0b39&mi_03&col02" };
+        Check(g321Found.IsG321 && g321Found.IsBehindDongle && g321Found.ShortName == "G321" && !g735Found.IsG321, "a G321 by its dongle's id");
+        // A real one's at 77%, its address zeroed (Wireless-Device-Battery-Monitor's tests).
+        var g321Reply = Hex("272B000B000000000000010101004D").Concat(new byte[G321.ReplyLength - 15]).ToArray();
+        int g321Percent = G321.Percent(g321Reply, g321Reply.Length), g321Short = G321.Percent(g321Reply, 20);
+        g321Reply[14] = 101;
+        int g321Over = G321.Percent(g321Reply, g321Reply.Length);
+        g321Reply[14] = 77;
+        g321Reply[1] = 0x2C;
+        Check(g321Percent == 77 && g321Short == -1 && g321Over == -1 && G321.Percent(g321Reply, g321Reply.Length) == -1, "a G321's battery, and no other report taken for it");
         Check(new FoundDevice { Name = "G Pro Wireless Gaming Mouse" }.SettingsKey == "gprowireless", "profile names for a device");
         // A battery icon takes the lowest threshold its level is at or below, the charging colour while charging, else none (the taskbar's ink).
         var batteryIcon = BatteryIcon.FromText("G915|30D050|40:FF8000,20:FF2020");

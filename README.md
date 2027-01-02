@@ -93,6 +93,7 @@ What each one can do in detail, with G-Shift and onboard macros: [docs/devices.m
 | PRO X 2 LIGHTSPEED | Its own receiver | Works | Sidetone, a five-band equalizer, auto-off, battery. |
 | G522 | Its own receiver | Untested | Lighting, sidetone, a ten-band equalizer, auto-off, battery. |
 | G735 | Its own receiver | Untested | Lighting on two zones while G-Lite runs, battery; sidetone and auto-off if the headset answers for them. |
+| G321 | Its own receiver | Untested | Battery only. |
 | G733 | Its own receiver | Works | Lighting, sidetone, auto-off, battery, an equalizer (experimental). |
 | A50 X | Base station, USB | Works | Volume, game and voice mix, sidetone, noise gate, equalizers, the base station's light, auto-off, battery. |
 | A50 Gen 5 | Base station, USB | Untested | The same as the A50 X. |
@@ -188,6 +189,7 @@ Reports help the most, and need no code. To build G-Lite, add a device or send a
 - [HeadsetLink](https://github.com/JOCKER3201/headsetlink) (MIT) by JOCKER3201: the G522's frames and features, from a real one; with HeadsetControl and Solaar above. See [docs/research/g522.md](docs/research/g522.md).
 - [TaskbarVitals](https://github.com/symNistaken/TaskbarVitals) (GPL-3.0) by symNistaken, [logitech-g735-openrgb](https://github.com/hieulekmt111-cyber/logitech-g735-openrgb) (GPL-2.0-or-later) by hieulekmt111-cyber, [Wireless-Device-Battery-Monitor](https://github.com/ferloom/Wireless-Device-Battery-Monitor) (GPL-3.0) by ferloom and [battery-hub](https://github.com/battery-hub/battery-hub) (MIT): the G735's frames, battery and live colours. Facts only. See [docs/research/g735.md](docs/research/g735.md).
 - [control-logitech](https://github.com/Danix502/control-logitech) (MIT) by Danix502: the G733's battery curve, and a call that restarts a G815. See [docs/research/dvize.md](docs/research/dvize.md) and [docs/G815-G915.md](docs/G815-G915.md).
+- [g321-studio](https://github.com/gleyssonsc/g321-studio) (MIT) by gleyssonsc, [Logitech-G321](https://github.com/0707soo/Logitech-G321) by 0707soo (it has no licence, facts only), [g321-bateria-linux](https://github.com/viindeel/g321-bateria-linux) (MIT) by viindeel and Wireless-Device-Battery-Monitor above: the G321's battery. See [docs/research/g321.md](docs/research/g321.md).
 - [Lghub](https://github.com/HolyJoey/Lghub) (MIT), G HUB reverse-engineered for Linux. How G HUB talks to Logitech G headsets, mice, keyboards and other devices, over USB, LIGHTSPEED, Unifying, Bolt and Bluetooth. G HUB's key-to-LED table for the G915's logo, G keys and media keys comes from it.
 - [logi-cli](https://github.com/meech-io/logi-cli) (MIT) by Dimitri Brooks and [OpenLogi](https://github.com/AprilNEA/OpenLogi). The newer mice: 0x2202 DPI, 0x8061 report rate and where the DPI stages sit in their onboard profile.
 - [Featherweight](https://github.com/Ad1FPS/Featherweight) (MIT) and [logitech-onboard-memory](https://github.com/marco-vrinssen/logitech-onboard-memory) (MIT). Profile format 7 and how to write it, on a PRO X SUPERLIGHT 2 and a PRO X 2 DEX.
